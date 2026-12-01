@@ -36,3 +36,13 @@ export class CaptureWatchdog {
     return !this.ended && this.now() - this.lastChangeAt < STALL_MS
   }
 }
+
+export type TrackState = { kind: string; readyState: string; muted: boolean }
+
+// La captura solo está viva con una pista de vídeo y otra de audio, ninguna terminada ni
+// silenciada. iOS silencia (mute) las pistas durante una llamada, Siri o la app Cámara, sin
+// terminarlas; y un monitor que envía imagen sin sonido también falla en silencio.
+export function tracksAlive(tracks: readonly TrackState[]): boolean {
+  const usable = (kind: string) => tracks.some((t) => t.kind === kind)
+  return usable('video') && usable('audio') && tracks.every((t) => t.readyState === 'live' && !t.muted)
+}

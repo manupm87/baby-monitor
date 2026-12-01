@@ -4,7 +4,7 @@ import { drawQr } from '../qr'
 import { h, type Screen } from '../screen'
 import { T, errorText, fill } from '../texts'
 import { captureErrorMessage, startCapture, type Facing } from './capture'
-import { CaptureWatchdog, STALL_MS } from './watchdog'
+import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
 import { WakeKeeper } from './wakelock'
 
 export const BEAT_INTERVAL_MS = 2000
@@ -49,8 +49,14 @@ export const mountCamera: Screen = (root, { code, go }) => {
   const viewers = new Set<string>() // los que además ya reciben el vídeo
   const cameras = new Set<string>() // otras cámaras en la misma casa
 
+  // Captura buena: el tiempo de la vista previa avanza y las pistas están en vivo y sin silenciar.
+  // Una pista silenciada (iOS: llamada, Siri, app Cámara) la hace mala al momento, y vuelve a
+  // ser buena sola cuando deja de estarlo.
+  const captureOk = () => !!watchdog && watchdog.ok && !!stream && tracksAlive(stream.getTracks())
+
   const render = () => {
-    const ok = watchdog?.ok ?? true
+    const ok = captureOk()
+    showWakeWarning()
     status.textContent = ok ? fill(T['cámara estado'], { n: viewers.size }) : (captureError ?? T['motivo camara-parada'])
     duplicate.hidden = cameras.size === 0
     dimText.textContent = duplicate.hidden ? status.textContent : `${status.textContent} · ${duplicate.textContent}`
@@ -61,15 +67,34 @@ export const mountCamera: Screen = (root, { code, go }) => {
     request: 'wakeLock' in navigator ? () => navigator.wakeLock.request('screen') : null,
     isVisible: () => document.visibilityState === 'visible',
   })
-  let wakeHeld = false
-  const acquireWake = () =>
-    void keeper.acquire().then((held) => {
-      if (stopped) return
-      wakeHeld = held
-      wakeWarning.hidden = held
+  // Aviso si no hay soporte, o si no tenemos el bloqueo con la página a la vista
+  // (el navegador lo suelta en segundo plano y puede negarlo al volver).
+  const showWakeWarning = () => {
+    const visible = document.visibilityState === 'visible'
+    wakeWarning.hidden = keeper.supported && (keeper.held || !visible)
+  }
+  let wakePending = false
+  const acquireWake = () => {
+    if (wakePending) return
+    wakePending = true
+    void keeper.acquire().then(() => {
+      wakePending = false
+      if (!stopped) showWakeWarning()
     })
+  }
   acquireWake()
-  document.addEventListener('visibilitychange', () => void keeper.onVisibilityChange(), { signal: listeners.signal })
+  document.addEventListener(
+    'visibilitychange',
+    () =>
+      void keeper.onVisibilityChange().then(() => {
+        if (!stopped) showWakeWarning()
+      }),
+    { signal: listeners.signal },
+  )
+  // Un toque es también una ocasión de pedir otra vez el wake lock si no lo tenemos.
+  const retryWake = () => {
+    if (keeper.supported && !keeper.held) acquireWake()
+  }
 
   // Atenuado: tras DIM_AFTER_MS sin tocar, capa negra con el estado muy tenue.
   const moveDimText = () => {
@@ -88,11 +113,24 @@ export const mountCamera: Screen = (root, { code, go }) => {
   root.addEventListener(
     'pointerdown',
     () => {
-      // Un toque es también una ocasión de pedir otra vez el wake lock si el navegador lo negó.
-      if (!wakeHeld && keeper.supported) acquireWake()
+      // Con la pantalla atenuada, el toque lo atiende la capa en su `click`.
+      if (!dim.hidden) return
+      retryWake()
       wake()
     },
     { capture: true, signal: listeners.signal },
+  )
+  // La capa no se quita en pointerdown: iOS lanza el click donde acaba el toque, y si la capa
+  // ya no estuviera, pulsaría el botón de debajo (p. ej. "Volver", que para la grabación).
+  dim.addEventListener(
+    'click',
+    (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      retryWake()
+      wake()
+    },
+    { signal: listeners.signal },
   )
 
   // QR para añadir dispositivos sin dejar de grabar. Un toque lo cierra.
@@ -113,8 +151,12 @@ export const mountCamera: Screen = (root, { code, go }) => {
     preview.play().catch(() => {}) // autoplay ya lo intenta; esto cubre el cambio de srcObject
     trackListeners.abort()
     trackListeners = new AbortController()
-    for (const track of s.getTracks())
-      track.addEventListener('ended', () => watchdog?.trackEnded(), { signal: trackListeners.signal })
+    for (const track of s.getTracks()) {
+      const signal = trackListeners.signal
+      track.addEventListener('ended', () => watchdog?.trackEnded(), { signal })
+      track.addEventListener('mute', render, { signal })
+      track.addEventListener('unmute', render, { signal })
+    }
   }
 
   // Pasa a `fresh` todas las pistas que se estén enviando. true si todas se cambiaron.
@@ -176,7 +218,12 @@ export const mountCamera: Screen = (root, { code, go }) => {
 
   const tick = () => {
     if (!watchdog) return
-    watchdog.frame(preview.currentTime)
+    const tracks = stream?.getTracks() ?? []
+    // Una pista terminada sin evento también es parada. Mientras se reinicia, las viejas
+    // están paradas a propósito: el resultado lo decide recapture().
+    if (!busy && tracks.some((t) => t.readyState === 'ended')) watchdog.trackEnded()
+    // Con una pista silenciada no se cuenta el avance: si dura, el reinicio llega a los STALL_MS.
+    else if (tracksAlive(tracks)) watchdog.frame(preview.currentTime)
     // En segundo plano Safari no deja capturar: se reintenta al volver a primer plano.
     const visible = document.visibilityState === 'visible'
     if (!watchdog.ok && !busy && visible && performance.now() - lastAttemptAt >= STALL_MS) recapture(facing)
@@ -228,7 +275,7 @@ export const mountCamera: Screen = (root, { code, go }) => {
     })
     timers.push(
       setInterval(tick, TICK_MS),
-      setInterval(() => room.sendBeat({ captureOk: watchdog?.ok ?? false, viewers: viewers.size }), BEAT_INTERVAL_MS),
+      setInterval(() => room.sendBeat({ captureOk: captureOk(), viewers: viewers.size }), BEAT_INTERVAL_MS),
       setInterval(moveDimText, DIM_MOVE_MS),
     )
   }

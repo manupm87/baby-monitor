@@ -80,3 +80,69 @@ test('si release llega antes de que request responda, suelta el bloqueo que lleg
   expect(await acquired).toBe(false)
   expect(lock.sentinels[0].released).toBe(true)
 })
+
+// Un bloqueo que el navegador puede soltar por su cuenta (evento 'release').
+function releasableLock(results: boolean[]) {
+  const sentinels: { fire(): void }[] = []
+  const request = async () => {
+    if (results.shift() === false) throw new Error('NotAllowedError')
+    const listeners: (() => void)[] = []
+    const s = {
+      release: async () => listeners.forEach((l) => l()),
+      addEventListener: (_type: 'release', l: () => void) => void listeners.push(l),
+      fire: () => listeners.forEach((l) => l()),
+    }
+    sentinels.push(s)
+    return s
+  }
+  return { request, sentinels }
+}
+
+test('held: sí tras un acquire que funciona', async () => {
+  const lock = releasableLock([true])
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  expect(keeper.held).toBe(false)
+  await keeper.acquire()
+  expect(keeper.held).toBe(true)
+})
+
+test('held: no cuando el navegador suelta el bloqueo', async () => {
+  const lock = releasableLock([true])
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  await keeper.acquire()
+  lock.sentinels[0].fire()
+  expect(keeper.held).toBe(false)
+})
+
+test('held: no cuando falla la nueva petición al volver a primer plano', async () => {
+  const lock = releasableLock([true, false])
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  await keeper.acquire()
+  await keeper.onVisibilityChange()
+  expect(keeper.held).toBe(false)
+})
+
+test('held: otra vez sí tras un acquire posterior que funciona', async () => {
+  const lock = releasableLock([true, false, true])
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  await keeper.acquire()
+  await keeper.onVisibilityChange()
+  expect(await keeper.acquire()).toBe(true)
+  expect(keeper.held).toBe(true)
+})
+
+test('held: soltar el bloqueo anterior al renovarlo no deja held en falso', async () => {
+  const lock = releasableLock([true, true])
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  await keeper.acquire()
+  await keeper.onVisibilityChange()
+  expect(keeper.held).toBe(true)
+})
+
+test('held: no tras release()', async () => {
+  const lock = releasableLock([true])
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  await keeper.acquire()
+  await keeper.release()
+  expect(keeper.held).toBe(false)
+})

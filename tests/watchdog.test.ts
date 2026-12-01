@@ -1,5 +1,5 @@
 import { test, expect, beforeEach } from 'vitest'
-import { CaptureWatchdog } from '../src/camera/watchdog'
+import { CaptureWatchdog, tracksAlive } from '../src/camera/watchdog'
 
 let t = 0
 const now = () => t
@@ -72,4 +72,32 @@ test('tras restarted(), un tiempo menor que el anterior cuenta como avance', () 
   t = 6900
   w.frame(4.9)
   expect(w.ok).toBe(true)
+})
+
+const video = (readyState: 'live' | 'ended' = 'live', muted = false) => ({ kind: 'video', readyState, muted })
+const audio = (readyState: 'live' | 'ended' = 'live', muted = false) => ({ kind: 'audio', readyState, muted })
+
+test('tracksAlive: vídeo y audio en vivo y sin silenciar → viva', () => {
+  expect(tracksAlive([video(), audio()])).toBe(true)
+})
+
+test('tracksAlive: vídeo silenciado → no viva', () => {
+  expect(tracksAlive([video('live', true), audio()])).toBe(false)
+})
+
+test('tracksAlive: vídeo terminado → no viva', () => {
+  expect(tracksAlive([video('ended'), audio()])).toBe(false)
+})
+
+test('tracksAlive: sin pista de vídeo → no viva', () => {
+  expect(tracksAlive([audio()])).toBe(false)
+})
+
+test('tracksAlive: audio silenciado o terminado → no viva', () => {
+  expect(tracksAlive([video(), audio('live', true)])).toBe(false)
+  expect(tracksAlive([video(), audio('ended')])).toBe(false)
+})
+
+test('tracksAlive: sin pista de audio → no viva', () => {
+  expect(tracksAlive([video()])).toBe(false)
 })

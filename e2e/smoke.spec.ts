@@ -198,3 +198,25 @@ test('si la pista de la cámara termina, se reinicia la captura y los espectador
     }
   })
 })
+
+test('un toque sobre la pantalla atenuada no pulsa el botón de debajo', async ({ browser }) => {
+  // Con pantalla táctil, como en el iPhone: el click llega donde acaba el toque.
+  const context = await browser.newContext({ hasTouch: true })
+  try {
+    const page = await context.newPage()
+    await page.goto(`/#casa=${generateCode()}`)
+    await button(page, T['botón cámara']).click()
+    const recording = fill(T['cámara estado'], { n: 0 })
+    await expect(page.locator('.status')).toHaveText(recording)
+    await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
+
+    const back = (await button(page, T['volver']).boundingBox())!
+    await page.touchscreen.tap(back.x + back.width / 2, back.y + back.height / 2)
+    await expect(page.locator('.dim')).toBeHidden()
+    await page.waitForTimeout(500)
+    await expect(page.locator('.status')).toHaveText(recording)
+    await expect(button(page, T['volver'])).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
