@@ -10,6 +10,7 @@ export const T = {
   'botón ver': 'Ver',
   'botón qr': 'Añadir dispositivo (QR)',
   'botón olvidar': 'Olvidar esta casa',
+  volver: 'Volver',
   'olvidar confirmar': '¿Olvidar esta casa en este dispositivo?',
   'cámara estado': 'Grabando · {n} viendo',
   'cámara duplicada': 'Ya hay otra cámara en esta casa',
