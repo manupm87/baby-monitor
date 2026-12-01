@@ -1,50 +1,241 @@
+import { shareUrl } from '../house'
 import { joinHouse, type Link } from '../link'
+import { drawQr } from '../qr'
 import { h, type Screen } from '../screen'
 import { T, errorText, fill } from '../texts'
-import { captureErrorMessage, startCapture } from './capture'
+import { captureErrorMessage, startCapture, type Facing } from './capture'
+import { CaptureWatchdog, STALL_MS } from './watchdog'
+import { WakeKeeper } from './wakelock'
+
+export const BEAT_INTERVAL_MS = 2000
+export const DIM_AFTER_MS = 10000
+const TICK_MS = 1000
+const DIM_MOVE_MS = 60_000
+
+const stopTracks = (s: MediaStream) => s.getTracks().forEach((t) => t.stop())
 
 export const mountCamera: Screen = (root, { code, go }) => {
   const back = h('button', { type: 'button', className: 'secondary', textContent: T['volver'] })
   back.onclick = () => go('setup')
   const status = h('p', { className: 'status' })
+  const duplicate = h('p', { className: 'warn', textContent: T['cámara duplicada'], hidden: true })
+  const linkError = h('p', { className: 'error', hidden: true })
+  const wakeWarning = h('p', { className: 'warn', textContent: T['sin wake lock'], hidden: true })
   const preview = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
-  root.append(back, status, preview)
+  const flip = h('button', { type: 'button', textContent: T['botón cambiar cámara'] })
+  const share = h('button', { type: 'button', textContent: T['botón qr'] })
+  const qrCanvas = h('canvas', { className: 'qr' })
+  const qrOverlay = h('div', { className: 'qr-overlay', hidden: true }, qrCanvas, h('p', { textContent: T['qr cerrar'] }))
+  const dimText = h('p', { className: 'dim-text' })
+  const dim = h('div', { className: 'dim', hidden: true }, dimText)
+  root.append(back, status, duplicate, linkError, wakeWarning, preview, flip, share, qrOverlay, dim)
 
   let stopped = false
-  let stream: MediaStream | null = null
+  const listeners = new AbortController() // los de la pantalla, hasta unmount()
+  let trackListeners = new AbortController() // los de las pistas del stream actual
+  const timers: ReturnType<typeof setInterval>[] = []
+  let dimTimer: ReturnType<typeof setTimeout> | undefined
+
   let link: Link | null = null
-  const present = new Set<string>() // espectadores que saludaron y no se han ido
+  let watchdog: CaptureWatchdog | null = null // existe desde que hay captura
+  let stream: MediaStream | null = null
+  let facing: Facing = 'environment'
+  let busy = true // hay un getUserMedia en curso
+  let lastAttemptAt = performance.now()
+  let captureError: string | null = null
+  // Pistas que pueden estar en los emisores de las conexiones; replaceTrack parte de ellas.
+  let sending = new Set<MediaStreamTrack>()
+  const present = new Map<string, object>() // espectadores que saludaron y no se han ido
   const viewers = new Set<string>() // los que además ya reciben el vídeo
-  const showCount = () => (status.textContent = fill(T['cámara estado'], { n: viewers.size }))
+  const cameras = new Set<string>() // otras cámaras en la misma casa
+
+  const render = () => {
+    const ok = watchdog?.ok ?? true
+    status.textContent = ok ? fill(T['cámara estado'], { n: viewers.size }) : (captureError ?? T['motivo camara-parada'])
+    duplicate.hidden = cameras.size === 0
+    dimText.textContent = duplicate.hidden ? status.textContent : `${status.textContent} · ${duplicate.textContent}`
+  }
+
+  // Pantalla encendida.
+  const keeper = new WakeKeeper({
+    request: 'wakeLock' in navigator ? () => navigator.wakeLock.request('screen') : null,
+    isVisible: () => document.visibilityState === 'visible',
+  })
+  let wakeHeld = false
+  const acquireWake = () =>
+    void keeper.acquire().then((held) => {
+      if (stopped) return
+      wakeHeld = held
+      wakeWarning.hidden = held
+    })
+  acquireWake()
+  document.addEventListener('visibilitychange', () => void keeper.onVisibilityChange(), { signal: listeners.signal })
+
+  // Atenuado: tras DIM_AFTER_MS sin tocar, capa negra con el estado muy tenue.
+  const moveDimText = () => {
+    dimText.style.top = `${10 + Math.random() * 70}%`
+    dimText.style.left = `${5 + Math.random() * 45}%`
+  }
+  const wake = () => {
+    dim.hidden = true
+    clearTimeout(dimTimer)
+    if (watchdog && qrOverlay.hidden)
+      dimTimer = setTimeout(() => {
+        moveDimText()
+        dim.hidden = false
+      }, DIM_AFTER_MS)
+  }
+  root.addEventListener(
+    'pointerdown',
+    () => {
+      // Un toque es también una ocasión de pedir otra vez el wake lock si el navegador lo negó.
+      if (!wakeHeld && keeper.supported) acquireWake()
+      wake()
+    },
+    { capture: true, signal: listeners.signal },
+  )
+
+  // QR para añadir dispositivos sin dejar de grabar. Un toque lo cierra.
+  share.onclick = () => {
+    drawQr(qrCanvas, shareUrl(location.href, code))
+    qrOverlay.hidden = false
+    dim.hidden = true
+    clearTimeout(dimTimer)
+  }
+  qrOverlay.onclick = () => {
+    qrOverlay.hidden = true
+    wake()
+  }
+
+  const useStream = (s: MediaStream) => {
+    stream = s
+    preview.srcObject = s
+    preview.play().catch(() => {}) // autoplay ya lo intenta; esto cubre el cambio de srcObject
+    trackListeners.abort()
+    trackListeners = new AbortController()
+    for (const track of s.getTracks())
+      track.addEventListener('ended', () => watchdog?.trackEnded(), { signal: trackListeners.signal })
+  }
+
+  // Pasa a `fresh` todas las pistas que se estén enviando. true si todas se cambiaron.
+  const replaceAll = async (room: Link, fresh: MediaStream): Promise<boolean> => {
+    const old = [...sending]
+    const done = await Promise.all(
+      old.map((track) => {
+        const next = fresh.getTracks().find((t) => t.kind === track.kind)
+        if (!next) return false
+        return room.replaceTrack(track, next).then(
+          () => true,
+          (err: unknown) => {
+            console.warn('No se pudo cambiar la pista enviada', err)
+            return false
+          },
+        )
+      }),
+    )
+    sending = new Set([...fresh.getTracks(), ...old.filter((_, i) => !done[i])])
+    return done.every(Boolean)
+  }
+
+  // Nuevo getUserMedia (cámara parada o cambio de cámara).
+  const recapture = (next: Facing) => {
+    const room = link
+    const dog = watchdog
+    if (!room || !dog) return
+    busy = true
+    lastAttemptAt = performance.now()
+    // iOS solo deja una captura a la vez: soltamos la anterior antes de pedir otra.
+    if (stream) stopTracks(stream)
+    startCapture(next)
+      .then(
+        async (fresh) => {
+          if (stopped) return stopTracks(fresh)
+          facing = next
+          captureError = null
+          useStream(fresh)
+          const replaced = await replaceAll(room, fresh)
+          if (stopped) return
+          // Si algún espectador sigue con la pista vieja, la captura no cuenta como buena.
+          if (replaced) dog.restarted()
+          else dog.trackEnded()
+        },
+        (err: unknown) => {
+          if (stopped) return
+          captureError = captureErrorMessage(err)
+          dog.trackEnded()
+        },
+      )
+      .finally(() => {
+        busy = false
+        if (!stopped) render()
+      })
+  }
+  flip.onclick = () => {
+    if (!busy) recapture(facing === 'environment' ? 'user' : 'environment')
+  }
+
+  const tick = () => {
+    if (!watchdog) return
+    watchdog.frame(preview.currentTime)
+    // En segundo plano Safari no deja capturar: se reintenta al volver a primer plano.
+    const visible = document.visibilityState === 'visible'
+    if (!watchdog.ok && !busy && visible && performance.now() - lastAttemptAt >= STALL_MS) recapture(facing)
+    render()
+  }
 
   const start = (captured: MediaStream) => {
-    stream = captured
-    preview.srcObject = captured
-    showCount()
+    busy = false
+    watchdog = new CaptureWatchdog(() => performance.now())
+    useStream(captured)
+    sending = new Set(captured.getTracks())
+    render()
+    wake()
     const room = (link = joinHouse(code, 'camera'))
     room.onPeer((peerId, role) => {
-      if (role !== 'viewer') return
-      present.add(peerId)
-      room.sendStream(captured, peerId).then(
+      if (role === 'camera') {
+        cameras.add(peerId)
+        render()
+        return
+      }
+      // Un saludo repetido de quien ya recibe (o está recibiendo) el vídeo no lo vuelve a enviar.
+      if (present.has(peerId) || !stream) return
+      const visit = {}
+      present.set(peerId, visit)
+      // Siempre el stream actual: tras reiniciar la captura, el que llega recibe el nuevo.
+      room.sendStream(stream, peerId).then(
         () => {
           // Si se fue mientras tanto, o la pantalla ya no está, no cuenta.
-          if (stopped || !present.has(peerId)) return
+          if (stopped || present.get(peerId) !== visit) return
           viewers.add(peerId)
-          showCount()
+          render()
         },
-        (err: unknown) => console.warn('No se pudo enviar el vídeo al espectador', peerId, err),
+        (err: unknown) => {
+          // Que un saludo posterior lo pueda volver a intentar.
+          if (present.get(peerId) === visit) present.delete(peerId)
+          console.warn('No se pudo enviar el vídeo al espectador', peerId, err)
+        },
       )
     })
     room.onPeerGone((peerId) => {
       present.delete(peerId)
-      if (viewers.delete(peerId)) showCount()
+      viewers.delete(peerId)
+      cameras.delete(peerId)
+      render()
     })
-    room.onError((err) => (status.textContent = errorText(err)))
+    room.onError((err) => {
+      linkError.textContent = errorText(err)
+      linkError.hidden = false
+    })
+    timers.push(
+      setInterval(tick, TICK_MS),
+      setInterval(() => room.sendBeat({ captureOk: watchdog?.ok ?? false, viewers: viewers.size }), BEAT_INTERVAL_MS),
+      setInterval(moveDimText, DIM_MOVE_MS),
+    )
   }
 
-  startCapture('environment').then(
+  startCapture(facing).then(
     (captured) => {
-      if (stopped) captured.getTracks().forEach((t) => t.stop())
+      if (stopped) stopTracks(captured)
       else start(captured)
     },
     (err: unknown) => {
@@ -54,8 +245,13 @@ export const mountCamera: Screen = (root, { code, go }) => {
 
   return () => {
     stopped = true
-    stream?.getTracks().forEach((t) => t.stop())
-    void link?.leave()
+    listeners.abort()
+    trackListeners.abort()
+    timers.forEach(clearInterval)
+    clearTimeout(dimTimer)
+    if (stream) stopTracks(stream)
+    link?.leave().catch((err: unknown) => console.warn('No se pudo salir de la sala', err))
+    void keeper.release()
     preview.srcObject = null
     root.replaceChildren()
   }

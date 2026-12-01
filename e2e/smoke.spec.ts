@@ -1,6 +1,9 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { generateCode } from '../src/house'
-import { T } from '../src/texts'
+import { T, fill } from '../src/texts'
+
+// = DIM_AFTER_MS de src/camera/screen.ts (ese módulo carga Trystero y el DOM; aquí no se importa).
+const DIM_AFTER_MS = 10_000
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -21,7 +24,7 @@ test('el fragmento se guarda y se borra de la barra', async ({ page }) => {
   await expect(button(page, T['botón ver'])).toBeVisible()
 })
 
-type Pages = { camera: Page; viewer: Page; failure(what: string): Promise<Error> }
+type Pages = { code: string; camera: Page; viewer: Page; failure(what: string): Promise<Error> }
 
 // A pulsa "Cámara" y B pulsa "Ver" y "Toca para ver", con el mismo código de casa.
 // `prepareViewer` corre antes de que B cargue la página.
@@ -52,7 +55,7 @@ async function withHouse(browser: Browser, body: (p: Pages) => Promise<void>, pr
     await viewer.goto(`/#casa=${code}`)
     await button(viewer, T['botón ver']).click()
     await button(viewer, T['ver inicio']).click()
-    await body({ camera, viewer, failure })
+    await body({ code, camera, viewer, failure })
   } finally {
     await cameraContext.close()
     await viewerContext.close()
@@ -119,4 +122,79 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
     },
     rejectFirstPlay,
   )
+})
+
+const previewStreamId = (page: Page) =>
+  page.evaluate(() => (document.querySelector('video')?.srcObject as MediaStream | null)?.id ?? null)
+
+// Cuenta fotogramas nuevos en el <video> de la página; false si no llegan 5 en 10 s.
+const framesArrive = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const video = document.querySelector('video')!
+        let n = 0
+        const step = () => (++n >= 5 ? resolve(true) : video.requestVideoFrameCallback(step))
+        video.requestVideoFrameCallback(step)
+        setTimeout(() => resolve(false), 10_000)
+      }),
+  )
+
+test('la cámara enseña el QR sin dejar de grabar, cambia de cámara y se atenúa', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  await button(page, T['botón cámara']).click()
+  const recording = fill(T['cámara estado'], { n: 0 })
+  await expect(page.locator('.status')).toHaveText(recording)
+
+  // Con el QR abierto no se atenúa, y la grabación sigue.
+  await button(page, T['botón qr']).click()
+  await expect(page.locator('.qr-overlay canvas')).toBeVisible()
+  await page.waitForTimeout(DIM_AFTER_MS + 1000)
+  await expect(page.locator('.dim')).toBeHidden()
+  await expect(page.locator('.status')).toHaveText(recording)
+  expect(await framesArrive(page)).toBe(true)
+  await page.locator('.qr-overlay').click()
+  await expect(page.locator('.qr-overlay')).toBeHidden()
+
+  const before = await previewStreamId(page)
+  await button(page, T['botón cambiar cámara']).click()
+  await expect.poll(() => previewStreamId(page)).not.toBe(before)
+  await expect(page.locator('.status')).toHaveText(recording)
+
+  // Sin tocar, la capa negra aparece; un toque la quita.
+  await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
+  await expect(page.locator('.dim-text')).toHaveText(recording)
+  await page.locator('.dim').click()
+  await expect(page.locator('.dim')).toBeHidden()
+})
+
+test('si la pista de la cámara termina, se reinicia la captura y los espectadores siguen viendo', async ({ browser }) => {
+  await withHouse(browser, async (p) => {
+    await expectVideo(p)
+    const before = await previewStreamId(p.camera)
+    await p.camera.evaluate(() => {
+      const track = (document.querySelector('video')!.srcObject as MediaStream).getVideoTracks()[0]
+      track.stop()
+      track.dispatchEvent(new Event('ended'))
+    })
+    await expect.poll(() => previewStreamId(p.camera), { timeout: 15_000 }).not.toBe(before)
+    await expect(p.camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 1 }))
+    await p.viewer.waitForTimeout(1000)
+    if (!(await framesArrive(p.viewer))) throw await p.failure('B no recibe fotogramas nuevos tras reiniciar la captura.')
+
+    // Un espectador que llega después recibe el stream nuevo.
+    const lateContext = await browser.newContext()
+    try {
+      const late = await lateContext.newPage()
+      await late.goto(`/#casa=${p.code}`)
+      await button(late, T['botón ver']).click()
+      await button(late, T['ver inicio']).click()
+      if (!(await late.waitForFunction(() => (document.querySelector('video')?.videoWidth ?? 0) > 0, null, { timeout: 60_000 }).catch(() => null)))
+        throw await p.failure('El espectador que llega tarde no recibe vídeo.')
+      if (!(await framesArrive(late))) throw await p.failure('El espectador que llega tarde no recibe fotogramas.')
+      await expect(p.camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 2 }))
+    } finally {
+      await lateContext.close()
+    }
+  })
 })

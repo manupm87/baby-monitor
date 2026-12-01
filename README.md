@@ -12,10 +12,10 @@ No sustituye a vigilar al bebé.
 ## Estado
 
 Es una primera versión. Hoy hace esto: crear la casa, añadir dispositivos con un QR, emitir desde el móvil cámara y verlo en los demás.
+El móvil cámara mantiene la pantalla encendida (si Safari lo permite), oscurece la pantalla si nadie la toca, y vuelve a abrir la cámara sola si deja de grabar.
 
 Todavía no hace esto (está previsto):
 
-- Mantener la pantalla encendida sola.
 - Avisar con una alarma si se pierde la conexión.
 - Seguir sonando con el móvil espectador bloqueado.
 - Mostrar el nivel de ruido.
@@ -32,10 +32,15 @@ No cuentes con nada de esa lista hasta que este apartado diga que ya funciona.
    El código de casa queda guardado también en ese dispositivo.
 4. En el móvil cámara, pulsa "Cámara" y permite el acceso a la cámara y al micrófono.
    Arriba se lee "Grabando · 0 viendo". El número sube con cada espectador.
+   A los 10 segundos sin tocarla, la pantalla se pone negra con el estado muy tenue. Un toque la vuelve a mostrar.
 5. En el otro dispositivo pulsa "Ver" y después "Toca para ver".
    Mientras busca, pone "Buscando la cámara…". Cuando llega el vídeo, pone "En directo".
 
-En el móvil cámara, "Volver" deja de grabar. Para añadir más dispositivos después, pulsa "Volver", enseña el QR y vuelve a pulsar "Cámara".
+En el móvil cámara, "Volver" deja de grabar. Para añadir más dispositivos mientras graba, pulsa "Añadir dispositivo (QR)" en esa misma pantalla. Un toque cierra el QR. La grabación no se para.
+"Cambiar cámara" pasa de la cámara trasera a la delantera y al revés.
+
+Si el móvil cámara no puede mantener la pantalla encendida, lo dice: "Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes."
+Si dice "Ya hay otra cámara en esta casa", hay dos móviles en modo cámara con el mismo código.
 
 Debajo del vídeo hay una línea de diagnóstico, por ejemplo "Ruta: host → host · solo red local".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa.
@@ -45,8 +50,8 @@ Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa.
 ## Requisitos
 
 - Todos los dispositivos en la misma wifi. Las redes de invitados no sirven. Tampoco las redes con "aislamiento de clientes".
-- El iPhone cámara enchufado, con la web en primer plano y la pantalla encendida.
-  Hoy la web no mantiene la pantalla encendida sola: desactiva el bloqueo automático en Ajustes.
+- El iPhone cámara enchufado, con la web en primer plano.
+  La web mantiene la pantalla encendida sola. Solo si sale el aviso de que no puede, desactiva el bloqueo automático en Ajustes.
 - En iPhone, los espectadores usan Safari. No la abras como app desde la pantalla de inicio.
 - Internet en el momento de conectar. Después ya no hace falta.
 
@@ -65,11 +70,14 @@ Cada dispositivo lo guarda para la próxima vez.
 ## Prueba con dos iPhones
 
 1. iPhone A, en Safari: abrir la web → "Crear casa aquí (móvil cámara)" → "Cámara" → permitir cámara y micro.
-2. En A: "Volver" → "Añadir dispositivo (QR)". Con la cámara del iPhone B, escanear y abrir en Safari. Después, en A, pulsar otra vez "Cámara" ("Volver" había parado la grabación).
+2. En A, sin salir de la cámara: "Añadir dispositivo (QR)". Con la cámara del iPhone B, escanear y abrir en Safari. En A, tocar el QR para cerrarlo.
 3. En B: "Ver" → "Toca para ver". ¿Aparece el vídeo? ¿Cuánto tarda? ¿Se oye?
 4. ¿Qué dice la línea "Ruta" en B?
 5. Bloquear B: ¿sigue sonando el audio?
 6. Con datos móviles desactivados y solo wifi en ambos: ¿sigue igual?
+7. En A, con el bloqueo automático activado en Ajustes: ¿sale el aviso de la pantalla encendida? Dejar A 10 minutos sin tocar: ¿sigue la pantalla encendida (negra, con el estado tenue) y B sigue viendo?
+8. En A: "Cambiar cámara". ¿B ve la otra cámara sin tener que volver a conectar?
+9. Con A emitiendo, abrir la cámara del iPhone (la app) un momento y volver a Safari. ¿A vuelve a grabar sola en unos segundos? ¿B vuelve a ver?
 
 ## Desarrollo
 

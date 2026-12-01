@@ -76,3 +76,44 @@ canvas.qr {
   color: #f44;
   font-weight: bold;
 }
+
+.warn {
+  color: #fc6;
+}
+
+.error {
+  color: #f88;
+}
+
+/* Capas a pantalla completa de la cámara: `display` taparía el atributo hidden. */
+.qr-overlay[hidden],
+.dim[hidden] {
+  display: none;
+}
+
+.qr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.92);
+}
+
+/* Atenuado: negro, con el estado casi invisible; la vista previa sigue debajo. */
+.dim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #000;
+}
+
+.dim-text {
+  position: absolute;
+  max-width: 50%;
+  color: #888;
+  opacity: 0.15;
+}
