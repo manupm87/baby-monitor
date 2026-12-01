@@ -7,13 +7,15 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
     "qrcode-generator": "^2.0.4",
     "trystero": "0.27.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

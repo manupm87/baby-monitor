@@ -1,0 +1,26 @@
+import { T, fill } from '../texts'
+
+export type Facing = 'environment' | 'user'
+
+export function captureConstraints(facing: Facing): MediaStreamConstraints {
+  return {
+    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } },
+    // Sin supresión de ruido ni cancelación de eco: queremos oír al bebé, también los ruidos suaves.
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+  }
+}
+
+export function startCapture(facing: Facing): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia(captureConstraints(facing))
+}
+
+const KNOWN = ['NotAllowedError', 'NotFoundError', 'NotReadableError'] as const
+
+export function captureErrorMessage(err: unknown): string {
+  const name =
+    typeof err === 'object' && err !== null && typeof (err as { name?: unknown }).name === 'string'
+      ? (err as { name: string }).name
+      : 'desconocido'
+  const known = KNOWN.find((k) => k === name)
+  return known ? T[known] : fill(T['otro error de captura'], { name })
+}

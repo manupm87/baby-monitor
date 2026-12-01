@@ -1,0 +1,45 @@
+// Textos de la interfaz, con las claves de la tabla "Textos" del plan.
+// Los textos con {marcadores} se completan con fill().
+export const T = {
+  'título': 'Monitor de bebé',
+  'inicio sin código': 'Este dispositivo aún no conoce tu casa.',
+  'botón crear': 'Crear casa aquí (móvil cámara)',
+  'inicio ayuda': '¿Ya hay una cámara? Escanea su código QR con este dispositivo.',
+  'botones inicio': 'Cámara · Ver · Añadir dispositivo (QR) · Olvidar esta casa',
+  'botón cámara': 'Cámara',
+  'botón ver': 'Ver',
+  'botón qr': 'Añadir dispositivo (QR)',
+  'botón olvidar': 'Olvidar esta casa',
+  'olvidar confirmar': '¿Olvidar esta casa en este dispositivo?',
+  'cámara estado': 'Grabando · {n} viendo',
+  'cámara duplicada': 'Ya hay otra cámara en esta casa',
+  'sin wake lock': 'Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes.',
+  'ver inicio': 'Toca para ver',
+  'ver buscando': 'Buscando la cámara…',
+  'ver directo': 'En directo',
+  'ver sin señal': 'SIN SEÑAL',
+  'motivo sin-latido': 'La cámara no responde',
+  'motivo camara-parada': 'La cámara ha dejado de grabar',
+  'motivo camara-salio': 'La cámara se ha desconectado',
+  'botón alarma': 'Silenciar alarma',
+  'búsqueda larga':
+    'No encuentro la cámara. Comprueba que el móvil cámara está encendido con la web abierta, que hay internet y que los dos estáis en la misma wifi (las redes de invitados no sirven).',
+  NotAllowedError: 'Permiso de cámara o micro denegado. Actívalo en Ajustes > Safari > Cámara y Micrófono y recarga.',
+  NotFoundError: 'No encuentro cámara o micrófono en este dispositivo.',
+  NotReadableError: 'Otra app está usando la cámara. Ciérrala y recarga.',
+  'otro error de captura': 'No puedo abrir la cámara: {name}',
+  'peer-connect-failed':
+    'No puedo conectar directamente con el otro dispositivo. ¿Estáis en la misma wifi? Las redes de invitados no sirven.',
+  'relay-failed': 'Sin conexión con los relés. Comprueba internet.',
+  'diag lan': 'Ruta: {local} → {remote} · solo red local',
+  'diag no lan': 'Ruta: {local} → {remote} · ¡NO es solo red local!',
+} as const satisfies Record<string, string>
+
+export function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match))
+}
+
+// Texto para un código de error del enlace (p. ej. 'relay-failed'), o el propio código si no está en la tabla.
+export function errorText(code: string): string {
+  return (T as Record<string, string>)[code] ?? code
+}
