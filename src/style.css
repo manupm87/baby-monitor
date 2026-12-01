@@ -117,3 +117,34 @@ canvas.qr {
   color: #888;
   opacity: 0.15;
 }
+
+/* Sin señal: toda la pantalla en rojo, con el aviso grande. */
+#app.no-signal {
+  background: #a00;
+}
+
+.lost[hidden] {
+  display: none;
+}
+
+.lost {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #fff;
+}
+
+.lost-title {
+  font-size: 2.5rem;
+  font-weight: bold;
+}
+
+.lost-reason {
+  font-size: 1.3rem;
+}
+
+.lost button {
+  background: #fff;
+  color: #a00;
+  font-weight: bold;
+}

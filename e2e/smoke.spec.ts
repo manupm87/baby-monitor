@@ -124,6 +124,48 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
   )
 })
 
+test('cerrar la cámara dispara el aviso', async ({ browser }) => {
+  // En B se cuentan los osciladores que suenan (arrancados y no parados).
+  const countOscillators = async (context: BrowserContext) =>
+    context.addInitScript(() => {
+      const w = window as unknown as { oscillators: number }
+      w.oscillators = 0
+      const { start, stop } = OscillatorNode.prototype
+      OscillatorNode.prototype.start = function (this: OscillatorNode, ...args: [number?]) {
+        w.oscillators++
+        return start.apply(this, args)
+      }
+      OscillatorNode.prototype.stop = function (this: OscillatorNode, ...args: [number?]) {
+        w.oscillators--
+        return stop.apply(this, args)
+      }
+    })
+  const oscillators = (page: Page) => page.evaluate(() => (window as unknown as { oscillators: number }).oscillators)
+  await withHouse(
+    browser,
+    async (p) => {
+      await expectVideo(p)
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      expect(await oscillators(p.viewer)).toBe(0)
+      await p.camera.close()
+      try {
+        await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible({ timeout: 15_000 })
+      } catch {
+        throw await p.failure('B no muestra "SIN SEÑAL" en 15 s tras cerrar la cámara.')
+      }
+      await expect(button(p.viewer, T['botón alarma'])).toBeVisible()
+      await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
+      expect(await oscillators(p.viewer)).toBe(1)
+      // Silenciar para el sonido pero mantiene el aviso.
+      await button(p.viewer, T['botón alarma']).click()
+      await expect(button(p.viewer, T['botón alarma'])).toBeHidden()
+      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
+      expect(await oscillators(p.viewer)).toBe(0)
+    },
+    countOscillators,
+  )
+})
+
 const previewStreamId = (page: Page) =>
   page.evaluate(() => (document.querySelector('video')?.srcObject as MediaStream | null)?.id ?? null)
 

@@ -34,6 +34,7 @@ export const T = {
   'peer-connect-failed':
     'No puedo conectar directamente con el otro dispositivo. ¿Estáis en la misma wifi? Las redes de invitados no sirven.',
   'relay-failed': 'Sin conexión con los relés. Comprueba internet.',
+  'otro error de conexión': 'Error de conexión. Comprueba la wifi y vuelve a intentarlo.',
   'diag lan': 'Ruta: {local} → {remote} · solo red local',
   'diag no lan': 'Ruta: {local} → {remote} · ¡NO es solo red local!',
 } as const satisfies Record<string, string>
@@ -42,7 +43,12 @@ export function fill(text: string, values: Record<string, string | number>): str
   return text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match))
 }
 
-// Texto para un código de error del enlace (p. ej. 'relay-failed'), o el propio código si no está en la tabla.
+const LINK_ERRORS: Partial<Record<string, string>> = {
+  'peer-connect-failed': T['peer-connect-failed'],
+  'relay-failed': T['relay-failed'],
+}
+
+// Texto para un código de error del enlace (p. ej. 'relay-failed'); uno genérico si no está en la tabla.
 export function errorText(code: string): string {
-  return (T as Record<string, string>)[code] ?? code
+  return LINK_ERRORS[code] ?? T['otro error de conexión']
 }

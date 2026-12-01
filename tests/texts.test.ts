@@ -1,0 +1,12 @@
+import { test, expect } from 'vitest'
+import { T, errorText } from '../src/texts'
+
+test('errorText traduce los errores conocidos del enlace', () => {
+  expect(errorText('relay-failed')).toBe(T['relay-failed'])
+  expect(errorText('peer-connect-failed')).toBe(T['peer-connect-failed'])
+})
+
+test('errorText da un texto genérico en español para un código desconocido', () => {
+  expect(errorText('ice-gremlins')).toBe(T['otro error de conexión'])
+  expect(errorText('volver')).toBe(T['otro error de conexión']) // otras claves de la tabla no son errores
+})

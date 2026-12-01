@@ -13,10 +13,10 @@ No sustituye a vigilar al bebé.
 
 Es una primera versión. Hoy hace esto: crear la casa, añadir dispositivos con un QR, emitir desde el móvil cámara y verlo en los demás.
 El móvil cámara mantiene la pantalla encendida (si Safari lo permite), oscurece la pantalla si nadie la toca, y vuelve a abrir la cámara sola si deja de grabar.
+El espectador avisa si pierde la señal: pantalla roja con "SIN SEÑAL", el motivo y una alarma que pita.
 
 Todavía no hace esto (está previsto):
 
-- Avisar con una alarma si se pierde la conexión.
 - Seguir sonando con el móvil espectador bloqueado.
 - Mostrar el nivel de ruido.
 - Ajustar el brillo.
@@ -41,6 +41,11 @@ En el móvil cámara, "Volver" deja de grabar. Para añadir más dispositivos mi
 
 Si el móvil cámara no puede mantener la pantalla encendida, lo dice: "Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes."
 Si dice "Ya hay otra cámara en esta casa", hay dos móviles en modo cámara con el mismo código.
+
+El espectador da la alarma si pasan 8 segundos sin noticias de la cámara, si la cámara dice que ha dejado de grabar o si la cámara se va.
+"Silenciar alarma" para el pitido, pero el aviso rojo sigue hasta que vuelve la señal. Si se vuelve a perder, vuelve a pitar.
+Con el móvil espectador bloqueado, iOS puede retrasar o callar la alarma. Falta comprobarlo en un iPhone de verdad.
+Si a los 30 segundos no encuentra la cámara, lo dice y explica qué revisar, sin alarma.
 
 Debajo del vídeo hay una línea de diagnóstico, por ejemplo "Ruta: host → host · solo red local".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa.
@@ -78,6 +83,7 @@ Cada dispositivo lo guarda para la próxima vez.
 7. En A, con el bloqueo automático activado en Ajustes: ¿sale el aviso de la pantalla encendida? Dejar A 10 minutos sin tocar: ¿sigue la pantalla encendida (negra, con el estado tenue) y B sigue viendo?
 8. En A: "Cambiar cámara". ¿B ve la otra cámara sin tener que volver a conectar?
 9. Con A emitiendo, abrir la cámara del iPhone (la app) un momento y volver a Safari. ¿A vuelve a grabar sola en unos segundos? ¿B vuelve a ver?
+10. Con B en directo, cerrar Safari en A. ¿B se pone en rojo con "SIN SEÑAL" y pita en menos de 15 segundos? Repetir con B bloqueado y con el interruptor de silencio de B puesto: ¿pita igual?
 
 ## Desarrollo
 
