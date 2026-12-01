@@ -3,6 +3,10 @@
 
 export const BEAT_TIMEOUT_MS = 8000
 export const SEARCH_TIMEOUT_MS = 30000
+// Un tick() que llega más de RESUME_GAP_MS después del anterior es una reanudación: la página estuvo
+// congelada o frenada (iPhone bloqueado) y los latidos en cola pueden llegar justo después.
+export const RESUME_GAP_MS = 3000
+export const RESUME_GRACE_MS = 5000
 
 export type SignalState = 'buscando' | 'en-directo' | 'sin-senal'
 export type LostReason = 'sin-latido' | 'camara-parada' | 'camara-salio'
@@ -22,11 +26,17 @@ export class SignalMonitor {
   // Pares de los que llegó un stream: puede llegar antes que su saludo.
   private readonly streams = new Set<string>()
   private lastBeat: { at: number; captureOk: boolean } | null = null
+  private lastTick: number
+  // Prórroga de "sin latido" al reanudar: se gasta al usarla y solo la rearma un latido nuevo,
+  // para que unos ticks muy espaciados sin latidos nunca la alarguen sin fin.
+  private graceArmed = true
+  private graceUntil: number | null = null
   private handlers: Handler[] = []
 
   constructor(now: () => number) {
     this.now = now
     this.since = now()
+    this.lastTick = this.since
   }
 
   get state(): SignalState {
@@ -76,22 +86,39 @@ export class SignalMonitor {
   beat(peerId: string, beat: { captureOk: boolean }): void {
     if (peerId !== this.camera) return
     this.lastBeat = { at: this.now(), captureOk: beat.captureOk }
+    this.graceArmed = true
+    this.graceUntil = null
     this.evaluate()
   }
 
   tick(): void {
+    const t = this.now()
+    const resumed = t - this.lastTick > RESUME_GAP_MS
+    this.lastTick = t
+    if (resumed && this.graceArmed && this._state === 'en-directo' && this.beatExpired(t)) {
+      this.graceArmed = false
+      this.graceUntil = t + RESUME_GRACE_MS
+    }
     this.evaluate()
+  }
+
+  private beatExpired(t: number): boolean {
+    return this.lastBeat === null || t - this.lastBeat.at >= BEAT_TIMEOUT_MS
   }
 
   private choose(peerId: string | null) {
     this.camera = peerId
     this.lastBeat = null // los latidos de otra cámara no cuentan
+    this.graceUntil = null
   }
 
   // Por qué no hay directo ahora mismo, o null si lo hay.
   private missing(): LostReason | null {
     if (this.camera === null || !this.streams.has(this.camera)) return 'camara-salio'
-    if (this.lastBeat === null || this.now() - this.lastBeat.at >= BEAT_TIMEOUT_MS) return 'sin-latido'
+    if (this.lastBeat === null) return 'sin-latido'
+    const t = this.now()
+    const postponed = this.graceUntil !== null && t < this.graceUntil
+    if (this.beatExpired(t) && !postponed) return 'sin-latido'
     if (!this.lastBeat.captureOk) return 'camara-parada'
     return null
   }

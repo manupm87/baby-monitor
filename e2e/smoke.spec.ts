@@ -124,6 +124,19 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
   )
 })
 
+test('si el sistema pausa el vídeo, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
+  await withHouse(browser, async (p) => {
+    await expectVideo(p)
+    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+    await p.viewer.evaluate(() => document.querySelector('video')!.pause())
+    await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
+    await expect(button(p.viewer, T['ver inicio'])).toBeVisible()
+    await button(p.viewer, T['ver inicio']).click()
+    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
+    await expect(button(p.viewer, T['ver inicio'])).toBeHidden()
+  })
+})
+
 test('cerrar la cámara dispara el aviso', async ({ browser }) => {
   // En B se cuentan los osciladores que suenan (arrancados y no parados).
   const countOscillators = async (context: BrowserContext) =>

@@ -72,6 +72,8 @@ test('la cámara se va', () => {
 test('se recupera al volver los latidos', () => {
   const m = new SignalMonitor(now)
   live(m)
+  t = 7999
+  m.tick()
   t = 8000
   m.tick()
   expect(m.reason).toBe('sin-latido')
@@ -191,6 +193,8 @@ test('el motivo se actualiza dentro de sin señal y avisa del cambio', () => {
   const calls: unknown[] = []
   m.onChange((state, reason) => calls.push([state, reason]))
   live(m)
+  t = 7999
+  m.tick()
   t = 8000
   m.tick()
   t = 9000
@@ -209,4 +213,102 @@ test('un saludo repetido de la cámara elegida no reinicia nada', () => {
   m.cameraJoined('cam')
   m.tick()
   expect(m.state).toBe('en-directo')
+})
+
+// Al reanudarse la página tras estar congelada (iPhone bloqueado), los latidos en cola pueden
+// llegar después del primer tick(): una prórroga, una sola vez, hasta el siguiente latido.
+
+test('reanudar tras congelarse con latidos en cola no alarma', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  t = 60000
+  m.tick()
+  expect(m.state).toBe('en-directo')
+  m.beat('cam', ok)
+  m.tick()
+  expect(m.state).toBe('en-directo')
+})
+
+test('reanudar sin latidos alarma al agotar la prórroga', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  t = 60000
+  m.tick()
+  expect(m.state).toBe('en-directo')
+  t = 64999
+  m.tick()
+  expect(m.state).toBe('en-directo')
+  t = 65000
+  m.tick()
+  expect(m.state).toBe('sin-senal')
+  expect(m.reason).toBe('sin-latido')
+})
+
+test('ticks muy espaciados sin latidos no posponen indefinidamente', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  t = 60000
+  m.tick()
+  expect(m.state).toBe('en-directo')
+  t = 120000
+  m.tick()
+  expect(m.state).toBe('sin-senal')
+  expect(m.reason).toBe('sin-latido')
+})
+
+test('la prórroga se rearma con un latido', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  t = 60000
+  m.tick()
+  m.beat('cam', ok)
+  t = 120000
+  m.tick()
+  expect(m.state).toBe('en-directo')
+  t = 125000
+  m.tick()
+  expect(m.state).toBe('sin-senal')
+  expect(m.reason).toBe('sin-latido')
+})
+
+test('la prórroga no retrasa que la cámara se vaya', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  t = 60000
+  m.tick()
+  m.peerLeft('cam')
+  expect(m.state).toBe('sin-senal')
+  expect(m.reason).toBe('camara-salio')
+})
+
+test('la prórroga no retrasa un latido de cámara parada', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  t = 60000
+  m.tick()
+  m.beat('cam', notOk)
+  m.tick()
+  expect(m.state).toBe('sin-senal')
+  expect(m.reason).toBe('camara-parada')
+})
+
+test('sin reanudar no hay prórroga: con ticks cada segundo, alarma a los 8 s', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  for (t = 1000; t < 8000; t += 1000) m.tick()
+  expect(m.state).toBe('en-directo')
+  t = 8000
+  m.tick()
+  expect(m.state).toBe('sin-senal')
+  expect(m.reason).toBe('sin-latido')
+})
+
+test('en sin señal no hay prórroga al reanudar', () => {
+  const m = new SignalMonitor(now)
+  live(m)
+  m.beat('cam', notOk)
+  t = 60000
+  m.tick()
+  expect(m.state).toBe('sin-senal')
+  expect(m.reason).toBe('sin-latido')
 })

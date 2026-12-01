@@ -94,10 +94,11 @@ export const mountViewer: Screen = (root, { code, go }) => {
     lostReason.textContent = m.reason ? T[`motivo ${m.reason}`] : ''
     silence.hidden = silenced
     tap.hidden = !(shown && blocked)
+    const sounding = playing && !video.paused // se reproduce de verdad, no solo resolvió play() alguna vez
     status.textContent =
-      state === 'buscando' || (state === 'en-directo' && !playing && !blocked)
+      state === 'buscando' || (state === 'en-directo' && !sounding && !blocked)
         ? T['ver buscando']
-        : state === 'en-directo' && playing
+        : state === 'en-directo' && sounding
           ? T['ver directo']
           : ''
     longSearch.hidden = !(state === 'buscando' && m.searchingTooLong)
@@ -198,6 +199,22 @@ export const mountViewer: Screen = (root, { code, go }) => {
         if (alarm?.sounding && ctx?.state !== 'running') ctx?.resume().catch(warn('No se pudo reanudar el audio'))
       }
       update()
+    },
+    { signal: listeners.signal },
+  )
+
+  // El sistema puede pausar el vídeo (llamada, Siri, otra app con el audio): entonces no se oye al bebé
+  // y no puede decir "En directo". Las pausas propias no cuentan: al quitar el stream `shown` es null,
+  // y al cambiarlo o reintentar, play() ya ha quitado la pausa cuando llega este evento.
+  video.addEventListener(
+    'pause',
+    () => {
+      if (stopped || !shown || !video.paused) return
+      playing = false
+      // En segundo plano no se pide toque: al volver, visibilitychange reintenta play() y el botón
+      // solo sale si ese reintento falla.
+      if (document.visibilityState === 'visible') blocked = true
+      render()
     },
     { signal: listeners.signal },
   )
