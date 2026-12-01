@@ -2,9 +2,15 @@ import { T, fill } from '../texts'
 
 export type Facing = 'environment' | 'user'
 
+// También la base de applyConstraints (modo noche): applyConstraints sustituye todas las restricciones
+// de la pista, así que sin esto se perderían la resolución y la cámara elegida.
+export function videoConstraints(facing: Facing): MediaTrackConstraints {
+  return { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } }
+}
+
 export function captureConstraints(facing: Facing): MediaStreamConstraints {
   return {
-    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } },
+    video: videoConstraints(facing),
     // Sin supresión de ruido ni cancelación de eco: queremos oír al bebé, también los ruidos suaves.
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
   }

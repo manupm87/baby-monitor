@@ -37,6 +37,14 @@ export const T = {
   'otro error de conexión': 'Error de conexión. Comprueba la wifi y vuelve a intentarlo.',
   'diag lan': 'Ruta: {local} → {remote} · solo red local',
   'diag no lan': 'Ruta: {local} → {remote} · ¡NO es solo red local!',
+  'nivel de ruido': 'Nivel de ruido',
+  brillo: 'Brillo',
+  'botón noche': 'Modo noche',
+  'noche activado': 'Modo noche: activado',
+  'noche desactivado': 'Modo noche: desactivado',
+  'noche no admitido': 'Este móvil cámara no admite el modo noche.',
+  'controles cámara': 'Controles de cámara: {lista}',
+  'controles ninguno': 'ninguno',
 } as const satisfies Record<string, string>
 
 export function fill(text: string, values: Record<string, string | number>): string {
@@ -50,5 +58,6 @@ const LINK_ERRORS: Partial<Record<string, string>> = {
 
 // Texto para un código de error del enlace (p. ej. 'relay-failed'); uno genérico si no está en la tabla.
 export function errorText(code: string): string {
-  return LINK_ERRORS[code] ?? T['otro error de conexión']
+  // Solo claves propias: un código como 'constructor' no debe encontrar lo heredado de Object.
+  return (Object.hasOwn(LINK_ERRORS, code) ? LINK_ERRORS[code] : undefined) ?? T['otro error de conexión']
 }

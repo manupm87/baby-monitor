@@ -148,3 +148,60 @@ canvas.qr {
   color: #a00;
   font-weight: bold;
 }
+
+/* Controles del espectador bajo el vídeo. */
+.comforts[hidden] {
+  display: none;
+}
+
+.comforts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meter-title {
+  font-size: 0.85rem;
+  color: #aaa;
+}
+
+.meter {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: #222;
+  overflow: hidden;
+}
+
+.meter-level {
+  height: 100%;
+  width: 0;
+  background: #4c8;
+  transition: width 0.1s linear;
+}
+
+/* El pico de los últimos 10 s: una raya fina. */
+.meter-peak {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: #fc6;
+}
+
+.brightness {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brightness input {
+  flex: 1;
+  min-height: 44px;
+}
+
+.night-label {
+  font-size: 0.95rem;
+  color: #bbb;
+}

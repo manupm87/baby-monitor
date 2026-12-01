@@ -1,7 +1,8 @@
 import { joinRoom } from 'trystero'
 
 export type Role = 'camera' | 'viewer'
-export type Beat = { captureOk: boolean; viewers: number }
+// night: la cámara tiene aplicado el modo noche (lo último que pidió un espectador y salió bien).
+export type Beat = { captureOk: boolean; viewers: number; night: boolean }
 export const APP_ID = 'bm-casa-v1'
 // Sin STUN ni TURN: el vídeo solo puede ir por la red local.
 export const RTC_CONFIG: RTCConfiguration = { iceServers: [] }
@@ -15,27 +16,38 @@ export interface Link {
   sendStream(stream: MediaStream, peerId: string): Promise<void>
   replaceTrack(oldTrack: MediaStreamTrack, newTrack: MediaStreamTrack): Promise<void>
   sendBeat(beat: Beat): void
+  sendNight(on: boolean): void
+  onNight(h: (on: boolean, peerId: string) => void): void
   connections(): RTCPeerConnection[]
   leave(): Promise<void>
 }
 
 type Hello = { role: Role }
+type Night = { on: boolean }
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null
 
 const toHello = (x: unknown): Hello | null =>
   isObject(x) && (x.role === 'camera' || x.role === 'viewer') ? { role: x.role } : null
 
+// Sin `night` vale (una cámara con la página antigua en caché): rechazar su latido daría una falsa alarma.
 const toBeat = (x: unknown): Beat | null =>
-  isObject(x) && typeof x.captureOk === 'boolean' && Number.isInteger(x.viewers) && (x.viewers as number) >= 0
-    ? { captureOk: x.captureOk, viewers: x.viewers as number }
+  isObject(x) &&
+  typeof x.captureOk === 'boolean' &&
+  Number.isInteger(x.viewers) &&
+  (x.viewers as number) >= 0 &&
+  (x.night === undefined || typeof x.night === 'boolean')
+    ? { captureOk: x.captureOk, viewers: x.viewers as number, night: x.night === true }
     : null
+
+const toNight = (x: unknown): Night | null => (isObject(x) && typeof x.on === 'boolean' ? { on: x.on } : null)
 
 export function joinHouse(code: string, role: Role, join: typeof joinRoom = joinRoom): Link {
   // Sin turnConfig: si estuviera, Trystero añadiría sus servidores STUN.
   const room = join({ appId: APP_ID, password: code, rtcConfig: RTC_CONFIG }, code)
   const hello = room.makeAction<Hello>('hola')
   const beat = room.makeAction<Beat>('latido')
+  const night = room.makeAction<Night>('noche')
 
   room.onPeerJoin(({ peerId }) => void hello.send({ role }, { target: peerId }).catch(() => {}))
 
@@ -56,6 +68,12 @@ export function joinHouse(code: string, role: Role, join: typeof joinRoom = join
     sendStream: (stream, peerId) => room.addStream(stream, { target: peerId }),
     replaceTrack: (oldTrack, newTrack) => room.replaceTrack(oldTrack, newTrack),
     sendBeat: (b) => void beat.send(b).catch(() => {}),
+    sendNight: (on) => void night.send({ on }).catch(() => {}),
+    onNight: (h) =>
+      void night.onMessage((data: unknown, { peerId }) => {
+        const msg = toNight(data)
+        if (msg) h(msg.on, peerId)
+      }),
     connections: () =>
       Object.values(room.getPeers())
         .map((p) => p.connection)

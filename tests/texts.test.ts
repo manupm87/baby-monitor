@@ -10,3 +10,8 @@ test('errorText da un texto genérico en español para un código desconocido', 
   expect(errorText('ice-gremlins')).toBe(T['otro error de conexión'])
   expect(errorText('volver')).toBe(T['otro error de conexión']) // otras claves de la tabla no son errores
 })
+
+test('errorText no devuelve propiedades heredadas de Object', () => {
+  for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
+    expect(errorText(code)).toBe(T['otro error de conexión'])
+})

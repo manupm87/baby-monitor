@@ -3,7 +3,8 @@ import { joinHouse, type Link } from '../link'
 import { drawQr } from '../qr'
 import { h, type Screen } from '../screen'
 import { T, errorText, fill } from '../texts'
-import { captureErrorMessage, startCapture, type Facing } from './capture'
+import { captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
+import { describeControls, frameRateReached, nightConstraints } from './night'
 import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
 import { WakeKeeper } from './wakelock'
 
@@ -13,6 +14,7 @@ const TICK_MS = 1000
 const DIM_MOVE_MS = 60_000
 
 const stopTracks = (s: MediaStream) => s.getTracks().forEach((t) => t.stop())
+const warn = (what: string) => (err: unknown) => console.warn(what, err)
 
 export const mountCamera: Screen = (root, { code, go }) => {
   const back = h('button', { type: 'button', className: 'secondary', textContent: T['volver'] })
@@ -28,7 +30,8 @@ export const mountCamera: Screen = (root, { code, go }) => {
   const qrOverlay = h('div', { className: 'qr-overlay', hidden: true }, qrCanvas, h('p', { textContent: T['qr cerrar'] }))
   const dimText = h('p', { className: 'dim-text' })
   const dim = h('div', { className: 'dim', hidden: true }, dimText)
-  root.append(back, status, duplicate, linkError, wakeWarning, preview, flip, share, qrOverlay, dim)
+  const controls = h('p', { className: 'diag' }) // qué controles ofrece esta cámara (modo noche)
+  root.append(back, status, duplicate, linkError, wakeWarning, preview, flip, share, controls, qrOverlay, dim)
 
   let stopped = false
   const listeners = new AbortController() // los de la pantalla, hasta unmount()
@@ -48,6 +51,10 @@ export const mountCamera: Screen = (root, { code, go }) => {
   const present = new Map<string, object>() // espectadores que saludaron y no se han ido
   const viewers = new Set<string>() // los que además ya reciben el vídeo
   const cameras = new Set<string>() // otras cámaras en la misma casa
+  const viewerPeers = new Set<string>() // pares que saludaron como espectador: los únicos que piden el modo noche
+  let nightWanted = false // lo último que pidió un espectador
+  let nightOn = false // lo que dicen los latidos: true solo si el último intento de encenderlo salió bien
+  let nightTry = 0 // para descartar respuestas de intentos ya superados
 
   // Captura buena: el tiempo de la vista previa avanza y las pistas están en vivo y sin silenciar.
   // Una pista silenciada (iOS: llamada, Siri, app Cámara) la hace mala al momento, y vuelve a
@@ -145,6 +152,41 @@ export const mountCamera: Screen = (root, { code, go }) => {
     wake()
   }
 
+  // Modo noche (experimental) sobre la pista de vídeo actual. Si el navegador no puede, se queda
+  // apagado y la captura sigue como estaba. Los latidos dicen `night` solo si la pista va de verdad
+  // a los fps pedidos.
+  const tryNight = async (attempt: number) => {
+    // Ya hay un intento más nuevo (otra petición o una pista nueva): este no hace nada.
+    if (stopped || attempt !== nightTry) return
+    const track = stream?.getVideoTracks()[0]
+    if (!track || typeof track.applyConstraints !== 'function') return
+    const on = nightWanted
+    try {
+      const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : undefined
+      const wanted = nightConstraints(caps, on)
+      // applyConstraints sustituye todas las restricciones: se repiten las de la captura.
+      const base: MediaTrackConstraints = { ...videoConstraints(facing), frameRate: wanted.frameRate }
+      // Primero los fps solos: Chrome ignora frameRate si van en la misma llamada que la exposición.
+      await track.applyConstraints(base)
+      // La exposición es un extra: si falla, se avisa en la consola y los fps ya puestos siguen.
+      if (wanted.advanced)
+        await track.applyConstraints({ ...base, advanced: wanted.advanced }).catch(warn('No se pudo ajustar la exposición'))
+      if (stopped || attempt !== nightTry) return
+      const settings = typeof track.getSettings === 'function' ? track.getSettings() : {}
+      if (frameRateReached(settings, wanted)) nightOn = on
+      else console.warn('La cámara no aplicó los fps del modo noche', settings.frameRate, wanted.frameRate)
+    } catch (err) {
+      console.warn('No se pudo aplicar el modo noche', err)
+    }
+  }
+  // Los intentos van de uno en uno: dos applyConstraints a la vez podrían acabar en otro orden.
+  let nightChain = Promise.resolve()
+  const applyNight = () => {
+    const attempt = ++nightTry
+    nightOn = false
+    nightChain = nightChain.then(() => tryNight(attempt))
+  }
+
   const useStream = (s: MediaStream) => {
     stream = s
     preview.srcObject = s
@@ -157,6 +199,12 @@ export const mountCamera: Screen = (root, { code, go }) => {
       track.addEventListener('mute', render, { signal })
       track.addEventListener('unmute', render, { signal })
     }
+    const video = s.getVideoTracks()[0]
+    controls.textContent = describeControls(video && typeof video.getCapabilities === 'function' ? video.getCapabilities() : undefined)
+    // Una pista nueva (reinicio o "Cambiar cámara") empieza sin modo noche: se vuelve a aplicar si se quiere.
+    nightOn = false
+    nightTry++
+    if (nightWanted) applyNight()
   }
 
   // Pasa a `fresh` todas las pistas que se estén enviando. true si todas se cambiaron.
@@ -244,6 +292,7 @@ export const mountCamera: Screen = (root, { code, go }) => {
         render()
         return
       }
+      viewerPeers.add(peerId)
       // Un saludo repetido de quien ya recibe (o está recibiendo) el vídeo no lo vuelve a enviar.
       if (present.has(peerId) || !stream) return
       const visit = {}
@@ -267,7 +316,13 @@ export const mountCamera: Screen = (root, { code, go }) => {
       present.delete(peerId)
       viewers.delete(peerId)
       cameras.delete(peerId)
+      viewerPeers.delete(peerId)
       render()
+    })
+    room.onNight((on, peerId) => {
+      if (stopped || !viewerPeers.has(peerId)) return
+      nightWanted = on
+      applyNight()
     })
     room.onError((err) => {
       linkError.textContent = errorText(err)
@@ -275,7 +330,7 @@ export const mountCamera: Screen = (root, { code, go }) => {
     })
     timers.push(
       setInterval(tick, TICK_MS),
-      setInterval(() => room.sendBeat({ captureOk: captureOk(), viewers: viewers.size }), BEAT_INTERVAL_MS),
+      setInterval(() => room.sendBeat({ captureOk: captureOk(), viewers: viewers.size, night: nightOn }), BEAT_INTERVAL_MS),
       setInterval(moveDimText, DIM_MOVE_MS),
     )
   }

@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { STALL_MS } from '../src/camera/watchdog'
 import { generateCode } from '../src/house'
 import { T, fill } from '../src/texts'
 
@@ -79,6 +80,15 @@ test('un espectador ve a la cámara', async ({ browser }) => {
     } catch {
       throw await p.failure('La línea de diagnóstico de B no dice "solo red local".')
     }
+    // La barra de ruido recoge el pitido del micro falso de Chromium. El pitido es corto: se mira la
+    // marca del pico (máximo de los últimos 10 s), no el nivel de este instante.
+    await expect(p.viewer.getByRole('meter', { name: T['nivel de ruido'] })).toBeVisible()
+    const peakLeft = () => p.viewer.locator('.meter-peak').evaluate((el) => parseFloat((el as HTMLElement).style.left) || 0)
+    await expect.poll(peakLeft, { timeout: 10_000 }).toBeGreaterThan(0)
+    // El brillo se aplica al vídeo y se recuerda.
+    await p.viewer.getByLabel(T['brillo']).fill('250')
+    expect(await p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)).toBe('brightness(2.5)')
+    expect(await p.viewer.evaluate(() => localStorage.getItem('bm.brillo'))).toBe('250')
   })
 })
 
@@ -94,13 +104,14 @@ test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browse
 })
 
 test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({ browser }) => {
-  // B rechaza el primer play() con vídeo, como hace iOS cuando no hubo toque.
+  // B rechaza el primer play() del <audio> con el stream, como hace iOS cuando no hubo toque.
+  // (El <video> va sin sonido: su play() no decide "En directo".)
   const rejectFirstPlay = async (context: BrowserContext) =>
     context.addInitScript(() => {
       let rejections = 1
       const play = HTMLMediaElement.prototype.play
       HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-        if (this.srcObject && rejections > 0) {
+        if (this instanceof HTMLAudioElement && this.srcObject && rejections > 0) {
           rejections--
           return Promise.reject(new DOMException('bloqueado', 'NotAllowedError'))
         }
@@ -124,16 +135,62 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
   )
 })
 
-test('si el sistema pausa el vídeo, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
+test('si el sistema pausa el audio, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     await expectVideo(p)
     await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-    await p.viewer.evaluate(() => document.querySelector('video')!.pause())
+    // El sonido va por el <audio>, con el mismo stream; el <video> va sin sonido.
+    const media = await p.viewer.evaluate(() => {
+      const video = document.querySelector('video')!
+      const audio = document.querySelector('audio')!
+      return { same: audio.srcObject === video.srcObject, videoMuted: video.muted, audioPaused: audio.paused }
+    })
+    expect(media).toEqual({ same: true, videoMuted: true, audioPaused: false })
+    // Pausar solo el audio basta: aunque la imagen siga, no se oye al bebé.
+    await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
     await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
     await expect(button(p.viewer, T['ver inicio'])).toBeVisible()
+    expect(await p.viewer.evaluate(() => document.querySelector('video')!.paused)).toBe(false)
     await button(p.viewer, T['ver inicio']).click()
     await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
     await expect(button(p.viewer, T['ver inicio'])).toBeHidden()
+  })
+})
+
+test('el modo noche se activa y se desactiva según lo que dice la cámara', async ({ browser }) => {
+  await withHouse(browser, async (p) => {
+    await expectVideo(p)
+    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible()
+    // La cámara dice qué controles ofrece.
+    await expect(p.camera.getByText(/^Controles de cámara: /)).toBeVisible()
+    const filter = () => p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)
+
+    await button(p.viewer, T['botón noche']).click()
+    try {
+      await expect(p.viewer.getByText(T['noche activado'])).toBeVisible({ timeout: 10_000 })
+    } catch {
+      throw await p.failure('B no muestra "Modo noche: activado" en 10 s.')
+    }
+    expect(await filter()).toContain('contrast')
+    await expect(p.viewer.getByText(T['noche no admitido'])).toBeHidden()
+    // La cámara de verdad bajó a 5 fps (y no perdió la resolución pedida al abrirla).
+    const settings = () =>
+      p.camera.evaluate(() => {
+        const s = (document.querySelector('video')!.srcObject as MediaStream).getVideoTracks()[0].getSettings()
+        return { frameRate: s.frameRate, width: s.width }
+      })
+    expect(await settings()).toEqual({ frameRate: 5, width: 1280 })
+    // A 5 fps la vigilancia de la captura (5 s sin avance = parada) no salta.
+    await p.viewer.waitForTimeout(STALL_MS + 2000)
+    await expect(p.camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 1 }))
+    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
+    expect((await settings()).frameRate).toBe(5)
+
+    await button(p.viewer, T['botón noche']).click()
+    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible({ timeout: 10_000 })
+    expect(await filter()).not.toContain('contrast')
+    expect((await settings()).frameRate).toBe(15)
   })
 })
 

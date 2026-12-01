@@ -79,9 +79,52 @@ test('los latidos llegan con el par que los envía', () => {
   const link = joinHouse(CODE, 'viewer', f.join)
   const got: unknown[] = []
   link.onBeat((beat, peerId) => got.push([beat, peerId]))
-  f.deliver('latido', { captureOk: true, viewers: 2 }, 'cam')
+  f.deliver('latido', { captureOk: true, viewers: 2, night: true }, 'cam')
   f.deliver('latido', { captureOk: 'sí' }, 'cam')
-  expect(got).toEqual([[{ captureOk: true, viewers: 2 }, 'cam']])
+  f.deliver('latido', { captureOk: true, viewers: 1, night: 'sí' }, 'cam')
+  expect(got).toEqual([[{ captureOk: true, viewers: 2, night: true }, 'cam']])
+})
+
+test('un latido sin `night` (página antigua en caché) vale, con night false', () => {
+  const f = fakeRoom()
+  const link = joinHouse(CODE, 'viewer', f.join)
+  const got: unknown[] = []
+  link.onBeat((beat) => got.push(beat))
+  f.deliver('latido', { captureOk: true, viewers: 1 }, 'cam')
+  expect(got).toEqual([{ captureOk: true, viewers: 1, night: false }])
+})
+
+test('sendBeat envía el latido con night', () => {
+  const f = fakeRoom()
+  const link = joinHouse(CODE, 'camera', f.join)
+  link.sendBeat({ captureOk: true, viewers: 0, night: true })
+  expect(f.sent).toContainEqual({ ns: 'latido', data: { captureOk: true, viewers: 0, night: true }, target: undefined })
+})
+
+test('sendNight pide el modo noche a todos los pares', () => {
+  const f = fakeRoom()
+  const link = joinHouse(CODE, 'viewer', f.join)
+  link.sendNight(true)
+  link.sendNight(false)
+  expect(f.sent.filter((s) => s.ns === 'noche')).toEqual([
+    { ns: 'noche', data: { on: true }, target: undefined },
+    { ns: 'noche', data: { on: false }, target: undefined },
+  ])
+})
+
+test('onNight valida lo que llega', () => {
+  const f = fakeRoom()
+  const link = joinHouse(CODE, 'camera', f.join)
+  const got: unknown[] = []
+  link.onNight((on, peerId) => got.push([on, peerId]))
+  f.deliver('noche', { on: true }, 'v1')
+  f.deliver('noche', { on: 'sí' }, 'v1')
+  f.deliver('noche', null, 'v1')
+  f.deliver('noche', { on: false }, 'v2')
+  expect(got).toEqual([
+    [true, 'v1'],
+    [false, 'v2'],
+  ])
 })
 
 test('onError entrega el código', () => {
