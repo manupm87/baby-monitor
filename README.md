@@ -72,7 +72,7 @@ Al tocarla sale la línea de diagnóstico, por ejemplo "Ruta: host → host · s
 Si la oculta, dice "sin comprobar".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
-El botón de volver (la flecha) lleva a la pantalla de inicio. Abajo del todo, "Desvincular" pide confirmación y borra su código de emparejamiento; después hay que volver a escanear el QR.
+El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de inicio, abajo del todo, "Desvincular" pide confirmación y borra su código de emparejamiento; después hay que volver a escanear el QR.
 
 ## Requisitos
 
