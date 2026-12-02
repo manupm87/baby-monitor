@@ -5,11 +5,11 @@ import { h } from '../screen'
 import { T } from '../texts'
 import { icon } from '../ui/icons'
 import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, HISTORY_SLOTS, LevelHistory, attachMeter, parseBrightness, videoFilter } from './meter'
-import { NightView } from './nightview'
+import { NightBoost, NightView } from './nightview'
 
 const BRIGHTNESS_KEY = 'bm.brillo'
 const BRIGHTNESS_STEP = 10
-const NIGHT_BRIGHTNESS = 200 // al encenderse el modo noche, el brillo sube al menos hasta aquí
+const NIGHT_BRIGHTNESS = 200 // al encenderse el modo noche, el brillo sube al menos hasta aquí (y vuelve al apagarse)
 const BAR_FLOOR = 0.08 // una barra en silencio se ve como un punto, no desaparece
 
 export type Comforts = {
@@ -80,6 +80,7 @@ export function createComforts(
   )
 
   const view = new NightView(now)
+  const boost = new NightBoost(NIGHT_BRIGHTNESS)
   let levels = new LevelHistory(HISTORY_SLOTS)
   let source: { ctx: AudioContext; stream: MediaStream; detach: () => void } | null = null
 
@@ -111,6 +112,14 @@ export function createComforts(
     nightWarn.hidden = !view.unsupported
   }
 
+  // El modo noche terminó (o la cámara cambió): el brillo vuelve al de antes de subirlo, si se subió aquí.
+  // Solo se mueve el control: lo guardado es siempre lo último que eligió el usuario.
+  const unboost = () => {
+    const before = boost.end()
+    if (before !== null) slider.value = String(before)
+  }
+
+  // Solo lo que elige el usuario se guarda.
   slider.addEventListener('input', () => {
     store(brightness())
     render()
@@ -147,16 +156,16 @@ export function createComforts(
     },
     nightBeat(night) {
       // El brillo sube solo cuando se confirma lo que pidió este espectador, una vez: si lo encendió
-      // otro, o en los latidos siguientes, se respeta lo que haya puesto aquí.
+      // otro, o en los latidos siguientes, se respeta lo que haya puesto aquí. No se guarda: al apagarse
+      // el modo noche (lo apague quien lo apague) vuelve al de antes.
       const mine = view.beat(night)
-      if (night && mine && brightness() < NIGHT_BRIGHTNESS) {
-        slider.value = String(NIGHT_BRIGHTNESS)
-        store(NIGHT_BRIGHTNESS)
-      }
+      if (night && mine) slider.value = String(boost.raise(brightness()))
+      if (!night) unboost()
       render()
     },
     resetNight() {
       view.reset()
+      unboost()
       render()
     },
     render,

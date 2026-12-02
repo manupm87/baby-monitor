@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { NIGHT_CONFIRM_MS, NightView } from '../src/viewer/nightview'
+import { NIGHT_CONFIRM_MS, NightBoost, NightView } from '../src/viewer/nightview'
 
 const clock = () => {
   let t = 0
@@ -75,4 +75,33 @@ test('reset() lo deja apagado y sin petición pendiente', () => {
   expect(v.on).toBe(false)
   expect(v.unsupported).toBe(false)
   expect(v.beat(false)).toBe(false)
+})
+
+test('NightBoost: sube el brillo hasta el del modo noche y recuerda el de antes', () => {
+  const boost = new NightBoost(200)
+  expect(boost.raise(120)).toBe(200)
+  expect(boost.end()).toBe(120)
+})
+
+test('NightBoost: si ya estaba por encima, no sube ni recuerda nada', () => {
+  const boost = new NightBoost(200)
+  expect(boost.raise(250)).toBe(250)
+  expect(boost.end()).toBeNull()
+  expect(boost.raise(200)).toBe(200) // justo en el mínimo tampoco
+  expect(boost.end()).toBeNull()
+})
+
+test('NightBoost: end() devuelve lo recordado una sola vez', () => {
+  const boost = new NightBoost(200)
+  boost.raise(80)
+  expect(boost.end()).toBe(80)
+  expect(boost.end()).toBeNull()
+})
+
+test('NightBoost: dos subidas sin final guardan el primer "antes"', () => {
+  const boost = new NightBoost(200)
+  expect(boost.raise(120)).toBe(200)
+  expect(boost.raise(150)).toBe(200)
+  expect(boost.end()).toBe(120)
+  expect(boost.end()).toBeNull()
 })

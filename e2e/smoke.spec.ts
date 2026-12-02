@@ -740,6 +740,11 @@ test('el modo noche se activa y se desactiva según lo que dice la cámara', asy
     await openTech(p.camera)
     await expect(p.camera.getByText(/^Controles de cámara: /)).toBeVisible()
     const filter = () => p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)
+    const stored = () => p.viewer.evaluate(() => localStorage.getItem('bm.brillo'))
+    const slider = p.viewer.getByLabel(T['brillo'])
+    // El brillo de antes, elegido por el usuario.
+    await slider.fill('120')
+    expect(await filter()).toBe('brightness(1.2)')
 
     await button(p.viewer, T['botón noche']).click()
     try {
@@ -747,7 +752,10 @@ test('el modo noche se activa y se desactiva según lo que dice la cámara', asy
     } catch {
       throw await p.failure('B no muestra "Modo noche: activado" en 10 s.')
     }
-    expect(await filter()).toContain('contrast')
+    // El brillo sube a 200 para el modo noche, pero eso no se guarda.
+    expect(await filter()).toBe('brightness(2) contrast(1.3)')
+    await expect(slider).toHaveValue('200')
+    expect(await stored()).toBe('120')
     await expect(p.viewer.getByText(T['noche no admitido'])).toBeHidden()
     // La cámara de verdad bajó a 5 fps (y no perdió la resolución pedida al abrirla).
     const settings = () =>
@@ -762,10 +770,21 @@ test('el modo noche se activa y se desactiva según lo que dice la cámara', asy
     await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
     expect((await settings()).frameRate).toBe(5)
 
+    // Lo que mueva el usuario con el modo noche puesto sí se guarda.
+    await slider.fill('300')
+    expect(await filter()).toBe('brightness(3) contrast(1.3)')
+    expect(await stored()).toBe('300')
+
     await button(p.viewer, T['botón noche']).click()
     await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible({ timeout: 10_000 })
-    expect(await filter()).not.toContain('contrast')
+    // Al apagarse, el brillo vuelve al de antes del modo noche.
+    expect(await filter()).toBe('brightness(1.2)')
+    await expect(slider).toHaveValue('120')
     expect((await settings()).frameRate).toBe(15)
+    // Tras recargar, lo guardado es lo último que eligió el usuario, no lo que subió el modo noche.
+    await p.viewer.reload()
+    await expect(button(p.viewer, T['botón ver'])).toBeVisible()
+    expect(await stored()).toBe('300')
   })
 })
 

@@ -41,3 +41,25 @@ export class NightView {
     return this.request !== null && this.now() - this.request.at >= NIGHT_CONFIRM_MS
   }
 }
+
+// El brillo que sube el modo noche de este espectador, y el de antes para volver a él. Pura.
+// raise(): el brillo que toca al confirmarse el modo noche pedido aquí (al menos `night`); si lo sube,
+// recuerda el de antes (el primero, si sube dos veces sin terminar). end(): el modo noche terminó; el
+// brillo al que volver, una sola vez, o null si no se subió.
+export class NightBoost {
+  private before: number | null = null
+
+  constructor(private readonly night: number) {}
+
+  raise(current: number): number {
+    if (current >= this.night) return current
+    this.before ??= current
+    return this.night
+  }
+
+  end(): number | null {
+    const before = this.before
+    this.before = null
+    return before
+  }
+}

@@ -45,7 +45,7 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
    El brillo va de 100 % a 300 % y el dispositivo lo recuerda.
    "Modo noche" se lo pide a la cámara. Debajo se lee lo que la cámara ha hecho de verdad: "Modo noche: activado" o "Modo noche: desactivado".
    Si la cámara no puede, a los 6 segundos sale "Este móvil cámara no admite el modo noche."
-   Con el modo noche activado, la imagen lleva más contraste y el brillo sube al menos a 200 %.
+   Con el modo noche activado, la imagen lleva más contraste y el brillo sube al menos a 200 %; al quitarlo, el brillo vuelve a como estaba.
    El modo noche se cambia desde el móvil cámara o desde cualquier espectador: gana la última pulsación, y todas las pantallas enseñan lo que la cámara ha aplicado de verdad.
 
 Si otra app o una llamada se queda con el sonido del móvil espectador, el monitor deja de sonar y deja de poner "En directo" ("Sin sonido en este móvil · reintentando…").
