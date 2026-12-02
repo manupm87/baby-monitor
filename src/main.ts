@@ -1,3 +1,5 @@
+// Lo primero: lo que le falta a Safari de iOS 16.4–17.3 para que Trystero funcione.
+import './polyfills'
 import './style.css'
 import { mountCamera } from './camera/screen'
 import { codeFromHash, resolveCode } from './house'

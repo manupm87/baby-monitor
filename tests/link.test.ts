@@ -58,7 +58,7 @@ test('se une sin servidores ICE', () => {
   const f = fakeRoom()
   joinHouse(CODE, 'camera', f.join)
   const config = f.seen.config!
-  expect(config.appId).toBe('bm-casa-v1')
+  expect(config.appId).toBe('bm-casa-v2')
   expect(config.password).toBe(CODE)
   expect(f.seen.roomId).toBe(CODE)
   expect(config.rtcConfig).toEqual({ iceServers: [] })

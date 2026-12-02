@@ -4,7 +4,9 @@ import { lanPeerConnection } from './lan-connection'
 export type Role = 'camera' | 'viewer'
 // night: la cámara tiene aplicado el modo noche (lo último que pidió un espectador y salió bien).
 export type Beat = { captureOk: boolean; viewers: number; night: boolean }
-export const APP_ID = 'bm-casa-v1'
+// Súbelo (v3, v4…) cada vez que cambie el protocolo (mensajes, latidos) o lo que significa la alarma:
+// así una página nueva y una antigua en caché nunca se encuentran. Sin datos personales.
+export const APP_ID = 'bm-casa-v2'
 // Sin STUN ni TURN. Además, la conexión es LanPeerConnection (src/lan-connection.ts): solo ofrece y
 // acepta direcciones de la red local, y cierra una ruta que se ve que no lo es.
 export const RTC_CONFIG: RTCConfiguration = { iceServers: [] }

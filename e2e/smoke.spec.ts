@@ -134,6 +134,34 @@ test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browse
   })
 })
 
+test('sin Promise.withResolvers, AbortSignal.any ni Set.difference (Safari 16.4–17.3) también conecta', async ({ browser }) => {
+  // B se carga sin esas tres funciones, como en un iPhone con iOS 16.4: valen las de src/polyfills.ts.
+  const oldSafari = (context: BrowserContext) =>
+    context.addInitScript(() => {
+      const w = window as unknown as { missing: boolean[] }
+      delete (Promise as unknown as Record<string, unknown>).withResolvers
+      delete (AbortSignal as unknown as Record<string, unknown>).any
+      delete (Set.prototype as unknown as Record<string, unknown>).difference
+      w.missing = ['withResolvers' in Promise, 'any' in AbortSignal, 'difference' in Set.prototype]
+    })
+  await withHouse(
+    browser,
+    async (p) => {
+      expect(await p.viewer.evaluate(() => (window as unknown as { missing: boolean[] }).missing)).toEqual([false, false, false])
+      await expectVideo(p)
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      // Las que hay ahora son las nuestras.
+      const ours = await p.viewer.evaluate(() => [
+        'withResolvers' in Promise && !/native code/.test(String((Promise as unknown as Record<string, unknown>).withResolvers)),
+        'any' in AbortSignal && !/native code/.test(String((AbortSignal as unknown as Record<string, unknown>).any)),
+        'difference' in Set.prototype && !/native code/.test(String((Set.prototype as unknown as Record<string, unknown>).difference)),
+      ])
+      expect(ours).toEqual([true, true, true])
+    },
+    oldSafari,
+  )
+})
+
 test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({ browser }) => {
   // B rechaza el primer play() del <audio> con el stream, como hace iOS cuando no hubo toque.
   // (El <video> va sin sonido: su play() no decide "En directo".)
