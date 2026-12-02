@@ -111,6 +111,9 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     recText.textContent = !state ? T['cámara iniciando'] : state.ok ? T['cámara grabando'] : T['cámara parada']
     captureNotice.textContent = state && !state.ok ? state.reason : ''
     captureNotice.hidden = !state || state.ok
+    // Parada sin haber tenido nunca imagen: la tarjeta vacía se queda baja, para que el aviso y la bandeja
+    // se vean sin desplazarse. Mientras se abre, 3 / 4; con imagen, la proporción del vídeo.
+    feed.classList.toggle('feed-short', !!state && !state.ok && !stream)
   }
 
   // Atenuado: la capa negra es el estado (`dim.hidden`); con ella puesta, la pantalla de debajo lleva

@@ -33,10 +33,10 @@ async function openTech(page: Page) {
 }
 
 const noSideScrollOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-// Botones visibles cuyo texto no cabe (recortado o desbordado).
-const clippedButtons = (page: Page) =>
+// Botones y píldoras visibles cuyo texto no cabe (recortado o desbordado).
+const clippedLabels = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll('button')]
+    [...document.querySelectorAll<HTMLElement>('button, .pill')]
       .filter((b) => b.getClientRects().length > 0 && !b.closest('[hidden]'))
       .filter((b) => b.scrollWidth > b.clientWidth + 1)
       .map((b) => b.textContent),
@@ -90,7 +90,8 @@ test('un dispositivo nuevo que pulsa "Cámara" graba, guarda un código y enseñ
 })
 
 test('si se niega el permiso de cámara, sale el error y el QR no se abre', async ({ browser }) => {
-  const context = await browser.newContext()
+  // Un móvil normal: sin imagen, la tarjeta vacía no empuja el aviso fuera de la pantalla.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   try {
     await context.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
@@ -103,6 +104,10 @@ test('si se niega el permiso de cámara, sale el error y el QR no se abre', asyn
     await expect(page.locator('.notice').getByText(T['NotAllowedError'], { exact: true })).toBeVisible()
     await page.waitForTimeout(500)
     await expect(qrSheet(page)).toBeHidden()
+    // La píldora, el aviso y la bandeja caben sin desplazarse.
+    await expect(page.locator('.status')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.notice').getByText(T['NotAllowedError'], { exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.camera-tray')).toBeInViewport({ ratio: 1 })
   } finally {
     await context.close()
   }
@@ -238,7 +243,7 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
   try {
     const page = await context.newPage()
     const noSideScroll = () => noSideScrollOf(page)
-    const clipped = () => clippedButtons(page)
+    const clipped = () => clippedLabels(page)
     await page.goto('/')
     await expect(button(page, T['botón ver'])).toBeVisible()
     await button(page, T['botón ver']).click()
@@ -425,14 +430,14 @@ test('el vídeo no se recorta y el espectador cabe en un móvil estrecho y apais
     await p.viewer.setViewportSize({ width: 320, height: 568 })
     await expect(p.viewer.locator('video')).toBeVisible()
     expect(await noSideScrollOf(p.viewer)).toBe(true)
-    expect(await clippedButtons(p.viewer)).toEqual([])
+    expect(await clippedLabels(p.viewer)).toEqual([])
     expect(await mismatch()).toBeLessThan(0.02)
 
     // Móvil apaisado: el vídeo se ve, sin desplazamiento lateral, y la bandeja se alcanza.
     await p.viewer.setViewportSize({ width: 844, height: 390 })
     await expect(p.viewer.locator('video')).toBeInViewport()
     expect(await noSideScrollOf(p.viewer)).toBe(true)
-    expect(await clippedButtons(p.viewer)).toEqual([])
+    expect(await clippedLabels(p.viewer)).toEqual([])
     expect(await mismatch()).toBeLessThan(0.02)
     await button(p.viewer, T['botón noche']).scrollIntoViewIfNeeded()
     await expect(button(p.viewer, T['botón noche'])).toBeInViewport()
@@ -542,6 +547,37 @@ const blockAudioPlay = (page: Page, on: boolean) =>
 const flapAudioPlay = (page: Page, on: boolean) =>
   page.evaluate((v) => void ((window as unknown as { flapAudioPlay: boolean }).flapAudioPlay = v), on)
 
+// Pasado el aviso rojo, no queda nada de él: ni la capa ni sus estados, nada inerte, sin el fondo rojo.
+async function expectAlarmCleared(page: Page) {
+  const alarm = page.locator('.alarm')
+  await expect(alarm).toBeHidden()
+  await expect(alarm).not.toHaveClass(/alarm-full/)
+  await expect(alarm).not.toHaveClass(/alarm-banner/)
+  expect(await page.locator('.screen').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
+  await expect(page.locator('#app')).not.toHaveClass(/no-signal/)
+}
+
+// Desde ahora, cada animación que empieza dentro del aviso rojo: su nombre y cuándo acaba (ms; Infinity
+// si se repite sin fin). Se instala antes de la pérdida para ver la apertura desde su primer fotograma.
+const recordAlarmAnimations = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { alarmAnimations: { name: string; end: number }[] }
+    w.alarmAnimations = []
+    document.addEventListener(
+      'animationstart',
+      (e) => {
+        const target = e.target as Element
+        if (!target.closest('.alarm')) return
+        for (const a of target.getAnimations({ subtree: true }))
+          if (a instanceof CSSAnimation && a.animationName === e.animationName)
+            w.alarmAnimations.push({ name: a.animationName, end: Number(a.effect?.getComputedTiming().endTime) })
+      },
+      true,
+    )
+  })
+const alarmAnimations = (page: Page) =>
+  page.evaluate(() => (window as unknown as { alarmAnimations: { name: string; end: number }[] }).alarmAnimations)
+
 test('si el sistema pausa el audio, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
   await withHouse(
     browser,
@@ -594,6 +630,7 @@ test('si el sonido sigue parado 5 s, pantalla roja y alarma; al volver el sonido
       await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 10_000 })
       await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeHidden()
       expect(await oscillators(p.viewer)).toBe(0)
+      await expectAlarmCleared(p.viewer)
 
       // Un <video> (sin sonido) pausado por el sistema vuelve solo.
       await p.viewer.evaluate(() => document.querySelector('video')!.pause())
@@ -639,6 +676,7 @@ test('si play() se acepta pero el sistema vuelve a pausar el audio, también hay
       await flapAudioPlay(p.viewer, false)
       await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 10_000 })
       expect(await oscillators(p.viewer)).toBe(0)
+      await expectAlarmCleared(p.viewer)
     },
     countOscillatorsAndBlockable,
   )
@@ -721,53 +759,133 @@ test('el modo noche también se cambia desde la cámara, y cada pantalla enseña
   })
 })
 
-test('cerrar la cámara dispara el aviso', async ({ browser }) => {
+// Cierra la cámara A y comprueba en B la capa roja, la alarma y el silencio. `reducedMotion`: B pide
+// "sin movimiento" (no hay ninguna animación, y todo se usa igual).
+async function closeCameraAlarm(p: Pages, reducedMotion: boolean) {
+  await expectVideo(p)
+  await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+  expect(await oscillators(p.viewer)).toBe(0)
+  if (reducedMotion) await p.viewer.emulateMedia({ reducedMotion: 'reduce' })
+  await recordAlarmAnimations(p.viewer)
+  await p.camera.close()
+  try {
+    await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible({ timeout: 15_000 })
+  } catch {
+    throw await p.failure('B no muestra "Sin señal" en 15 s tras cerrar la cámara.')
+  }
+  // La capa roja ocupa la pantalla y se puede usar al momento, con la animación aún en marcha.
+  const alarm = p.viewer.locator('.alarm')
+  await expect(alarm).toHaveClass(/alarm-full/)
+  const reason = await alarm.locator('.alarm-reason').innerText()
+  expect(reason.length).toBeGreaterThan(0)
+  await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
+  await expect(button(p.viewer, T['botón alarma'])).toBeVisible()
+  // El foco va a "Silenciar alarma".
+  await expect(button(p.viewer, T['botón alarma'])).toBeFocused()
+  await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
+  await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
+  expect(await oscillators(p.viewer)).toBe(1)
+  if (reducedMotion) {
+    // Sin movimiento: ni la apertura ni las ondas.
+    await p.viewer.waitForTimeout(500)
+    expect(await alarmAnimations(p.viewer)).toEqual([])
+    expect(await alarm.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+  } else {
+    // La apertura dura como mucho 400 ms (las ondas, que se repiten sin fin, no cuentan); se vio empezar.
+    await expect.poll(async () => (await alarmAnimations(p.viewer)).filter((a) => Number.isFinite(a.end)).length).toBeGreaterThan(0)
+    const reveal = (await alarmAnimations(p.viewer)).filter((a) => Number.isFinite(a.end))
+    expect(reveal.filter((a) => a.end > 400)).toEqual([])
+  }
+  // Silenciar para el sonido pero mantiene el aviso: la capa se recoge en una franja sobre el vídeo.
+  await button(p.viewer, T['botón alarma']).click()
+  await expect(button(p.viewer, T['botón alarma'])).toBeHidden()
+  expect(await oscillators(p.viewer)).toBe(0)
+  await expect(alarm).not.toHaveClass(/alarm-full/)
+  await expect(alarm).toHaveClass(/alarm-banner/)
+  await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
+  await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
+  await expect(alarm.getByText(T['alarma silenciada'], { exact: true })).toBeVisible()
+  const feed = p.viewer.locator('.feed')
+  await expect(feed).toBeVisible()
+  const [box, banner] = [(await feed.boundingBox())!, (await alarm.boundingBox())!]
+  expect(banner.y).toBeGreaterThanOrEqual(box.y - 1)
+  expect(banner.y + banner.height).toBeLessThanOrEqual(box.y + box.height + 1)
+  expect(banner.height).toBeLessThan(box.height)
+  await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
+}
+
+test('cerrar la cámara dispara el aviso, también sin movimiento', async ({ browser }) => {
+  await withHouse(browser, (p) => closeCameraAlarm(p, true), countOscillatorsAndBlockable)
+})
+
+test('tras silenciar, otro motivo vuelve a abrir la capa roja y a sonar', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       await expectVideo(p)
       await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
       expect(await oscillators(p.viewer)).toBe(0)
-      await p.camera.close()
+      // Primer motivo: el sonido de este móvil se para (y play() se rechaza: sale "Toca para ver").
+      // En un móvil apaisado, con el botón dentro de la capa.
+      await p.viewer.setViewportSize({ width: 844, height: 390 })
+      await blockAudioPlay(p.viewer, true)
+      await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
       try {
-        await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible({ timeout: 15_000 })
+        await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible({ timeout: 10_000 })
       } catch {
-        throw await p.failure('B no muestra "Sin señal" en 15 s tras cerrar la cámara.')
+        throw await p.failure('B no muestra "El sonido se ha parado en este móvil" en 10 s.')
       }
-      // La capa roja ocupa la pantalla y se puede usar al momento, con la animación aún en marcha.
       const alarm = p.viewer.locator('.alarm')
       await expect(alarm).toHaveClass(/alarm-full/)
-      const reason = await alarm.locator('.alarm-reason').innerText()
-      expect(reason.length).toBeGreaterThan(0)
-      await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
-      await expect(button(p.viewer, T['botón alarma'])).toBeVisible()
-      await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
-      await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
       expect(await oscillators(p.viewer)).toBe(1)
-      // La apertura dura como mucho 400 ms (las ondas, que se repiten sin fin, no cuentan).
-      const reveal = await alarm.evaluate((el) =>
-        el.getAnimations({ subtree: true }).map((a) => Number(a.effect?.getComputedTiming().endTime)).filter(Number.isFinite),
-      )
-      expect(reveal.every((ms) => ms <= 400)).toBe(true)
-      // Silenciar para el sonido pero mantiene el aviso: la capa se recoge en una franja sobre el vídeo.
+      const tap = button(p.viewer, T['ver inicio'])
+      await expect(alarm.getByRole('button', { name: T['ver inicio'], exact: true })).toBeVisible()
+      // La capa se desplaza desde arriba: subida del todo, el icono no queda cortado; bajada, el botón se alcanza.
+      expect(
+        await alarm.evaluate((el) => {
+          el.scrollTop = 0
+          return el.firstElementChild!.getBoundingClientRect().top >= el.getBoundingClientRect().top
+        }),
+      ).toBe(true)
+      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeInViewport({ ratio: 1 })
+      await tap.scrollIntoViewIfNeeded()
+      await expect(tap).toBeInViewport({ ratio: 1 })
+
+      // Silenciada: franja sobre el vídeo. En un móvil estrecho, la franja no tapa "Toca para ver".
       await button(p.viewer, T['botón alarma']).click()
-      await expect(button(p.viewer, T['botón alarma'])).toBeHidden()
       expect(await oscillators(p.viewer)).toBe(0)
-      await expect(alarm).not.toHaveClass(/alarm-full/)
       await expect(alarm).toHaveClass(/alarm-banner/)
-      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
-      await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
-      await expect(alarm.getByText(T['alarma silenciada'], { exact: true })).toBeVisible()
-      const feed = p.viewer.locator('.feed')
-      await expect(feed).toBeVisible()
-      const [box, banner] = [(await feed.boundingBox())!, (await alarm.boundingBox())!]
-      expect(banner.y).toBeGreaterThanOrEqual(box.y - 1)
-      expect(banner.y + banner.height).toBeLessThanOrEqual(box.y + box.height + 1)
-      expect(banner.height).toBeLessThan(box.height)
-      await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
+      await p.viewer.setViewportSize({ width: 320, height: 568 })
+      await expect(tap).toBeVisible()
+      const [bannerBox, tapBox] = [(await alarm.boundingBox())!, (await tap.boundingBox())!]
+      const apart =
+        tapBox.y >= bannerBox.y + bannerBox.height ||
+        tapBox.y + tapBox.height <= bannerBox.y ||
+        tapBox.x >= bannerBox.x + bannerBox.width ||
+        tapBox.x + tapBox.width <= bannerBox.x
+      expect(apart).toBe(true)
+      expect(await noSideScrollOf(p.viewer)).toBe(true)
+      expect(await clippedLabels(p.viewer)).toEqual([])
+
+      // Segundo motivo: la cámara se va. La capa vuelve entera, con "Silenciar alarma", y vuelve a sonar.
+      await p.camera.close()
+      try {
+        await expect(alarm.locator('.alarm-reason')).not.toHaveText(T['motivo sonido-parado'], { timeout: 15_000 })
+      } catch {
+        throw await p.failure('B no cambia de motivo en 15 s tras cerrar la cámara.')
+      }
+      await expect(alarm).toHaveClass(/alarm-full/)
+      await expect(alarm).not.toHaveClass(/alarm-banner/)
+      await expect(button(p.viewer, T['botón alarma'])).toBeVisible()
+      await expect(alarm.getByText(T['alarma silenciada'], { exact: true })).toBeHidden()
+      expect(await oscillators(p.viewer)).toBe(1)
     },
     countOscillatorsAndBlockable,
   )
+})
+
+test('cerrar la cámara dispara el aviso', async ({ browser }) => {
+  await withHouse(browser, (p) => closeCameraAlarm(p, false), countOscillatorsAndBlockable)
 })
 
 const previewStreamId = (page: Page) =>
@@ -813,6 +931,9 @@ test('la cámara enseña el QR sin dejar de grabar, cambia de cámara y se aten�
   await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
   // El estado y, en su propia línea, el diagnóstico de la captura.
   await expect(page.locator('.dim-text')).toHaveText(new RegExp(`^${recording}\\s+Captura: t=`))
+  // Pasado el fundido de un segundo, no se mueve nada en toda la página.
+  await page.waitForTimeout(1500)
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
   await page.locator('.dim').click()
   await expect(page.locator('.dim')).toBeHidden()
 })
@@ -884,35 +1005,45 @@ test('un toque sobre la pantalla atenuada no pulsa el botón de debajo', async (
   }
 })
 
-test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de debajo', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
-  await button(page, T['botón cámara']).click()
-  await expectRecording(page, 0)
-  const night = button(page, T['botón noche'])
-  await expect(night).toBeEnabled()
-  await expect(night).toHaveAttribute('aria-pressed', 'false')
-  const sheet = qrSheet(page)
-  // Dónde están "Modo noche" y "Volver": con la hoja abierta, debajo del fondo oscurecido.
-  const center = async (name: string) => {
-    const box = (await button(page, name).boundingBox())!
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  }
-  const scrimAt = (at: { x: number; y: number }) =>
-    page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.classList.contains('sheet-scrim') ?? false, at)
-
-  for (const name of [T['botón noche'], T['volver']]) {
-    const at = await center(name)
-    await button(page, T['botón qr']).click()
-    await expect(sheet).toBeVisible()
-    expect(await scrimAt(at)).toBe(true)
-    await page.mouse.click(at.x, at.y)
-    await expect(sheet).toBeHidden()
-    await page.waitForTimeout(1000)
-    // Ni el modo noche cambió ni se salió de la cámara.
-    await expect(night).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByText(T['noche desactivado'])).toBeVisible()
+test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de debajo', async ({ browser }) => {
+  // Con pantalla táctil, como en el iPhone: el click llega donde acaba el toque.
+  const context = await browser.newContext({ hasTouch: true })
+  try {
+    const page = await context.newPage()
+    await page.goto(`/#casa=${generateCode()}`)
+    await button(page, T['botón cámara']).click()
     await expectRecording(page, 0)
-    await expect(button(page, T['volver'])).toBeVisible()
+    const night = button(page, T['botón noche'])
+    await expect(night).toBeEnabled()
+    await expect(night).toHaveAttribute('aria-pressed', 'false')
+    const sheet = qrSheet(page)
+    // Dónde están "Modo noche", "Volver" y "Cambiar cámara": con la hoja abierta, debajo del fondo oscurecido.
+    const center = async (name: string) => {
+      const box = (await button(page, name).boundingBox())!
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    const scrimAt = (at: { x: number; y: number }) =>
+      page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.classList.contains('sheet-scrim') ?? false, at)
+    const stream = await previewStreamId(page)
+    expect(stream).not.toBeNull()
+
+    for (const name of [T['botón noche'], T['volver'], T['botón cambiar cámara']]) {
+      const at = await center(name)
+      await button(page, T['botón qr']).click()
+      await expect(sheet).toBeVisible()
+      expect(await scrimAt(at)).toBe(true)
+      await page.touchscreen.tap(at.x, at.y)
+      await expect(sheet).toBeHidden()
+      await page.waitForTimeout(1000)
+      // Ni el modo noche cambió, ni se salió de la cámara, ni se cambió de cámara.
+      await expect(night).toHaveAttribute('aria-pressed', 'false')
+      await expect(page.getByText(T['noche desactivado'])).toBeVisible()
+      await expectRecording(page, 0)
+      await expect(button(page, T['volver'])).toBeVisible()
+      expect(await previewStreamId(page)).toBe(stream)
+    }
+  } finally {
+    await context.close()
   }
 })
 
@@ -948,14 +1079,14 @@ test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async (
 
     // Móvil estrecho: nada se desplaza de lado ni se corta, tampoco con los detalles o el QR abiertos.
     expect(await noSideScrollOf(page)).toBe(true)
-    expect(await clippedButtons(page)).toEqual([])
+    expect(await clippedLabels(page)).toEqual([])
     await openTech(page)
     expect(await noSideScrollOf(page)).toBe(true)
-    expect(await clippedButtons(page)).toEqual([])
+    expect(await clippedLabels(page)).toEqual([])
     await button(page, T['botón qr']).click()
     await expect(qrSheet(page)).toBeVisible()
     expect(await noSideScrollOf(page)).toBe(true)
-    expect(await clippedButtons(page)).toEqual([])
+    expect(await clippedLabels(page)).toEqual([])
     await qrSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
     await expect(qrSheet(page)).toBeHidden()
 
@@ -963,7 +1094,7 @@ test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async (
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(page.locator('video')).toBeInViewport()
     expect(await noSideScrollOf(page)).toBe(true)
-    expect(await clippedButtons(page)).toEqual([])
+    expect(await clippedLabels(page)).toEqual([])
     expect(await mismatch()).toBeLessThan(0.02)
     for (const name of [T['botón cambiar cámara'], T['botón noche'], T['botón qr']]) {
       await button(page, name).scrollIntoViewIfNeeded()

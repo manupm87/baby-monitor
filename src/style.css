@@ -112,7 +112,7 @@ svg.icon {
   stroke-linejoin: round;
 }
 
-/* Botón sin clase: el de las pantallas que aún no se han rehecho. Las clases lo cambian todo. */
+/* Base de todo botón (sin especificidad): cada clase de componente cambia lo que necesita. */
 :where(button) {
   min-height: 52px;
   padding: 12px 18px;
@@ -150,14 +150,6 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
-video {
-  display: block;
-  width: 100%;
-  max-height: 70vh;
-  background: #0c0d11;
-  border-radius: var(--r-card);
-}
-
 /* ——— Piezas comunes ——— */
 
 /* Cada pantalla se monta en un `.screen`: entra subiendo y apareciendo; la que sale se quita al momento. */
@@ -169,13 +161,6 @@ video {
   width: 100%;
   min-width: 0;
   animation: screen-in 0.35s var(--ease) both;
-}
-
-.card {
-  border-radius: var(--r-card);
-  background: var(--surface);
-  color: var(--fg);
-  padding: 18px;
 }
 
 .btn {
@@ -193,11 +178,6 @@ video {
   font-size: 1rem;
   font-weight: 600;
   text-align: center;
-}
-
-.btn-accent {
-  background: var(--accent);
-  color: var(--accent-fg);
 }
 
 .btn-danger {
@@ -285,6 +265,7 @@ video {
 
 .dot-warn {
   background: var(--warn);
+  animation: none; /* lo que no va bien no late: se queda quieto */
 }
 
 .dot-alert {
@@ -420,9 +401,14 @@ video {
   inset: 0;
   width: 100%;
   height: 100%;
-  max-height: none;
   object-fit: contain;
   border-radius: inherit;
+  background: #0c0d11;
+}
+
+/* La cámara parada sin haber tenido imagen: una tarjeta baja, que no empuja el aviso fuera de la pantalla. */
+.feed.feed-short {
+  --ar: 16 / 9;
 }
 
 /* Halo ámbar: la sombra ya está difuminada; con el sonido solo cambia la opacidad. */
@@ -954,12 +940,24 @@ video {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 12px;
   overflow-y: auto;
   padding: calc(28px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom))
     calc(24px + env(safe-area-inset-left));
   text-align: center;
+}
+
+/* Centrada con márgenes automáticos (no con justify-content): si no cabe, se desplaza desde arriba y
+   nada queda cortado. El primer hijo es siempre el icono; el último visible varía, así que el de abajo
+   lo pone un hueco vacío al final. */
+.alarm-full > :first-child {
+  margin-top: auto;
+}
+
+.alarm-full::after {
+  content: '';
+  flex: none;
+  margin-top: auto;
 }
 
 .alarm-full::before {
@@ -1069,6 +1067,42 @@ video {
 .alarm .tap-help {
   display: block;
   text-shadow: none;
+}
+
+/* Con la franja puesta, "Toca para ver" va justo debajo de la tarjeta, como una píldora: dentro, en un
+   vídeo corto, la franja lo taparía. */
+.viewer-stage > .tap-box {
+  position: static;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.viewer-stage > .tap-box .tap {
+  width: auto;
+  height: auto;
+  flex-direction: row;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 22px;
+  border-radius: var(--r-pill);
+}
+
+.viewer-stage > .tap-box .tap svg.icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.viewer-stage > .tap-box .tap::before {
+  border-radius: inherit;
+}
+
+.viewer-stage > .tap-box .tap-help {
+  display: block;
+  color: var(--muted);
+  text-shadow: none;
+  opacity: 1;
 }
 
 /* Silenciada: una franja roja sobre el vídeo, que deja verlo. */

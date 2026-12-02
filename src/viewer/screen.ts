@@ -72,13 +72,8 @@ export const mountViewer: Screen = (root, { code, go }) => {
   const comforts = createComforts(video, feed, (on) => link?.sendNight(on), () => performance.now())
   comforts.el.hidden = true
   comforts.el.append(diag)
-  const screen = h(
-    'div',
-    { className: 'screen viewer' },
-    h('div', { className: 'viewer-stage' }, feed, longSearch, searchInfo, linkError),
-    comforts.el,
-    audio,
-  )
+  const stage = h('div', { className: 'viewer-stage' }, feed, longSearch, searchInfo, linkError)
+  const screen = h('div', { className: 'screen viewer' }, stage, comforts.el, audio)
   root.append(screen)
   back.onclick = () => go('setup')
 
@@ -172,7 +167,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
 
   const render = () => {
     const m = monitor
-    if (!m) return
+    if (stopped || !m) return
     if (m.cameraId !== nightCamera) {
       // Otra cámara (o ninguna): su modo noche lo dirán sus latidos, no los de la anterior.
       nightCamera = m.cameraId
@@ -186,11 +181,12 @@ export const mountViewer: Screen = (root, { code, go }) => {
       watch.reset() // un stream nuevo empieza sin oírse
       video.srcObject = want
       audio.srcObject = want
+      // La ruta y la proporción eran del stream anterior: fuera al momento (la ruta nueva la dice el
+      // siguiente diagnóstico; la proporción, el `loadedmetadata` del vídeo nuevo; sin vídeo, 3 / 4).
+      route = null
+      paintRoute()
+      feed.style.removeProperty('--ar')
       if (want) playStream(want)
-      else {
-        route = null
-        paintRoute()
-      }
     }
     const sounding = !!shown && audible
     // Se mide solo con el <audio> sonando: en Chrome, una fuente creada al llegar el stream remoto,
@@ -214,6 +210,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
     // Aviso rojo: a pantalla completa hasta que se silencia (detrás, nada se puede pulsar); silenciado,
     // franja sobre el vídeo. Un motivo nuevo deja de estar silenciado (setAlarm) y vuelve a abrirse.
     const full = view.lost && !latch.silenced
+    const opening = full && !lost.classList.contains('alarm-full')
     lost.hidden = !view.lost
     lost.classList.toggle('alarm-full', full)
     lost.classList.toggle('alarm-banner', view.lost && latch.silenced)
@@ -225,8 +222,14 @@ export const mountViewer: Screen = (root, { code, go }) => {
     quiet.hidden = !latch.silenced
     tapBox.hidden = !view.tap
     // Con la capa roja abierta, el botón va en ella: un toque para volver a oír no espera al silencio.
-    const tapHome = full ? lost : feed
-    if (tapBox.parentElement !== tapHome) tapHome.append(tapBox)
+    // Con la franja, justo debajo de la tarjeta: en un vídeo corto, la franja lo taparía.
+    if (full) {
+      if (tapBox.parentElement !== lost) lost.append(tapBox)
+    } else if (view.lost) {
+      if (feed.nextElementSibling !== tapBox) feed.after(tapBox)
+    } else if (tapBox.parentElement !== feed) feed.append(tapBox)
+    // Al abrirse la capa, el foco va a "Silenciar alarma" (sin desplazar nada); abierta, no se le quita.
+    if (opening) silence.focus({ preventScroll: true })
     rings.hidden = !!shown || view.lost
     statusText.textContent = view.status
     status.hidden = !view.status
