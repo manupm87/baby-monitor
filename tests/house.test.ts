@@ -6,6 +6,7 @@ import {
   forgetCode,
   generateCode,
   isValidCode,
+  modeFromHash,
   resolveCode,
   shareUrl,
 } from '../src/house'
@@ -35,8 +36,22 @@ test('codeFromHash', () => {
   expect(codeFromHash('#casa=<script>alert(1)</script>')).toBeNull()
   expect(codeFromHash(`#otra=${A}`)).toBeNull()
 })
-test('shareUrl usa fragmento y descarta query y fragmento previos', () => {
-  expect(shareUrl('https://x.github.io/baby-monitor/?a=1#viejo', A)).toBe(`https://x.github.io/baby-monitor/#casa=${A}`)
+test('codeFromHash acepta el modo detrás o delante del código', () => {
+  expect(codeFromHash(`#casa=${A}&modo=ver`)).toBe(A)
+  expect(codeFromHash(`#modo=ver&casa=${A}`)).toBe(A)
+})
+test('codeFromHash: un código inválido con modo sigue siendo null', () => {
+  expect(codeFromHash('#casa=nope&modo=ver')).toBeNull()
+  expect(codeFromHash('#modo=ver')).toBeNull()
+})
+test('modeFromHash: "ver" solo con modo=ver', () => {
+  expect(modeFromHash(`#casa=${A}&modo=ver`)).toBe('ver')
+  expect(modeFromHash(`#casa=${A}`)).toBeNull()
+  expect(modeFromHash(`#modo=otra&casa=${A}`)).toBeNull()
+  expect(modeFromHash('')).toBeNull()
+})
+test('shareUrl usa fragmento, abre el espectador y descarta query y fragmento previos', () => {
+  expect(shareUrl('https://x.github.io/baby-monitor/?a=1#viejo', A)).toBe(`https://x.github.io/baby-monitor/#casa=${A}&modo=ver`)
 })
 test('resolveCode: sin fragmento ni guardado devuelve null', () => {
   expect(resolveCode('', mem())).toBeNull()

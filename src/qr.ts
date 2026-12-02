@@ -1,7 +1,9 @@
 import qrcode from 'qrcode-generator'
 
-// Dibuja `text` como código QR en `canvas`, en blanco y negro y con su margen.
+// Dibuja `text` como código QR en `canvas`, en blanco y negro y con su margen. El texto queda también
+// en `data-url` (es lo mismo que lee cualquiera que escanee el QR; las pruebas lo leen de ahí).
 export function drawQr(canvas: HTMLCanvasElement, text: string): void {
+  canvas.dataset.url = text
   const qr = qrcode(0, 'M')
   qr.addData(text)
   qr.make()

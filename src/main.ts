@@ -2,37 +2,53 @@
 import './polyfills'
 import './style.css'
 import { mountCamera } from './camera/screen'
-import { codeFromHash, resolveCode } from './house'
+import { codeFromHash, modeFromHash, resolveCode } from './house'
 import type { ScreenName } from './screen'
 import { mountSetup } from './setup/screen'
 import { mountViewer } from './viewer/screen'
 
 // localStorage puede lanzar (Safari privado, almacenamiento bloqueado): entonces vale el
 // código del fragmento, si lo hay, y vive solo en memoria durante esta sesión.
-function initialCode(): string | null {
+function initialCode(hash: string): string | null {
   try {
-    return resolveCode(location.hash, localStorage)
+    return resolveCode(hash, localStorage)
   } catch {
-    return codeFromHash(location.hash)
+    return codeFromHash(hash)
   }
 }
 
 const root = document.getElementById('app')!
-let code = initialCode()
+const hash = location.hash
+let code = initialCode(hash)
+// El enlace del QR (#casa=…&modo=ver) abre directamente el espectador. Solo con un código válido en
+// el propio enlace: un código inválido se ignora como siempre, diga lo que diga `modo`.
+const startOn: ScreenName = codeFromHash(hash) && modeFromHash(hash) === 'ver' ? 'viewer' : 'setup'
 // El código no debe quedarse en la barra de direcciones ni en el historial.
 history.replaceState(null, '', location.pathname)
 
 let unmount = () => {}
 
-function go(to: ScreenName): void {
+// `firstRun` solo cuando "Cámara" acaba de crear el código en este dispositivo.
+function show(to: ScreenName, firstRun = false): void {
   unmount()
-  if (to === 'setup' || !code) unmount = mountSetup(root, { code, setCode, go })
-  else unmount = (to === 'camera' ? mountCamera : mountViewer)(root, { code, go })
+  const current = code
+  if (to === 'setup' || !current) unmount = mountSetup(root, { code: current, go, firstCamera, forget })
+  else if (to === 'camera') unmount = mountCamera(root, { code: current, go, firstRun })
+  else unmount = mountViewer(root, { code: current, go })
 }
 
-function setCode(next: string | null): void {
-  code = next
-  go('setup')
+function go(to: ScreenName): void {
+  show(to)
 }
 
-go('setup')
+function firstCamera(fresh: string): void {
+  code = fresh
+  show('camera', true)
+}
+
+function forget(): void {
+  code = null
+  show('setup')
+}
+
+show(startOn)

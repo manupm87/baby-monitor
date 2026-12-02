@@ -1,7 +1,7 @@
 import { shareUrl } from '../house'
 import { joinHouse, type Link } from '../link'
 import { drawQr } from '../qr'
-import { h, type Screen } from '../screen'
+import { h, type CameraDeps } from '../screen'
 import { T, errorText, fill } from '../texts'
 import { captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
 import { describeControls, frameRateReached, nightConstraints } from './night'
@@ -20,7 +20,7 @@ export const SEND_RETRY_MS = 3000
 const stopTracks = (s: MediaStream) => s.getTracks().forEach((t) => t.stop())
 const warn = (what: string) => (err: unknown) => console.warn(what, err)
 
-export const mountCamera: Screen = (root, { code, go }) => {
+export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDeps): () => void {
   const back = h('button', { type: 'button', className: 'secondary', textContent: T['volver'] })
   back.onclick = () => go('setup')
   const status = h('p', { className: 'status' })
@@ -31,7 +31,13 @@ export const mountCamera: Screen = (root, { code, go }) => {
   const flip = h('button', { type: 'button', textContent: T['botón cambiar cámara'] })
   const share = h('button', { type: 'button', textContent: T['botón qr'] })
   const qrCanvas = h('canvas', { className: 'qr' })
-  const qrOverlay = h('div', { className: 'qr-overlay', hidden: true }, qrCanvas, h('p', { textContent: T['qr cerrar'] }))
+  const qrOverlay = h(
+    'div',
+    { className: 'qr-overlay', hidden: true },
+    h('p', { textContent: T['qr escanear'] }),
+    qrCanvas,
+    h('p', { textContent: T['qr cerrar'] }),
+  )
   const dimText = h('p', { className: 'dim-text' })
   const dim = h('div', { className: 'dim', hidden: true }, dimText)
   const controls = h('p', { className: 'diag' }) // qué controles ofrece esta cámara (modo noche)
@@ -147,13 +153,14 @@ export const mountCamera: Screen = (root, { code, go }) => {
   )
 
   // QR para añadir dispositivos sin dejar de grabar. Un toque lo cierra, y si no, se cierra solo a
-  // los QR_CLOSE_MS (después se atenúa como siempre).
+  // los QR_CLOSE_MS (después se atenúa como siempre). La primera vez (código recién creado) se abre
+  // solo en cuanto hay captura.
   const closeQr = () => {
     clearTimeout(qrTimer)
     qrOverlay.hidden = true
     wake()
   }
-  share.onclick = () => {
+  const openQr = () => {
     drawQr(qrCanvas, shareUrl(location.href, code))
     qrOverlay.hidden = false
     dim.hidden = true
@@ -161,6 +168,7 @@ export const mountCamera: Screen = (root, { code, go }) => {
     clearTimeout(qrTimer)
     qrTimer = setTimeout(closeQr, QR_CLOSE_MS)
   }
+  share.onclick = openQr
   qrOverlay.onclick = closeQr
 
   // Modo noche (experimental) sobre la pista de vídeo actual. Si el navegador no puede, se queda
@@ -306,6 +314,7 @@ export const mountCamera: Screen = (root, { code, go }) => {
     sending = new Set(captured.getTracks())
     render()
     wake()
+    if (firstRun) openQr()
     const room = (link = joinHouse(code, 'camera'))
     // Envía el vídeo a un espectador. Si falla, se reintenta una vez a los SEND_RETRY_MS si el
     // espectador sigue y la pantalla también (y un saludo posterior siempre puede volver a intentarlo).

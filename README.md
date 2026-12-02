@@ -11,7 +11,7 @@ No sustituye a vigilar al bebé.
 
 ## Estado
 
-Es una primera versión. Hoy hace esto: crear la casa, añadir dispositivos con un QR, emitir desde el móvil cámara y verlo en los demás.
+Es una primera versión. Hoy hace esto: emitir desde el móvil cámara, vincular los demás dispositivos con un QR y verlo en ellos.
 El móvil cámara mantiene la pantalla encendida (si Safari lo permite), oscurece la pantalla si nadie la toca, y vuelve a abrir la cámara sola si deja de grabar.
 El espectador avisa si pierde la señal: pantalla roja con "SIN SEÑAL", el motivo y una alarma que pita. También si su propio sonido se para y no vuelve en 5 segundos.
 El espectador tiene una barra con el nivel de ruido (y el pico de los últimos 10 segundos), un deslizador de brillo para la imagen, y también mantiene la pantalla encendida mientras se ve.
@@ -22,17 +22,18 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
 
 ## Cómo se usa
 
-1. En el móvil cámara, abre la web en Safari y pulsa "Crear casa aquí (móvil cámara)".
-   Se crea el código de casa y se guarda en ese móvil.
-2. Pulsa "Añadir dispositivo (QR)". Sale un código QR.
-3. Escanea ese QR con la cámara del otro dispositivo y abre el enlace en Safari.
-   El código de casa queda guardado también en ese dispositivo.
-4. En el móvil cámara, pulsa "Cámara" y permite el acceso a la cámara y al micrófono.
+1. En el móvil cámara, abre la web en Safari y pulsa "Cámara". Permite el acceso a la cámara y al micrófono.
    Arriba se lee "Grabando · 0 viendo". El número sube con cada espectador.
+2. La primera vez, en cuanto graba, sale solo un código QR: "Escanea esto con los otros móviles".
+   Ese móvil ya guarda su código de emparejamiento para la próxima vez; las siguientes veces el QR no sale solo.
+3. Escanea ese QR con la cámara del otro dispositivo y abre el enlace en Safari.
+   El enlace abre directamente la pantalla de ver y el dispositivo queda vinculado.
+   En el móvil cámara, un toque cierra el QR; si no, se cierra solo al minuto.
    A los 10 segundos sin tocarla, la pantalla se pone negra con el estado muy tenue. Un toque la vuelve a mostrar.
-5. En el otro dispositivo pulsa "Ver" y después "Toca para ver".
+4. En el otro dispositivo pulsa "Toca para ver" (hace falta un toque para que suene).
    Mientras busca, pone "Buscando la cámara…". Cuando llega el vídeo y suena, pone "En directo".
-6. Debajo del vídeo están el nivel de ruido, el brillo y "Modo noche".
+   Las siguientes veces basta con abrir la web y pulsar "Ver".
+5. Debajo del vídeo están el nivel de ruido, el brillo y "Modo noche".
    El brillo va de 100 % a 300 % y el dispositivo lo recuerda.
    "Modo noche" se lo pide a la cámara. Debajo se lee lo que la cámara ha hecho de verdad: "Modo noche: activado" o "Modo noche: desactivado".
    Si la cámara no puede, a los 6 segundos sale "Este móvil cámara no admite el modo noche."
@@ -44,11 +45,12 @@ Con el móvil bloqueado, iOS puede suspender la página: entonces ni reintenta n
 En el móvil espectador bloqueado, los botones de reproducir y pausar de la pantalla de bloqueo deberían volver a poner el sonido (no se puede pausar al bebé por accidente). Falta comprobarlo en un iPhone de verdad.
 
 En el móvil cámara, "Volver" deja de grabar. Para añadir más dispositivos mientras graba, pulsa "Añadir dispositivo (QR)" en esa misma pantalla. Un toque cierra el QR. La grabación no se para.
+Si se pulsa "Ver" en un dispositivo que aún no está vinculado, no abre nada: dice que hay que escanear el QR del móvil cámara.
 "Cambiar cámara" pasa de la cámara trasera a la delantera y al revés. Mientras arranca la otra cámara, los espectadores pueden pitar un par de segundos.
 En el móvil cámara, la línea "Controles de cámara: …" dice qué ajustes ofrece su cámara (por ejemplo frameRate y su rango). Sirve para saber cuánto puede hacer el modo noche.
 
 Si el móvil cámara no puede mantener la pantalla encendida, lo dice: "Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes."
-Si dice "Ya hay otra cámara en esta casa", hay dos móviles en modo cámara con el mismo código.
+Si dice "Ya hay otra cámara emitiendo con el mismo QR", hay dos móviles en modo cámara con el mismo código de emparejamiento.
 
 El espectador da la alarma si pasan 8 segundos sin noticias de la cámara, si la cámara dice que ha dejado de grabar, si la cámara se va o si su propio sonido lleva 5 segundos parado.
 "Silenciar alarma" para el pitido, pero el aviso rojo sigue hasta que vuelve la señal. Si se vuelve a perder, vuelve a pitar.
@@ -61,7 +63,7 @@ Debajo del vídeo hay una línea de diagnóstico, por ejemplo "Ruta: host → ho
 Si la oculta, dice "sin comprobar".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
-"Volver" lleva a la pantalla de inicio. "Olvidar esta casa" borra el código de ese dispositivo.
+"Volver" lleva a la pantalla de inicio. Abajo del todo, "Desvincular este dispositivo" borra su código de emparejamiento; después hay que volver a escanear el QR.
 
 ## Requisitos
 
@@ -78,13 +80,13 @@ Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la 
 ## Qué viaja por internet y qué no
 
 Los dispositivos se encuentran a través de relés públicos de Nostr (con la librería Trystero).
-Por ahí solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de casa.
+Por ahí solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de emparejamiento.
 
 El vídeo y el audio van directos de un dispositivo a otro, sin servidores en medio.
 La web no configura servidores ICE, STUN ni TURN. Además, solo ofrece y solo acepta direcciones de la red local (las privadas de casa y los nombres ".local"), rechaza cualquier otra ruta y cierra una conexión si ve que el otro dispositivo no está en la red local.
 Si el navegador oculta la dirección del otro dispositivo, la web no puede ver la ruta: por eso la línea de diagnóstico puede decir "sin comprobar".
 
-El código de casa se crea en el móvil cámara y se comparte con el QR.
+El código de emparejamiento se crea solo en el móvil cámara la primera vez que se pulsa "Cámara" y se comparte con el QR.
 Viaja solo en el fragmento de la URL (la parte tras `#`), que el navegador no envía al servidor.
 Cada dispositivo lo guarda para la próxima vez.
 
@@ -94,9 +96,9 @@ Cada dispositivo lo guarda para la próxima vez.
 
 Antes de empezar, recarga la web en todos los dispositivos (para que todos tengan la misma versión).
 
-1. iPhone A, en Safari: abrir la web → "Crear casa aquí (móvil cámara)" → "Cámara" → permitir cámara y micro.
-2. En A, sin salir de la cámara: "Añadir dispositivo (QR)". Con la cámara del iPhone B, escanear y abrir en Safari. En A, tocar el QR para cerrarlo.
-3. En B: "Ver" → "Toca para ver". ¿Aparece el vídeo? ¿Cuánto tarda? ¿Se oye?
+1. iPhone A, en Safari: abrir la web (si ya estaba vinculado, antes "Desvincular este dispositivo") → "Cámara" → permitir cámara y micro. ¿Sale solo el QR con "Escanea esto con los otros móviles"?
+2. Con la cámara del iPhone B, escanear ese QR y abrir en Safari. ¿Abre directamente con "Toca para ver"? En A, tocar el QR para cerrarlo.
+3. En B: "Toca para ver". ¿Aparece el vídeo? ¿Cuánto tarda? ¿Se oye?
 4. ¿Qué dice la línea "Ruta" en B?
 5. Bloquear B: ¿sigue sonando el audio?
 6. Con datos móviles desactivados y solo wifi en ambos: ¿sigue igual?
@@ -109,7 +111,7 @@ Antes de empezar, recarga la web en todos los dispositivos (para que todos tenga
 
 ### Segunda ronda
 
-A es el iPhone cámara y B el espectador, como en la primera ronda.
+A es el iPhone cámara y B el espectador, como en la primera ronda. Los dos ya están vinculados: en A basta con "Cámara" y en B con "Ver" → "Toca para ver".
 
 1. Con B bloqueado, ¿sigue el audio pasados 10 minutos?
 2. Bloquear A (la cámara): ¿salta la alarma en B? ¿Y con B también bloqueado?

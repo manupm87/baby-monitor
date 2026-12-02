@@ -1,5 +1,5 @@
-// "Código de casa": the shared secret that pairs the camera phone with its viewers.
-// It travels only in the URL fragment (#casa=…), never in the query string.
+// Pairing code ("casa" internally): the shared secret that pairs the camera phone with its viewers.
+// It travels only in the URL fragment (#casa=…&modo=ver), never in the query string.
 
 export const CODE_LENGTH = 20
 export const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789' // sin i, l, o, 0, 1
@@ -7,7 +7,9 @@ export const STORAGE_KEY = 'bm.casa'
 
 export type CodeStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-const HASH_PREFIX = '#casa='
+const CODE_PARAM = 'casa'
+const MODE_PARAM = 'modo'
+export type Mode = 'ver'
 // Largest multiple of the alphabet size that fits in a byte (8 * 31 = 248):
 // bytes at or above it are rejected so that `byte % 31` stays uniform.
 const BYTE_LIMIT = 256 - (256 % CODE_ALPHABET.length)
@@ -34,16 +36,25 @@ export function isValidCode(s: unknown): s is string {
   )
 }
 
+// The fragment read as parameters: `#casa=…`, `#casa=…&modo=ver`, `#modo=ver&casa=…`.
+function hashParams(hash: string): URLSearchParams {
+  return new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : '')
+}
+
 export function codeFromHash(hash: string): string | null {
-  if (!hash.startsWith(HASH_PREFIX)) return null
-  const code = hash.slice(HASH_PREFIX.length)
+  const code = hashParams(hash).get(CODE_PARAM)
   return isValidCode(code) ? code : null
+}
+
+// 'ver' when the link asks to open the viewer directly (the QR link does).
+export function modeFromHash(hash: string): Mode | null {
+  return hashParams(hash).get(MODE_PARAM) === 'ver' ? 'ver' : null
 }
 
 export function shareUrl(pageUrl: string, code: string): string {
   const url = new URL(pageUrl)
   url.search = ''
-  url.hash = HASH_PREFIX.slice(1) + code
+  url.hash = `${CODE_PARAM}=${code}&${MODE_PARAM}=ver`
   return url.href
 }
 

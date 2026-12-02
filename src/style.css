@@ -49,6 +49,13 @@ button.secondary {
   color: #bbb;
 }
 
+/* "Desvincular este dispositivo": abajo del todo y más pequeño, para no pulsarlo sin querer. */
+button.unlink {
+  margin-top: auto;
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
 video {
   width: 100%;
   max-height: 70vh;

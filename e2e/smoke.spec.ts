@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { STALL_MS } from '../src/camera/watchdog'
-import { generateCode } from '../src/house'
+import { STORAGE_KEY, generateCode, isValidCode, shareUrl } from '../src/house'
 import { isLanCandidate } from '../src/lan'
 import { T, fill } from '../src/texts'
 
@@ -9,26 +9,157 @@ const DIM_AFTER_MS = 10_000
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-test('sin código muestra la ayuda de escanear', async ({ page }) => {
+const storedCode = (page: Page) => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
+
+test('un dispositivo nuevo enseña "Cámara" y "Ver" y no habla de "casa"', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByText(T['inicio ayuda'])).toBeVisible()
-  await expect(button(page, T['botón crear'])).toBeVisible()
-  await expect(button(page, T['botón cámara'])).toHaveCount(0)
-  await expect(button(page, T['botón ver'])).toHaveCount(0)
+  await expect(button(page, T['botón cámara'])).toBeVisible()
+  await expect(button(page, T['botón ver'])).toBeVisible()
+  await expect(page.locator('#app')).not.toContainText(/casa/i)
+  // Sin código, nada que compartir ni que desvincular.
+  await expect(button(page, T['botón qr'])).toHaveCount(0)
+  await expect(button(page, T['botón desvincular'])).toHaveCount(0)
 })
 
-test('el fragmento se guarda y se borra de la barra', async ({ page }) => {
+test('un dispositivo nuevo que pulsa "Ver" no abre el espectador y explica cómo vincularlo', async ({ page }) => {
+  await page.goto('/')
+  await button(page, T['botón ver']).click()
+  await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
+  await expect(page.locator('video')).toHaveCount(0)
+  await expect(button(page, T['ver inicio'])).toHaveCount(0)
+})
+
+test('un dispositivo nuevo que pulsa "Cámara" graba, guarda un código y enseña el QR', async ({ page }) => {
+  await page.goto('/')
+  await button(page, T['botón ver']).click()
+  await button(page, T['botón cámara']).click()
+  await expect(page.getByText(T['inicio sin vincular'])).toHaveCount(0)
+  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
+  await expect(page.locator('.qr-overlay')).toBeVisible()
+  await expect(page.locator('.qr-overlay').getByText(T['qr escanear'])).toBeVisible()
+  const code = await storedCode(page)
+  expect(isValidCode(code)).toBe(true)
+  // El QR lleva el enlace que abre el espectador con ese código.
+  expect(await page.locator('.qr-overlay canvas').getAttribute('data-url')).toBe(shareUrl(page.url(), code!))
+  // Un toque lo cierra y la grabación sigue.
+  await page.locator('.qr-overlay').click()
+  await expect(page.locator('.qr-overlay')).toBeHidden()
+  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
+  // Con el código ya creado, volver a entrar en "Cámara" no abre el QR solo.
+  await button(page, T['volver']).click()
+  await expect(button(page, T['botón desvincular'])).toBeVisible()
+  await button(page, T['botón cámara']).click()
+  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
+  await expect(page.locator('.qr-overlay')).toBeHidden()
+  expect(await storedCode(page)).toBe(code)
+})
+
+test('si se niega el permiso de cámara, sale el error y el QR no se abre', async ({ browser }) => {
+  const context = await browser.newContext()
+  try {
+    await context.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
+    })
+    const page = await context.newPage()
+    await page.goto('/')
+    await button(page, T['botón cámara']).click()
+    await expect(page.locator('.status')).toHaveText(T['NotAllowedError'])
+    await page.waitForTimeout(500)
+    await expect(page.locator('.qr-overlay')).toBeHidden()
+  } finally {
+    await context.close()
+  }
+})
+
+test('sin localStorage, "Cámara" funciona igual con el código en memoria', async ({ browser }) => {
+  const context = await browser.newContext()
+  try {
+    await context.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('bloqueado', 'SecurityError')
+        },
+      })
+    })
+    const page = await context.newPage()
+    await page.goto('/')
+    await button(page, T['botón cámara']).click()
+    await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
+    await expect(page.locator('.qr-overlay')).toBeVisible()
+    expect(await page.locator('.qr-overlay canvas').getAttribute('data-url')).toMatch(/#casa=[a-z2-9]{20}&modo=ver$/)
+  } finally {
+    await context.close()
+  }
+})
+
+test('un enlace antiguo (sin modo) se guarda, se borra de la barra y deja en el inicio', async ({ page }) => {
   await page.goto('/#casa=abcdefghjkmnpqrstuvw')
   await expect(button(page, T['botón cámara'])).toBeVisible()
   expect(page.url()).not.toContain('casa=')
   await page.reload()
   await expect(button(page, T['botón cámara'])).toBeVisible()
   await expect(button(page, T['botón ver'])).toBeVisible()
+  await expect(button(page, T['botón desvincular'])).toBeVisible()
+})
+
+test('el enlace del QR abre directamente el espectador', async ({ page }) => {
+  const code = generateCode()
+  await page.goto(`/#casa=${code}&modo=ver`)
+  await expect(button(page, T['ver inicio'])).toBeVisible()
+  expect(page.url()).not.toContain('casa=')
+  expect(await storedCode(page)).toBe(code)
+})
+
+test('modo=ver con un código inválido o sin código deja en el inicio', async ({ page }) => {
+  for (const hash of ['#casa=nope&modo=ver', '#modo=ver']) {
+    // Desde otra página: si no, cambiar solo el fragmento no vuelve a cargar la web.
+    await page.goto('about:blank')
+    await page.goto(`/${hash}`)
+    await expect(button(page, T['botón cámara'])).toBeVisible()
+    await expect(button(page, T['ver inicio'])).toHaveCount(0)
+    expect(page.url()).not.toContain('modo=')
+  }
+  expect(await storedCode(page)).toBeNull()
+})
+
+test('desvincular borra el código y vuelve al inicio sin código', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  page.once('dialog', (d) => {
+    expect(d.message()).toBe(T['desvincular confirmar'])
+    void d.accept()
+  })
+  await button(page, T['botón desvincular']).click()
+  await expect(button(page, T['botón desvincular'])).toHaveCount(0)
+  await expect(button(page, T['botón qr'])).toHaveCount(0)
+  expect(await storedCode(page)).toBeNull()
+  await button(page, T['botón ver']).click()
+  await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
+})
+
+test('con el enlace del QR, un dispositivo nuevo ve a otro recién estrenado como cámara', async ({ browser }) => {
+  const cameraContext = await browser.newContext()
+  const viewerContext = await browser.newContext()
+  try {
+    const camera = await cameraContext.newPage()
+    await camera.goto('/')
+    await button(camera, T['botón cámara']).click()
+    await expect(camera.locator('.qr-overlay')).toBeVisible()
+    const link = await camera.locator('.qr-overlay canvas').getAttribute('data-url')
+    expect(link).toContain('&modo=ver')
+    const viewer = await viewerContext.newPage()
+    await viewer.goto(link!)
+    await button(viewer, T['ver inicio']).click()
+    await expect(viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 60_000 })
+    await expect(camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 1 }))
+  } finally {
+    await cameraContext.close()
+    await viewerContext.close()
+  }
 })
 
 type Pages = { code: string; camera: Page; viewer: Page; failure(what: string): Promise<Error> }
 
-// A pulsa "Cámara" y B pulsa "Ver" y "Toca para ver", con el mismo código de casa.
+// A pulsa "Cámara" y B pulsa "Ver" y "Toca para ver", con el mismo código de emparejamiento (enlace antiguo, sin `modo`).
 // `prepareViewer` corre antes de que B cargue la página.
 async function withHouse(browser: Browser, body: (p: Pages) => Promise<void>, prepareViewer?: (b: BrowserContext) => Promise<unknown>) {
   // Un código nuevo en cada ejecución, para no coincidir con otra sala en los relés públicos.

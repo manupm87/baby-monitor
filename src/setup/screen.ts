@@ -13,39 +13,42 @@ function persist(action: (store: CodeStore) => void): void {
   }
 }
 
-export function mountSetup(root: HTMLElement, { code, setCode, go }: SetupDeps): () => void {
+// Inicio: "Cámara" y "Ver" siempre. Sin código, "Cámara" crea uno sin preguntar y "Ver" explica
+// cómo vincular este dispositivo. Con código, además el QR y "Desvincular este dispositivo".
+export function mountSetup(root: HTMLElement, { code, go, firstCamera, forget }: SetupDeps): () => void {
   const title = h('h1', { textContent: T['título'] })
-  const unmount = () => root.replaceChildren()
-
-  if (!code) {
-    const create = h('button', { type: 'button', textContent: T['botón crear'] })
-    create.onclick = () => {
-      const fresh = generateCode()
-      persist((store) => saveCode(store, fresh))
-      setCode(fresh)
-    }
-    root.append(title, h('p', { textContent: T['inicio sin código'] }), create, h('p', { textContent: T['inicio ayuda'] }))
-    return unmount
-  }
-
   const camera = h('button', { type: 'button', textContent: T['botón cámara'] })
   const viewer = h('button', { type: 'button', textContent: T['botón ver'] })
-  const share = h('button', { type: 'button', textContent: T['botón qr'] })
-  const forget = h('button', { type: 'button', className: 'secondary', textContent: T['botón olvidar'] })
-  const qr = h('canvas', { className: 'qr', hidden: true })
+  const unlinked = h('p', { className: 'warn', textContent: T['inicio sin vincular'], hidden: true })
 
-  camera.onclick = () => go('camera')
-  viewer.onclick = () => go('viewer')
-  share.onclick = () => {
-    if (qr.hidden) drawQr(qr, shareUrl(location.href, code))
-    qr.hidden = !qr.hidden
+  camera.onclick = () => {
+    unlinked.hidden = true
+    if (code) return go('camera')
+    const fresh = generateCode()
+    persist((store) => saveCode(store, fresh))
+    firstCamera(fresh)
   }
-  forget.onclick = () => {
-    if (!confirm(T['olvidar confirmar'])) return
-    persist(forgetCode)
-    setCode(null)
+  viewer.onclick = () => {
+    if (code) go('viewer')
+    else unlinked.hidden = false
+  }
+  root.append(title, camera, viewer, unlinked)
+
+  if (code) {
+    const share = h('button', { type: 'button', textContent: T['botón qr'] })
+    const qr = h('canvas', { className: 'qr', hidden: true })
+    const unlink = h('button', { type: 'button', className: 'secondary unlink', textContent: T['botón desvincular'] })
+    share.onclick = () => {
+      if (qr.hidden) drawQr(qr, shareUrl(location.href, code))
+      qr.hidden = !qr.hidden
+    }
+    unlink.onclick = () => {
+      if (!confirm(T['desvincular confirmar'])) return
+      persist(forgetCode)
+      forget()
+    }
+    root.append(share, qr, unlink)
   }
 
-  root.append(title, camera, viewer, share, qr, forget)
-  return unmount
+  return () => root.replaceChildren()
 }

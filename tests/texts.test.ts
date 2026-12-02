@@ -17,5 +17,9 @@ test('errorText no devuelve propiedades heredadas de Object', () => {
 })
 
 test('decrypt-failed tiene su texto', () => {
-  expect(errorText('decrypt-failed')).toBe('El código de casa no coincide. Vuelve a escanear el QR.')
+  expect(errorText('decrypt-failed')).toBe('El emparejamiento no coincide. Vuelve a escanear el QR.')
+})
+
+test('ningún texto de la interfaz habla de "casa"', () => {
+  expect(Object.values(T).filter((text) => /casa/i.test(text))).toEqual([])
 })
