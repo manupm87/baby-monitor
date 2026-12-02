@@ -2,8 +2,10 @@
 // stop(). El primero suena al momento.
 // Todo va con el reloj del AudioContext, no con temporizadores (Safari los frena con la pantalla bloqueada):
 // un solo oscilador senoidal, que suena justo mientras la alarma está puesta, pasa por una ganancia que
-// abre y cierra una envolvente en bucle; otro búfer en bucle, arrancado en el mismo instante, le da el
-// tono de cada nota por su `frequency`. Así ganancia y tono siguen a la par.
+// abre y cierra una envolvente en bucle; otro búfer en bucle, arrancado en el mismo instante, le sube el
+// tono para la segunda nota por su `frequency`. Así ganancia y tono siguen a la par. El oscilador ya va
+// a NOTE1_HZ por sí mismo: si un navegador no aplicara ese segundo búfer, la alarma sonaría igual, con
+// las dos notas en el mismo tono (nunca en silencio).
 
 export const CYCLE_S = 4
 export const NOTE1_HZ = 660
@@ -74,10 +76,14 @@ export function createAlarm(ctx: AudioContext): Alarm {
       // Sin toque reciente el contexto puede estar suspendido; se intenta, y si no se puede, el aviso
       // en pantalla sigue (lo pone quien llama, no depende de esto).
       if (ctx.state !== 'running') ctx.resume().catch((err: unknown) => console.warn('No se pudo reanudar el audio', err))
-      buffers ??= { gate: buffer(ctx, gateSamples(ctx.sampleRate)), pitch: buffer(ctx, pitchSamples(ctx.sampleRate)) }
+      // El búfer del tono lleva lo que hay que sumar a NOTE1_HZ en cada momento (0 o la diferencia).
+      buffers ??= {
+        gate: buffer(ctx, gateSamples(ctx.sampleRate)),
+        pitch: buffer(ctx, pitchSamples(ctx.sampleRate).map((hz) => hz - NOTE1_HZ)),
+      }
       const osc = ctx.createOscillator()
       osc.type = 'sine'
-      osc.frequency.value = 0 // el tono se suma a este valor
+      osc.frequency.value = NOTE1_HZ // el búfer del tono se suma a este valor
       const gain = ctx.createGain()
       gain.gain.value = 0 // la envolvente se suma a este valor
       const gate = loop(buffers.gate)

@@ -125,7 +125,12 @@ test('suena con un solo oscilador senoidal que sigue al tono, y ganancia y tono 
   ]
   expect(log.sources).toHaveLength(3) // el oscilador, la ganancia en bucle y el tono en bucle
   expect(osc.type).toBe('sine')
-  expect(osc.frequency.value).toBe(0) // el tono lo pone entero el búfer
+  // El oscilador ya va a la primera nota por sí mismo (si el búfer del tono no se aplicara, sonaría igual);
+  // el búfer solo suma la diferencia para la segunda.
+  expect(osc.frequency.value).toBe(NOTE1_HZ)
+  const pitch = buffers.find((b) => b.target === osc.frequency)!
+  expect(pitch.buffer.getChannelData()[100]).toBe(0) // primera nota: nada que sumar
+  expect(pitch.buffer.getChannelData()[300]).toBe(NOTE2_HZ - NOTE1_HZ) // segunda nota (empieza a 0,24 s)
   expect(buffers.every((b) => b.loop)).toBe(true)
   expect(buffers.every((b) => b.buffer.length === CYCLE_S * 1000)).toBe(true) // a 1000 muestras/s
   // Todo arranca en el mismo instante del reloj de audio: la primera nota suena ya y siguen a la par.
