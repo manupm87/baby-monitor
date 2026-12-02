@@ -58,6 +58,14 @@ export function frameRateReached(settings: MediaTrackSettings, constraints: Medi
   return Math.abs(actual - target) < 1
 }
 
+export type NightDisplay = { pressed: boolean; label: 'noche activado' | 'noche desactivado'; warn: boolean }
+
+// Lo que enseña la pantalla de la cámara: el botón y la línea siguen a lo aplicado de verdad (lo mismo
+// que dicen los latidos). El aviso sale solo si se quiere, el último intento ya terminó y no se consiguió.
+export function nightDisplay(s: { wanted: boolean; on: boolean; settled: boolean }): NightDisplay {
+  return { pressed: s.on, label: s.on ? 'noche activado' : 'noche desactivado', warn: s.wanted && !s.on && s.settled }
+}
+
 const CONTROLS = ['frameRate', 'exposureCompensation', 'exposureMode', 'exposureTime', 'iso', 'torch', 'zoom', 'focusMode', 'whiteBalanceMode'] as const
 
 const round = (n: number) => String(Math.round(n * 10) / 10)

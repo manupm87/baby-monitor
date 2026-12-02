@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { describeControls, frameRateReached, nightConstraints } from '../src/camera/night'
+import { describeControls, frameRateReached, nightConstraints, nightDisplay } from '../src/camera/night'
 
 // Capacidades que los tipos del DOM no conocen (exposureCompensation, torch, zoom…).
 const caps = (c: Record<string, unknown>) => c as MediaTrackCapabilities
@@ -53,6 +53,27 @@ test('el modo noche cuenta solo si la pista dice que va a esos fps (o no lo dice
   expect(frameRateReached({ frameRate: 15 }, { frameRate: 15 })).toBe(true)
   expect(frameRateReached({}, { frameRate: 5 })).toBe(true) // el navegador no informa: vale lo que resolvió
   expect(frameRateReached({ frameRate: 15 }, {})).toBe(true)
+})
+
+test('pantalla de la cámara: apagado y sin pedir, sin aviso', () => {
+  expect(nightDisplay({ wanted: false, on: false, settled: true })).toEqual({ pressed: false, label: 'noche desactivado', warn: false })
+})
+
+test('pantalla de la cámara: pedido y con un intento en marcha, todavía sin aviso', () => {
+  expect(nightDisplay({ wanted: true, on: false, settled: false })).toEqual({ pressed: false, label: 'noche desactivado', warn: false })
+})
+
+test('pantalla de la cámara: pedido, intento terminado y sin conseguirlo, aviso', () => {
+  expect(nightDisplay({ wanted: true, on: false, settled: true })).toEqual({ pressed: false, label: 'noche desactivado', warn: true })
+})
+
+test('pantalla de la cámara: activado, pulsado y sin aviso', () => {
+  expect(nightDisplay({ wanted: true, on: true, settled: true })).toEqual({ pressed: true, label: 'noche activado', warn: false })
+  expect(nightDisplay({ wanted: true, on: true, settled: false })).toEqual({ pressed: true, label: 'noche activado', warn: false })
+})
+
+test('pantalla de la cámara: apagándose (ya no se quiere, intento en marcha), sigue pulsado y sin aviso', () => {
+  expect(nightDisplay({ wanted: false, on: true, settled: false })).toEqual({ pressed: true, label: 'noche activado', warn: false })
 })
 
 test('describe los controles que ofrece la cámara', () => {

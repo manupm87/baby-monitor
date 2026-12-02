@@ -5,7 +5,7 @@ import { h, type CameraDeps } from '../screen'
 import { T, errorText, fill } from '../texts'
 import { captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
 import { describeCapture, restartReason, type RestartReason } from './capturediag'
-import { describeControls, frameRateReached, nightConstraints } from './night'
+import { describeControls, frameRateReached, nightConstraints, nightDisplay } from './night'
 import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
 import { WakeKeeper } from '../wakelock'
 
@@ -35,6 +35,10 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const preview = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
   const flip = h('button', { type: 'button', textContent: T['botón cambiar cámara'] })
   const share = h('button', { type: 'button', textContent: T['botón qr'] })
+  // Modo noche también desde aquí: hasta que hay captura no hay pista a la que pedírselo.
+  const nightButton = h('button', { type: 'button', textContent: T['botón noche'], disabled: true })
+  const nightLabel = h('p', { className: 'night-label' })
+  const nightWarn = h('p', { className: 'warn', textContent: T['noche no admitido cámara'], hidden: true })
   const qrCanvas = h('canvas', { className: 'qr' })
   const qrOverlay = h(
     'div',
@@ -47,7 +51,23 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const dim = h('div', { className: 'dim', hidden: true }, dimText)
   const controls = h('p', { className: 'diag' }) // qué controles ofrece esta cámara (modo noche)
   const captureLine = h('p', { className: 'diag' }) // lo que ve el vigilante de la captura (diagnóstico)
-  root.append(back, status, duplicate, linkError, wakeWarning, preview, flip, share, controls, captureLine, qrOverlay, dim)
+  root.append(
+    back,
+    status,
+    duplicate,
+    linkError,
+    wakeWarning,
+    preview,
+    flip,
+    share,
+    nightButton,
+    nightLabel,
+    nightWarn,
+    controls,
+    captureLine,
+    qrOverlay,
+    dim,
+  )
 
   let stopped = false
   const listeners = new AbortController() // los de la pantalla, hasta unmount()
@@ -70,9 +90,10 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const viewers = new Set<string>() // los que además ya reciben el vídeo
   const cameras = new Set<string>() // otras cámaras en la misma casa
   const viewerPeers = new Set<string>() // pares que saludaron como espectador: los únicos que piden el modo noche
-  let nightWanted = false // lo último que pidió un espectador
+  let nightWanted = false // lo último que se pidió (un espectador o el botón de esta pantalla)
   let nightOn = false // lo que dicen los latidos: true solo si el último intento de encenderlo salió bien
   let nightTry = 0 // para descartar respuestas de intentos ya superados
+  let nightDone = 0 // el intento más nuevo que ya terminó: si es nightTry, no hay ninguno pendiente
   // Diagnóstico (solo se observa, no decide nada): reinicios automáticos de la captura y su motivo.
   let restarts = 0
   let lastReason: RestartReason | null = null
@@ -96,8 +117,19 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   // ser buena sola cuando deja de estarlo.
   const captureOk = () => !!watchdog && watchdog.ok && !!stream && tracksAlive(stream.getTracks())
 
+  // Botón y línea del modo noche: lo aplicado de verdad, lo mismo que llevan los latidos.
+  const showNight = () => {
+    const shown = nightDisplay({ wanted: nightWanted, on: nightOn, settled: nightDone === nightTry })
+    nightButton.disabled = !stream
+    nightButton.setAttribute('aria-pressed', String(shown.pressed))
+    nightLabel.textContent = T[shown.label]
+    nightWarn.hidden = !shown.warn
+  }
+  showNight() // antes de la captura: desactivado y el botón sin poder pulsarse
+
   const render = () => {
     const ok = captureOk()
+    showNight()
     showWakeWarning()
     status.textContent = ok ? fill(T['cámara estado'], { n: viewers.size }) : (captureError ?? T['motivo camara-parada'])
     duplicate.hidden = cameras.size === 0
@@ -236,7 +268,19 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   let nightChain = Promise.resolve()
   const applyNight = () => {
     const attempt = ++nightTry
-    nightChain = nightChain.then(() => tryNight(attempt))
+    nightChain = nightChain
+      .then(() => tryNight(attempt))
+      .finally(() => {
+        nightDone = Math.max(nightDone, attempt)
+        if (!stopped) showNight()
+      })
+    showNight()
+  }
+  // Pide lo contrario de lo aplicado ahora, como el botón del espectador: gana la última pulsación.
+  nightButton.onclick = () => {
+    if (!stream) return
+    nightWanted = !nightOn
+    applyNight()
   }
 
   const useStream = (s: MediaStream) => {
@@ -258,7 +302,11 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     // quiere, ya está apagado.
     nightTry++
     if (nightWanted) applyNight()
-    else nightOn = false
+    else {
+      nightOn = false
+      nightDone = nightTry // no queda nada por intentar
+      showNight()
+    }
   }
 
   // Pasa a `fresh` todas las pistas que se estén enviando. true si todas se cambiaron.

@@ -506,6 +506,45 @@ test('el modo noche se activa y se desactiva según lo que dice la cámara', asy
   })
 })
 
+test('el modo noche también se cambia desde la cámara, y cada pantalla enseña lo aplicado', async ({ browser }) => {
+  await withHouse(browser, async (p) => {
+    await expectVideo(p)
+    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+    await expect(p.camera.getByText(T['noche desactivado'])).toBeVisible()
+    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible()
+
+    // Un toque primero: si la cámara ya se atenuó, solo la despierta (y no pulsa nada); si no, vuelve
+    // a contar los DIM_AFTER_MS. `force`: el toque cae donde esté, sobre la capa o sobre el estado.
+    await p.camera.locator('.status').click({ force: true })
+    await expect(p.camera.locator('.dim')).toBeHidden()
+    await expect(p.camera.getByText(T['noche desactivado'])).toBeVisible()
+    await button(p.camera, T['botón noche']).click()
+    try {
+      await expect(p.camera.getByText(T['noche activado'])).toBeVisible({ timeout: 10_000 })
+    } catch {
+      throw await p.failure('A no muestra "Modo noche: activado" en 10 s tras pulsar su botón.')
+    }
+    await expect(button(p.camera, T['botón noche'])).toHaveAttribute('aria-pressed', 'true')
+    await expect(p.camera.getByText(T['noche no admitido cámara'])).toBeHidden()
+    // Llega a los espectadores con los latidos.
+    try {
+      await expect(p.viewer.getByText(T['noche activado'])).toBeVisible({ timeout: 10_000 })
+    } catch {
+      throw await p.failure('B no muestra "Modo noche: activado" en 10 s tras pulsar el botón de A.')
+    }
+
+    // Lo apaga un espectador: la cámara lo enseña también.
+    await button(p.viewer, T['botón noche']).click()
+    try {
+      await expect(p.camera.getByText(T['noche desactivado'])).toBeVisible({ timeout: 10_000 })
+    } catch {
+      throw await p.failure('A no muestra "Modo noche: desactivado" en 10 s tras apagarlo B.')
+    }
+    await expect(button(p.camera, T['botón noche'])).toHaveAttribute('aria-pressed', 'false')
+    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible({ timeout: 10_000 })
+  })
+})
+
 test('cerrar la cámara dispara el aviso', async ({ browser }) => {
   await withHouse(
     browser,

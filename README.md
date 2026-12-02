@@ -38,6 +38,7 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
    "Modo noche" se lo pide a la cámara. Debajo se lee lo que la cámara ha hecho de verdad: "Modo noche: activado" o "Modo noche: desactivado".
    Si la cámara no puede, a los 6 segundos sale "Este móvil cámara no admite el modo noche."
    Con el modo noche activado, la imagen lleva más contraste y el brillo sube al menos a 200 %.
+   El modo noche se cambia desde el móvil cámara o desde cualquier espectador: gana la última pulsación, y todas las pantallas enseñan lo que la cámara ha aplicado de verdad.
 
 Si otra app o una llamada se queda con el sonido del móvil espectador, el monitor deja de sonar y deja de poner "En directo" ("Sin sonido en este móvil · reintentando…").
 La web vuelve a intentar el sonido sola cada segundo, y si a los 5 segundos sigue sin sonar, pone la pantalla roja con "El sonido se ha parado en este móvil" y pita (si el móvil deja sonar la alarma). Cuando el sonido vuelve, se quita sola. Si el navegador pide un toque, sale "Toca para ver".

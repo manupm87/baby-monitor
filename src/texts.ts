@@ -46,6 +46,7 @@ export const T = {
   'noche activado': 'Modo noche: activado',
   'noche desactivado': 'Modo noche: desactivado',
   'noche no admitido': 'Este móvil cámara no admite el modo noche.',
+  'noche no admitido cámara': 'Este móvil no admite el modo noche.',
   'controles cámara': 'Controles de cámara: {lista}',
   'controles ninguno': 'ninguno',
 } as const satisfies Record<string, string>
