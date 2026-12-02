@@ -264,12 +264,20 @@ export const mountViewer: Screen = (root, { code, go }) => {
     if (state === 'en-directo') linkError.textContent = ''
   }
 
+  // Sesión de audio de Safari. En "playback" el micro no se puede abrir (getUserMedia falla con
+  // InvalidStateError): al salir de esta pantalla se deja como estaba, o este mismo dispositivo no
+  // podría hacer de cámara sin recargar la página.
+  const audioSession = (navigator as { audioSession?: { type: string } }).audioSession
+  let audioSessionBefore: string | null = null
+
   // Dentro de un toque: crea o reanuda el audio de la alarma (iOS solo lo deja sonar así).
   const unlockAudio = () => {
     try {
       // Safari: que el silenciador del iPhone no calle la alarma (si el navegador lo permite).
-      const session = (navigator as { audioSession?: { type: string } }).audioSession
-      if (session) session.type = 'playback'
+      if (audioSession) {
+        audioSessionBefore ??= audioSession.type // para dejarla como estaba al salir
+        audioSession.type = 'playback'
+      }
       if (!ctx) {
         ctx = new AudioContext()
         alarm = createAlarm(ctx)
@@ -430,6 +438,13 @@ export const mountViewer: Screen = (root, { code, go }) => {
     comforts.dispose()
     alarm?.stop()
     ctx?.close().catch(warn('No se pudo cerrar el audio'))
+    if (audioSession && audioSessionBefore !== null) {
+      try {
+        audioSession.type = audioSessionBefore
+      } catch (err) {
+        console.warn('No se pudo devolver la sesión de audio a su estado', err)
+      }
+    }
     link?.leave().catch(warn('No se pudo salir de la sala'))
     void keeper.release()
     if (session) {

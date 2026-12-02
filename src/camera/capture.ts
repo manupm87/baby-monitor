@@ -28,5 +28,9 @@ export function captureErrorMessage(err: unknown): string {
       ? (err as { name: string }).name
       : 'desconocido'
   const known = KNOWN.find((k) => k === name)
-  return known ? T[known] : fill(T['otro error de captura'], { name })
+  if (known) return T[known]
+  // Un error que no conocemos: su mensaje también, que es lo único que dice por qué.
+  const message = typeof err === 'object' && err !== null ? (err as { message?: unknown }).message : undefined
+  const detail = typeof message === 'string' && message.trim() !== '' ? `${name} (${message.trim()})` : name
+  return fill(T['otro error de captura'], { name: detail })
 }

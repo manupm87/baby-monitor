@@ -173,6 +173,29 @@ test('el enlace del QR abre directamente el espectador', async ({ page }) => {
   expect(await storedCode(page)).toBe(code)
 })
 
+// Safari (Audio Session API): con la sesión de audio en "playback", pedir el micro falla con
+// InvalidStateError. El espectador la pone así para que el silenciador no calle la alarma; al salir
+// tiene que dejarla como estaba, o el mismo móvil ya no puede hacer de cámara sin recargar la página.
+test('después de haber sido espectador, el mismo dispositivo puede hacer de cámara', async ({ page }) => {
+  await page.addInitScript(() => {
+    const session = { type: 'auto' }
+    Object.defineProperty(navigator, 'audioSession', { value: session, configurable: true })
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = (constraints) =>
+      constraints?.audio && session.type !== 'auto' && session.type !== 'play-and-record'
+        ? Promise.reject(new DOMException('La sesión de audio no deja capturar', 'InvalidStateError'))
+        : real(constraints)
+  })
+  const sessionType = () => page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)
+  await page.goto(`/#casa=${generateCode()}&modo=ver`)
+  await button(page, T['ver inicio']).click()
+  expect(await sessionType()).toBe('playback')
+  await button(page, T['volver']).click()
+  expect(await sessionType()).toBe('auto')
+  await button(page, T['botón cámara']).click()
+  await expectRecording(page, 0)
+})
+
 test('modo=ver con un código inválido o sin código deja en el inicio', async ({ page }) => {
   for (const hash of ['#casa=nope&modo=ver', '#modo=ver']) {
     // Desde otra página: si no, cambiar solo el fragmento no vuelve a cargar la web.

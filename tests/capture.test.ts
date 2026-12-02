@@ -14,6 +14,11 @@ test('captureErrorMessage traduce los errores conocidos', () => {
   expect(captureErrorMessage(e('NotAllowedError'))).toBe(T.NotAllowedError)
   expect(captureErrorMessage(e('NotFoundError'))).toBe(T.NotFoundError)
   expect(captureErrorMessage(e('NotReadableError'))).toBe(T.NotReadableError)
-  expect(captureErrorMessage(e('OverconstrainedError'))).toBe('No puedo abrir la cámara: OverconstrainedError')
+  expect(captureErrorMessage(e('OverconstrainedError'))).toBe('No puedo abrir la cámara: OverconstrainedError (x)')
   expect(captureErrorMessage('boom')).toBe('No puedo abrir la cámara: desconocido')
+  // Un error que no conocemos: su mensaje también, que es lo único que dice por qué.
+  expect(captureErrorMessage({ name: 'InvalidStateError', message: 'Failed to start the audio device' })).toBe(
+    'No puedo abrir la cámara: InvalidStateError (Failed to start the audio device)',
+  )
+  expect(captureErrorMessage({ name: 'InvalidStateError', message: '' })).toBe('No puedo abrir la cámara: InvalidStateError')
 })
