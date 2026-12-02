@@ -21,6 +21,8 @@ async function expectRecording(page: Page, n: number) {
 
 // La hoja del QR de la cámara (la misma que la del inicio).
 const qrSheet = (page: Page) => page.getByRole('dialog', { name: T['qr título'] })
+// La hoja de "Ver" en un dispositivo sin vincular.
+const linkSheet = (page: Page) => page.getByRole('dialog', { name: T['vincular título'] })
 
 // Abre "Detalles técnicos" en la cámara. Un toque primero: si la pantalla ya se atenuó, solo la despierta
 // (y no pulsa nada); si no, vuelve a contar los DIM_AFTER_MS. `force`: el toque cae donde esté.
@@ -55,17 +57,127 @@ test('un dispositivo nuevo enseña "Cámara" y "Ver" y no habla de "casa"', asyn
   await expect(button(page, T['botón desvincular'])).toHaveCount(0)
 })
 
-test('un dispositivo nuevo que pulsa "Ver" no abre el espectador y explica cómo vincularlo', async ({ page }) => {
+test('un dispositivo nuevo que pulsa "Ver" no abre el espectador: una hoja explica cómo vincularlo', async ({ page }) => {
   await page.goto('/')
   await button(page, T['botón ver']).click()
-  await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
+  const sheet = linkSheet(page)
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toContainText(T['inicio sin vincular'])
+  // El campo para pegar el enlace: sin ampliar la página al enfocarlo en iOS, sin correcciones.
+  const field = sheet.getByRole('textbox', { name: T['vincular pegar'] })
+  await expect(field).toBeVisible()
+  await expect(field).toHaveAttribute('inputmode', 'url')
+  await expect(field).toHaveAttribute('autocapitalize', 'off')
+  await expect(field).toHaveAttribute('autocorrect', 'off')
+  await expect(field).toHaveAttribute('spellcheck', 'false')
+  expect(await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
+  await expect(sheet.getByRole('button', { name: T['vincular botón'], exact: true })).toBeVisible()
   await expect(page.locator('video')).toHaveCount(0)
   await expect(button(page, T['ver inicio'])).toHaveCount(0)
+  // "Cerrar" la cierra y deja el inicio como estaba.
+  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await expect(sheet).toBeHidden()
+  await expect(button(page, T['botón cámara'])).toBeVisible()
+  expect(await storedCode(page)).toBeNull()
+})
+
+test('"Ver" dice qué hace falta solo mientras el dispositivo no está vinculado', async ({ page }) => {
+  await page.goto('/')
+  await expect(button(page, T['botón ver'])).toHaveAccessibleDescription(T['ver descripción sin vincular'])
+  await expect(page.getByText(T['ver descripción sin vincular'])).toBeVisible()
+  await page.goto('about:blank')
+  await page.goto(`/#casa=${generateCode()}`)
+  await expect(button(page, T['botón ver'])).toHaveAccessibleDescription(T['ver descripción'])
+  await expect(page.getByText(T['ver descripción sin vincular'])).toHaveCount(0)
+})
+
+test('pegar en "Ver" el enlace de una cámara que graba vincula el dispositivo y llega a "En directo"', async ({ browser }) => {
+  const cameraContext = await browser.newContext()
+  const viewerContext = await browser.newContext()
+  try {
+    const camera = await cameraContext.newPage()
+    await camera.goto('/')
+    await button(camera, T['botón cámara']).click()
+    await expect(qrSheet(camera)).toBeVisible()
+    const link = (await qrSheet(camera).locator('canvas').getAttribute('data-url'))!
+    const code = link.match(/#casa=([a-z2-9]{20})/)![1]
+
+    const viewer = await viewerContext.newPage()
+    await viewer.goto('/')
+    await button(viewer, T['botón ver']).click()
+    const sheet = linkSheet(viewer)
+    // Con espacios alrededor, como puede llegar al pegarlo de un mensaje.
+    await sheet.getByRole('textbox', { name: T['vincular pegar'] }).fill(`  ${link} `)
+    await sheet.getByRole('button', { name: T['vincular botón'], exact: true }).click()
+    await expect(sheet).toHaveCount(0)
+    expect(await storedCode(viewer)).toBe(code)
+    await button(viewer, T['ver inicio']).click()
+    await expect(viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 60_000 })
+    await expectRecording(camera, 1)
+    // Ya vinculado: al volver, el inicio tiene "Desvincular".
+    await button(viewer, T['volver']).click()
+    await expect(button(viewer, T['botón desvincular'])).toBeVisible()
+  } finally {
+    await cameraContext.close()
+    await viewerContext.close()
+  }
+})
+
+test('pegar algo que no es un enlace del QR avisa, no guarda nada y la hoja se queda', async ({ page }) => {
+  await page.goto('/')
+  await button(page, T['botón ver']).click()
+  const sheet = linkSheet(page)
+  const field = sheet.getByRole('textbox', { name: T['vincular pegar'] })
+  const link = sheet.getByRole('button', { name: T['vincular botón'], exact: true })
+  const error = sheet.getByRole('alert')
+  await expect(error).toBeHidden()
+  for (const text of ['', 'hola', 'https://example.com/#casa=nope&modo=ver']) {
+    await field.fill(text)
+    await link.click()
+    await expect(error).toBeVisible()
+    await expect(error).toHaveText(T['vincular no vale'])
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(sheet).toBeVisible()
+    // Al cambiar el campo, el aviso se va.
+    await field.pressSequentially('x')
+    await expect(error).toBeHidden()
+  }
+  expect(await storedCode(page)).toBeNull()
+  await expect(page.locator('video')).toHaveCount(0)
+  await expect(button(page, T['ver inicio'])).toHaveCount(0)
+  // Al cerrar y volver a abrir, la hoja empieza limpia.
+  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await expect(sheet).toBeHidden()
+  await button(page, T['botón ver']).click()
+  await expect(field).toHaveValue('')
+  await expect(error).toBeHidden()
+})
+
+test('sin localStorage, pegar el enlace en "Ver" funciona con el código en memoria', async ({ browser }) => {
+  const context = await browser.newContext()
+  try {
+    await context.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('bloqueado', 'SecurityError')
+        },
+      })
+    })
+    const page = await context.newPage()
+    await page.goto('/')
+    await button(page, T['botón ver']).click()
+    await linkSheet(page).getByRole('textbox', { name: T['vincular pegar'] }).fill(shareUrl(page.url(), generateCode()))
+    await linkSheet(page).getByRole('button', { name: T['vincular botón'], exact: true }).click()
+    await expect(button(page, T['ver inicio'])).toBeVisible()
+  } finally {
+    await context.close()
+  }
 })
 
 test('un dispositivo nuevo que pulsa "Cámara" graba, guarda un código y enseña el QR', async ({ page }) => {
   await page.goto('/')
   await button(page, T['botón ver']).click()
+  await linkSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
   await button(page, T['botón cámara']).click()
   await expect(page.getByText(T['inicio sin vincular'])).toHaveCount(0)
   await expectRecording(page, 0)

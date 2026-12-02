@@ -1,4 +1,4 @@
-import { forgetCode, generateCode, saveCode, shareUrl, type CodeStore } from '../house'
+import { codeFromText, forgetCode, generateCode, saveCode, shareUrl, type CodeStore } from '../house'
 import { h, type SetupDeps } from '../screen'
 import { T } from '../texts'
 import { icon, type IconName } from '../ui/icons'
@@ -37,10 +37,55 @@ function modeCard(id: string, label: string, description: string, glyph: IconNam
   return card
 }
 
+// La hoja de "Ver" en un dispositivo sin vincular: explica cómo vincularlo y deja pegar el enlace del QR
+// (por si se lo han enviado). Con un enlace válido llama a `link` con su código; si no, avisa y se queda.
+function createLinkSheet(link: (code: string) => void): Sheet {
+  const field = h('input', { type: 'text', className: 'link-input', id: 'link-input', autocomplete: 'off', spellcheck: false })
+  field.setAttribute('inputmode', 'url')
+  field.setAttribute('autocapitalize', 'off')
+  field.setAttribute('autocorrect', 'off')
+  const label = h('label', { className: 'link-label', htmlFor: field.id, textContent: T['vincular pegar'] })
+  const error = h('p', { className: 'link-error', textContent: T['vincular no vale'], hidden: true })
+  error.id = 'link-error'
+  error.setAttribute('role', 'alert')
+  field.setAttribute('aria-describedby', error.id)
+  const submit = h('button', { type: 'submit', className: 'btn btn-accent', textContent: T['vincular botón'] })
+  const close = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
+  const form = h('form', { className: 'link-form', noValidate: true }, label, field, error, h('div', { className: 'sheet-actions' }, submit, close))
+
+  const sheet = createSheet({
+    title: T['vincular título'],
+    content: [h('p', { className: 'sheet-text', textContent: T['inicio sin vincular'] }), form],
+    onClose: () => {
+      field.value = ''
+      error.hidden = true
+      field.removeAttribute('aria-invalid')
+    },
+  })
+  field.addEventListener('input', () => {
+    error.hidden = true
+    field.removeAttribute('aria-invalid')
+  })
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const code = codeFromText(field.value)
+    if (!code) {
+      error.hidden = false
+      field.setAttribute('aria-invalid', 'true')
+      return
+    }
+    sheet.close()
+    link(code)
+  })
+  close.onclick = () => sheet.close()
+  return sheet
+}
+
 // Inicio: "Ver" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Ver"
-// explica cómo vincular este dispositivo. Con código, además el QR y "Desvincular" al pie.
+// abre una hoja que explica cómo vincular este dispositivo y deja pegar el enlace. Con código, además el
+// QR y "Desvincular" al pie.
 // La tarjeta de acento es la que toca usar: "Ver" si el dispositivo está vinculado, "Cámara" si no.
-export function mountSetup(root: HTMLElement, { code, go, firstCamera, forget }: SetupDeps): () => void {
+export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstViewer, forget }: SetupDeps): () => void {
   const mark = h('div', { className: 'mark' })
   mark.setAttribute('aria-hidden', 'true')
   const brand = h(
@@ -50,26 +95,29 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, forget }:
     h('h1', { className: 'brand-title', textContent: T['título'] }),
     h('p', { className: 'brand-tagline', textContent: T['inicio lema'] }),
   )
-  const viewer = modeCard('setup-viewer', T['botón ver'], T['ver descripción'], 'eye', !!code)
+  const viewer = modeCard('setup-viewer', T['botón ver'], T[code ? 'ver descripción' : 'ver descripción sin vincular'], 'eye', !!code)
   const camera = modeCard('setup-camera', T['botón cámara'], T['cámara descripción'], 'camera', !code)
-  const unlinked = h('p', { className: 'notice notice-warn', textContent: T['inicio sin vincular'], hidden: true })
-  unlinked.setAttribute('role', 'status')
 
   camera.onclick = () => {
-    unlinked.hidden = true
     if (code) return go('camera')
     const fresh = generateCode()
     persist((store) => saveCode(store, fresh))
     firstCamera(fresh)
   }
-  viewer.onclick = () => {
-    if (code) go('viewer')
-    else unlinked.hidden = false
-  }
 
-  const screen = h('div', { className: 'screen setup' }, brand, viewer, camera, unlinked)
+  const screen = h('div', { className: 'screen setup' }, brand, viewer, camera)
   // Las hojas van al lado de la pantalla, no dentro: abiertas, la pantalla entera queda inerte.
   const sheets: Sheet[] = []
+
+  if (code) viewer.onclick = () => go('viewer')
+  else {
+    const linkSheet = createLinkSheet((pasted) => {
+      persist((store) => saveCode(store, pasted))
+      firstViewer(pasted)
+    })
+    viewer.onclick = () => linkSheet.open()
+    sheets.push(linkSheet)
+  }
 
   if (code) {
     const qrSheet = createQrSheet({ url: () => shareUrl(location.href, code) })

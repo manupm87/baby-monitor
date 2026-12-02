@@ -46,6 +46,15 @@ export function codeFromHash(hash: string): string | null {
   return isValidCode(code) ? code : null
 }
 
+// The code in something pasted by hand: the whole QR link (with or without `modo`), just its fragment
+// (with or without `#`), or the bare code; surrounding spaces ignored. Never from the query string.
+export function codeFromText(text: string): string | null {
+  const trimmed = text.trim()
+  const hashAt = trimmed.indexOf('#')
+  if (hashAt < 0 && isValidCode(trimmed)) return trimmed
+  return codeFromHash(hashAt >= 0 ? trimmed.slice(hashAt) : `#${trimmed}`)
+}
+
 // 'ver' when the link asks to open the viewer directly (the QR link does).
 export function modeFromHash(hash: string): Mode | null {
   return hashParams(hash).get(MODE_PARAM) === 'ver' ? 'ver' : null

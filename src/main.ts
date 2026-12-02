@@ -35,7 +35,7 @@ let unmount = () => {}
 function show(to: ScreenName, firstRun = false): void {
   unmount()
   const current = code
-  if (to === 'setup' || !current) unmount = mountSetup(root, { code: current, go, firstCamera, forget })
+  if (to === 'setup' || !current) unmount = mountSetup(root, { code: current, go, firstCamera, firstViewer, forget })
   else if (to === 'camera') unmount = mountCamera(root, { code: current, go, firstRun })
   else unmount = mountViewer(root, { code: current, go })
 }
@@ -47,6 +47,11 @@ function go(to: ScreenName): void {
 function firstCamera(fresh: string): void {
   code = fresh
   show('camera', true)
+}
+
+function firstViewer(pasted: string): void {
+  code = pasted
+  show('viewer')
 }
 
 function forget(): void {

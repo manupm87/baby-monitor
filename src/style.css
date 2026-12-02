@@ -516,6 +516,48 @@ input[type='range'] {
   font-size: 0.85rem;
 }
 
+.btn-accent {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Vincular pegando el enlace (hoja de "Ver" sin vincular). */
+.link-form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.link-label {
+  color: var(--fg);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* 16 px como mínimo: con menos, iOS amplía la página al enfocarlo. */
+.link-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-tray);
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: max(16px, 1rem);
+}
+
+.link-input[aria-invalid='true'] {
+  border-color: var(--alert-text);
+}
+
+.link-error {
+  color: var(--alert-text);
+  font-size: 0.9rem;
+}
+
 /* El QR sobre una tarjeta blanca grande: el lector necesita contraste. */
 .qr-card {
   display: block;
@@ -543,11 +585,6 @@ input[type='range'] {
 .setup > * {
   animation: rise 0.6s var(--spring) both;
   animation-delay: calc(var(--i, 0) * 70ms + 80ms);
-}
-
-/* El aviso sale al pulsar, mucho después de la entrada: sin esperar su turno. */
-.setup > .notice {
-  animation-delay: 0s;
 }
 
 .brand {

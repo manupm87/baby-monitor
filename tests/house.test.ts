@@ -3,6 +3,7 @@ import {
   CODE_ALPHABET,
   STORAGE_KEY,
   codeFromHash,
+  codeFromText,
   forgetCode,
   generateCode,
   isValidCode,
@@ -72,4 +73,28 @@ test('resolveCode: un valor guardado corrupto se trata como ausente', () => {
 test('forgetCode borra', () => {
   const s = mem({ [STORAGE_KEY]: A }); forgetCode(s)
   expect(resolveCode('', s)).toBeNull()
+})
+test('codeFromText: el enlace entero del QR, con o sin modo, y con espacios alrededor', () => {
+  expect(codeFromText(`https://x.github.io/baby-monitor/#casa=${A}&modo=ver`)).toBe(A)
+  expect(codeFromText(`https://x.github.io/baby-monitor/#casa=${A}`)).toBe(A)
+  expect(codeFromText(`  https://x.github.io/baby-monitor/#modo=ver&casa=${A}
+`)).toBe(A)
+  expect(codeFromText(shareUrl('https://x.github.io/baby-monitor/', B))).toBe(B)
+})
+test('codeFromText: solo el fragmento, o solo el código', () => {
+  expect(codeFromText(`#casa=${A}&modo=ver`)).toBe(A)
+  expect(codeFromText(`casa=${A}&modo=ver`)).toBe(A)
+  expect(codeFromText(`casa=${A}`)).toBe(A)
+  expect(codeFromText(A)).toBe(A)
+  expect(codeFromText(` ${A}  `)).toBe(A)
+})
+test('codeFromText: lo que no lleva un código válido es null', () => {
+  expect(codeFromText('')).toBeNull()
+  expect(codeFromText('   ')).toBeNull()
+  expect(codeFromText('hola')).toBeNull()
+  expect(codeFromText('https://x.github.io/baby-monitor/')).toBeNull()
+  expect(codeFromText('https://x.github.io/baby-monitor/#casa=nope&modo=ver')).toBeNull()
+  expect(codeFromText(`https://x.github.io/baby-monitor/?casa=${A}`)).toBeNull() // nunca en la query
+  expect(codeFromText(A.toUpperCase())).toBeNull()
+  expect(codeFromText(A.slice(1))).toBeNull()
 })

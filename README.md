@@ -36,6 +36,7 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
 3. Escanea ese QR con la cámara del otro dispositivo y abre el enlace en Safari.
    Para un ordenador, o para enviarlo por un mensaje, pulsa "Copiar enlace" en esa misma hoja: es el mismo enlace del QR. Quien lo tenga y esté en tu wifi puede ver y oír.
    El enlace abre directamente la pantalla de ver y el dispositivo queda vinculado.
+   Si el enlace te llega en un mensaje y no se abre solo, abre la web, pulsa "Ver", pégalo en el campo de la hoja y pulsa "Vincular".
    En el móvil cámara, "Cerrar" o un toque fuera de la hoja cierran el QR; si no, se cierra solo al minuto.
    A los 10 segundos sin tocarla, la pantalla se pone negra con el estado muy tenue. Un toque la vuelve a mostrar.
 4. En el otro dispositivo pulsa "Toca para ver" (hace falta un toque para que suene).
@@ -54,7 +55,7 @@ Con el móvil bloqueado, iOS puede suspender la página: entonces ni reintenta n
 En el móvil espectador bloqueado, los botones de reproducir y pausar de la pantalla de bloqueo deberían volver a poner el sonido (no se puede pausar al bebé por accidente). Falta comprobarlo en un iPhone de verdad.
 
 En el móvil cámara, el botón de volver (la flecha arriba a la izquierda) deja de grabar. Para añadir más dispositivos mientras graba, pulsa "Añadir" en esa misma pantalla. "Cerrar" o un toque fuera cierran el QR. La grabación no se para.
-Si se pulsa "Ver" en un dispositivo que aún no está vinculado, no abre nada: dice que hay que escanear el QR del móvil cámara.
+En un dispositivo que aún no está vinculado, "Ver" dice "Antes, escanea el QR del móvil cámara"; al pulsarlo no abre el espectador: una hoja lo explica y deja pegar el enlace. Si el enlace no vale, lo dice y no guarda nada.
 "Girar" (cambiar cámara) pasa de la cámara trasera a la delantera y al revés. Mientras arranca la otra cámara, los espectadores pueden pitar un par de segundos.
 En el móvil cámara, "Detalles técnicos" (plegado, bajo los botones) tiene la línea "Controles de cámara: …", que dice qué ajustes ofrece su cámara (por ejemplo frameRate y su rango). Sirve para saber cuánto puede hacer el modo noche.
 
