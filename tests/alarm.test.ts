@@ -1,5 +1,17 @@
 import { test, expect } from 'vitest'
-import { createAlarm } from '../src/viewer/alarm'
+import {
+  ATTACK_S,
+  CYCLE_S,
+  GAP_S,
+  NOTE1_HZ,
+  NOTE1_S,
+  NOTE2_HZ,
+  NOTE2_S,
+  PEAK_GAIN,
+  createAlarm,
+  gateSamples,
+  pitchSamples,
+} from '../src/viewer/alarm'
 
 // AudioContext falso: apunta qué nodos se crean, arrancan y paran.
 function fakeContext(state: AudioContextState = 'running') {
@@ -11,8 +23,14 @@ function fakeContext(state: AudioContextState = 'running') {
       ...node(),
       ...extra,
       running: false,
-      start() {
+      startedAt: NaN,
+      target: null as unknown,
+      connect(to: unknown) {
+        s.target = to
+      },
+      start(when = 0) {
         s.running = true
+        s.startedAt = when
         log.started++
       },
       stop() {
@@ -33,7 +51,7 @@ function fakeContext(state: AudioContextState = 'running') {
       log.resumed++
       return Promise.resolve()
     },
-    createOscillator: () => source({ frequency: param() }),
+    createOscillator: () => source({ type: 'square', frequency: param() }),
     createGain: () => ({ ...node(), gain: param() }),
     createBufferSource: () => source({ buffer: null as unknown, loop: false }),
     createBuffer: (_channels: number, length: number) => {
@@ -44,21 +62,78 @@ function fakeContext(state: AudioContextState = 'running') {
   return { ctx: ctx as unknown as AudioContext, log }
 }
 
-test('suena con un oscilador de 880 Hz y una envolvente en bucle de 600 ms a 0.6', () => {
+const RATE = 48_000
+const at = (s: number) => Math.round(s * RATE) // la muestra del segundo `s`
+const N1 = at(NOTE1_S)
+const N2_START = at(NOTE1_S + GAP_S)
+const N2_END = N2_START + at(NOTE2_S)
+
+type FakeSource = { running: boolean; loop: boolean; buffer: { length: number; getChannelData(): Float32Array } }
+
+test('las constantes del timbre: dos notas en un ciclo de 4 s, suave', () => {
+  expect(CYCLE_S).toBe(4)
+  expect([NOTE1_HZ, NOTE1_S, GAP_S, NOTE2_HZ, NOTE2_S]).toEqual([660, 0.18, 0.06, 880, 0.3])
+  expect(PEAK_GAIN).toBe(0.35)
+  expect(ATTACK_S).toBeCloseTo(0.02)
+})
+
+test('la ganancia: un ciclo de 4 s, silencio fuera de las notas y cada nota de 0 a 0', () => {
+  const gate = gateSamples(RATE)
+  expect(gate.length).toBe(at(CYCLE_S))
+  // Silencio en el hueco entre notas y hasta el final del ciclo.
+  expect(gate.subarray(N1, N2_START).every((v) => v === 0)).toBe(true)
+  expect(gate.subarray(N2_END).every((v) => v === 0)).toBe(true)
+  // Cada nota empieza y acaba en 0, sin borde.
+  for (const [start, end] of [
+    [0, N1],
+    [N2_START, N2_END],
+  ]) {
+    expect(gate[start]).toBe(0)
+    expect(gate[end - 1]).toBe(0)
+    const note = gate.subarray(start, end)
+    const peak = Math.max(...note)
+    expect(peak).toBeLessThanOrEqual(PEAK_GAIN + 1e-6)
+    expect(peak).toBeCloseTo(PEAK_GAIN, 3)
+    // Sube en unos 20 ms y luego solo baja: el pico está al final de la subida.
+    const top = note.indexOf(peak)
+    expect(Math.abs(top - at(ATTACK_S))).toBeLessThanOrEqual(1)
+    for (let i = 1; i <= top; i++) expect(note[i]).toBeGreaterThanOrEqual(note[i - 1])
+    for (let i = top + 1; i < note.length; i++) expect(note[i]).toBeLessThanOrEqual(note[i - 1])
+    // Sin saltos: ninguna muestra cambia más de lo que sube en la rampa de entrada.
+    const maxStep = PEAK_GAIN / at(ATTACK_S) + 1e-6
+    for (let i = 1; i < note.length; i++) expect(Math.abs(note[i] - note[i - 1])).toBeLessThanOrEqual(maxStep)
+  }
+})
+
+test('el tono: 660 Hz durante la primera nota y 880 Hz durante la segunda', () => {
+  const pitch = pitchSamples(RATE)
+  expect(pitch.length).toBe(at(CYCLE_S))
+  expect(pitch.subarray(0, N1).every((v) => v === NOTE1_HZ)).toBe(true)
+  expect(pitch.subarray(N2_START, N2_END).every((v) => v === NOTE2_HZ)).toBe(true)
+  // Nunca 0 Hz: fuera de las notas sigue en un tono (la ganancia está a 0).
+  expect(pitch.every((v) => v === NOTE1_HZ || v === NOTE2_HZ)).toBe(true)
+})
+
+test('suena con un solo oscilador senoidal que sigue al tono, y ganancia y tono en bucle a la vez', () => {
   const { ctx, log } = fakeContext()
   const alarm = createAlarm(ctx)
   alarm.start()
   expect(alarm.sounding).toBe(true)
-  const [osc, gate] = log.sources as unknown as [
-    { frequency: { value: number } },
-    { loop: boolean; buffer: { length: number; getChannelData(): Float32Array } },
+  const [osc, ...buffers] = log.sources as unknown as [
+    { type: string; frequency: { value: number }; startedAt: number },
+    ...(FakeSource & { startedAt: number; target: unknown })[],
   ]
-  expect(osc.frequency.value).toBe(880)
-  expect(gate.loop).toBe(true)
-  expect(gate.buffer.length).toBe(600) // a 1000 muestras/s
-  const data = gate.buffer.getChannelData()
-  expect(data[150]).toBeCloseTo(0.6)
-  expect(data[450]).toBe(0)
+  expect(log.sources).toHaveLength(3) // el oscilador, la ganancia en bucle y el tono en bucle
+  expect(osc.type).toBe('sine')
+  expect(osc.frequency.value).toBe(0) // el tono lo pone entero el búfer
+  expect(buffers.every((b) => b.loop)).toBe(true)
+  expect(buffers.every((b) => b.buffer.length === CYCLE_S * 1000)).toBe(true) // a 1000 muestras/s
+  // Todo arranca en el mismo instante del reloj de audio: la primera nota suena ya y siguen a la par.
+  expect([osc, ...buffers].map((s) => s.startedAt)).toEqual([5, 5, 5])
+  const targets = buffers.map((b) => b.target)
+  expect(targets).toContain(osc.frequency)
+  const gate = buffers.find((b) => b.target !== osc.frequency)!
+  expect(gate.buffer.getChannelData()[100]).toBeGreaterThan(0) // a 0,1 s, dentro de la primera nota
 })
 
 test('start() dos veces no crea otro oscilador', () => {
@@ -66,7 +141,7 @@ test('start() dos veces no crea otro oscilador', () => {
   const alarm = createAlarm(ctx)
   alarm.start()
   alarm.start()
-  expect(log.started).toBe(2) // oscilador y envolvente, una sola vez
+  expect(log.started).toBe(3) // oscilador, ganancia y tono, una sola vez
 })
 
 test('stop() sin sonar no falla, y tras stop() no queda nada sonando', () => {
@@ -87,7 +162,7 @@ test('vuelve a sonar tras stop()', () => {
   alarm.stop()
   alarm.start()
   expect(alarm.sounding).toBe(true)
-  expect(log.sources.filter((s) => s.running)).toHaveLength(2)
+  expect(log.sources.filter((s) => s.running)).toHaveLength(3)
 })
 
 test('con el contexto suspendido intenta reanudarlo', () => {

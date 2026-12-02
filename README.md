@@ -62,7 +62,8 @@ Si el móvil cámara no puede mantener la pantalla encendida, lo dice: "Este nav
 Si dice "Ya hay otra cámara emitiendo con el mismo QR", hay dos móviles en modo cámara con el mismo código de emparejamiento.
 
 El espectador da la alarma si pasan 8 segundos sin noticias de la cámara, si la cámara dice que ha dejado de grabar, si la cámara se va o si su propio sonido lleva 5 segundos parado.
-"Silenciar alarma" para el pitido, y la capa roja se recoge en una franja roja sobre el vídeo (con el motivo y "Alarma silenciada") que sigue hasta que vuelve la señal. Si se vuelve a perder, vuelve a pitar.
+La alarma suena como un timbre suave de dos notas que se repite cada 4 segundos.
+"Silenciar alarma" para el timbre, y la capa roja se recoge en una franja roja sobre el vídeo (con el motivo y "Alarma silenciada") que sigue hasta que vuelve la señal. Si se vuelve a perder, vuelve a sonar.
 Con el móvil espectador bloqueado, iOS puede retrasar o callar la alarma. Falta comprobarlo en un iPhone de verdad.
 Si a los 30 segundos no encuentra la cámara, lo dice y explica qué revisar, sin alarma.
 Si encuentra la cámara pero esta dice que no graba, lo dice ("La cámara ha dejado de grabar"), también sin alarma.
