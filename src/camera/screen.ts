@@ -7,6 +7,8 @@ import { captureErrorMessage, startCapture, videoConstraints, type Facing } from
 import { describeCapture, restartReason, type RestartReason } from './capturediag'
 import { describeControls, frameRateReached, nightConstraints, nightDisplay } from './night'
 import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
+import { icon, type IconName } from '../ui/icons'
+import { createSheet } from '../ui/sheet'
 import { WakeKeeper } from '../wakelock'
 
 export const BEAT_INTERVAL_MS = 2000
@@ -25,52 +27,103 @@ const errorName = (err: unknown): string =>
     ? (err as { name: string }).name
     : String(err)
 
+// Acción de la bandeja: icono y rótulo corto a la vista; el nombre accesible es el completo.
+const action = (glyph: IconName, short: string, name: string) => {
+  const button = h('button', { type: 'button', className: 'act' }, icon(glyph), h('span', { textContent: short }))
+  button.setAttribute('aria-label', name)
+  return button
+}
+
+// La pantalla de la cámara (lo que se pinta; lo que decide es la captura, el vigilante y el modo noche):
+// - la tarjeta de la vista previa (`.feed`), con la proporción del vídeo; encima, volver, la píldora
+//   "Grabando"/"Parada" y la de los espectadores;
+// - avisos en tarjetas bajo la vista previa, y la bandeja (girar, noche, añadir; la línea del modo noche,
+//   el aviso del atenuado y "Detalles técnicos");
+// - la capa negra del atenuado y la hoja del QR van al lado de la `.screen`, no dentro (su entrada usa
+//   `transform`, que haría de la pantalla el bloque contenedor de las capas fijas).
 export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDeps): () => void {
-  const back = h('button', { type: 'button', className: 'secondary', textContent: T['volver'] })
+  const back = h('button', { type: 'button', className: 'round' }, icon('back'))
+  back.setAttribute('aria-label', T['volver'])
   back.onclick = () => go('setup')
-  const status = h('p', { className: 'status' })
-  const duplicate = h('p', { className: 'warn', textContent: T['cámara duplicada'], hidden: true })
-  const linkError = h('p', { className: 'error', hidden: true })
-  const wakeWarning = h('p', { className: 'warn', textContent: T['sin wake lock'], hidden: true })
+  // "Abriendo la cámara…" hasta que se resuelve el primer intento; luego "Grabando" o "Parada".
+  const recDot = h('span', { className: 'dot dot-muted' })
+  const recText = h('span', { textContent: T['cámara iniciando'] })
+  const status = h('p', { className: 'pill status pill-muted' }, recDot, recText)
+  const viewersText = h('span', {})
+  const viewersPill = h('p', { className: 'pill viewers', hidden: true }, icon('eye'), viewersText)
+  const captureNotice = h('p', { className: 'notice notice-error', hidden: true }) // por qué no graba
+  const duplicate = h('p', { className: 'notice notice-warn', textContent: T['cámara duplicada'], hidden: true })
+  const linkError = h('p', { className: 'notice notice-error', hidden: true })
+  const wakeWarning = h('p', { className: 'notice notice-warn', textContent: T['sin wake lock'], hidden: true })
   const preview = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
-  const flip = h('button', { type: 'button', textContent: T['botón cambiar cámara'] })
-  const share = h('button', { type: 'button', textContent: T['botón qr'] })
+  const feed = h('div', { className: 'feed' }, preview, h('div', { className: 'feed-top' }, back, status, viewersPill))
+  const flip = action('flip', T['acción girar'], T['botón cambiar cámara'])
+  const share = action('qr', T['acción añadir'], T['botón qr'])
   // Modo noche también desde aquí: hasta que hay captura no hay pista a la que pedírselo.
-  const nightButton = h('button', { type: 'button', textContent: T['botón noche'], disabled: true })
+  const nightButton = action('moon', T['acción noche'], T['botón noche'])
+  nightButton.disabled = true
   const nightLabel = h('p', { className: 'night-label' })
-  const nightWarn = h('p', { className: 'warn', textContent: T['noche no admitido cámara'], hidden: true })
-  const qrCanvas = h('canvas', { className: 'qr' })
-  const qrOverlay = h(
+  const nightWarn = h('p', { className: 'tray-warn', textContent: T['noche no admitido cámara'], hidden: true })
+  const controls = h('p', { className: 'diag' }) // qué controles ofrece esta cámara (modo noche)
+  const captureLine = h('p', { className: 'diag' }) // lo que ve el vigilante de la captura (diagnóstico)
+  const tech = h(
+    'details',
+    { className: 'tech' },
+    h('summary', {}, icon('chevron'), T['detalles técnicos']),
+    controls,
+    captureLine,
+  )
+  const screen = h(
     'div',
-    { className: 'qr-overlay', hidden: true },
-    h('p', { textContent: T['qr escanear'] }),
-    qrCanvas,
-    h('p', { textContent: T['qr cerrar'] }),
+    { className: 'screen camera' },
+    h('div', { className: 'camera-stage' }, feed, captureNotice, duplicate, linkError, wakeWarning),
+    h(
+      'div',
+      { className: 'tray camera-tray' },
+      h('div', { className: 'acts' }, flip, nightButton, share),
+      h('div', { className: 'night-state' }, nightLabel, nightWarn),
+      h('p', { className: 'camera-hint', textContent: T['cámara atenuado'] }),
+      tech,
+    ),
   )
   const dimText = h('p', { className: 'dim-text' })
   const dim = h('div', { className: 'dim', hidden: true }, dimText)
-  const controls = h('p', { className: 'diag' }) // qué controles ofrece esta cámara (modo noche)
-  const captureLine = h('p', { className: 'diag' }) // lo que ve el vigilante de la captura (diagnóstico)
-  root.append(
-    back,
-    status,
-    duplicate,
-    linkError,
-    wakeWarning,
-    preview,
-    flip,
-    share,
-    nightButton,
-    nightLabel,
-    nightWarn,
-    controls,
-    captureLine,
-    qrOverlay,
-    dim,
-  )
+  const qrCanvas = h('canvas', { className: 'qr-card' })
+  const qrClose = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
+  const qrSheet = createSheet({
+    title: T['qr título'],
+    content: [qrCanvas, h('p', { className: 'sheet-text', textContent: T['qr escanear'] }), h('div', { className: 'sheet-actions' }, qrClose)],
+    onClose: () => qrClosed(),
+  })
+  root.append(screen, dim, qrSheet.el)
+
+  // La tarjeta toma la proporción del vídeo de la cámara (y la cambia si cambia); antes, 3 / 4.
+  const fitFeed = () => {
+    if (preview.videoWidth > 0 && preview.videoHeight > 0) feed.style.setProperty('--ar', `${preview.videoWidth} / ${preview.videoHeight}`)
+  }
+
+  // La primera píldora y su aviso: `null` mientras se abre la cámara; luego graba o no, con su motivo.
+  const showRecording = (state: null | { ok: true } | { ok: false; reason: string }) => {
+    const tone = !state ? 'muted' : state.ok ? 'rec' : 'alert'
+    status.className = `pill status pill-${tone}`
+    recDot.className = `dot ${tone === 'muted' ? 'dot-muted' : 'dot-alert'}`
+    recDot.hidden = tone === 'alert'
+    recText.textContent = !state ? T['cámara iniciando'] : state.ok ? T['cámara grabando'] : T['cámara parada']
+    captureNotice.textContent = state && !state.ok ? state.reason : ''
+    captureNotice.hidden = !state || state.ok
+  }
+
+  // Atenuado: la capa negra es el estado (`dim.hidden`); con ella puesta, la pantalla de debajo lleva
+  // `dimmed`, que para todas sus animaciones (nada se mueve en toda la noche).
+  const setDimmed = (on: boolean) => {
+    dim.hidden = !on
+    screen.classList.toggle('dimmed', on)
+  }
 
   let stopped = false
   const listeners = new AbortController() // los de la pantalla, hasta unmount()
+  preview.addEventListener('loadedmetadata', fitFeed, { signal: listeners.signal })
+  preview.addEventListener('resize', fitFeed, { signal: listeners.signal })
   let trackListeners = new AbortController() // los de las pistas del stream actual
   const timers: ReturnType<typeof setInterval>[] = []
   let dimTimer: ReturnType<typeof setTimeout> | undefined
@@ -131,9 +184,14 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     const ok = captureOk()
     showNight()
     showWakeWarning()
-    status.textContent = ok ? fill(T['cámara estado'], { n: viewers.size }) : (captureError ?? T['motivo camara-parada'])
+    const reason = captureError ?? T['motivo camara-parada']
+    showRecording(ok ? { ok: true } : { ok: false, reason })
+    viewersText.textContent = fill(T['cámara viendo'], { n: viewers.size })
+    viewersPill.hidden = false
+    // El texto tenue del atenuado lo dice en una línea, como antes.
+    const line = ok ? fill(T['cámara estado'], { n: viewers.size }) : reason
     duplicate.hidden = cameras.size === 0
-    dimText.textContent = duplicate.hidden ? status.textContent : `${status.textContent} · ${duplicate.textContent}`
+    dimText.textContent = duplicate.hidden ? line : `${line} · ${duplicate.textContent}`
     captureLine.textContent = captureDiagLine()
     dimText.textContent += `\n${captureLine.textContent}`
   }
@@ -178,12 +236,12 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     dimText.style.left = `${5 + Math.random() * 45}%`
   }
   const wake = () => {
-    dim.hidden = true
+    setDimmed(false)
     clearTimeout(dimTimer)
-    if (watchdog && qrOverlay.hidden)
+    if (watchdog && !qrSheet.isOpen)
       dimTimer = setTimeout(() => {
         moveDimText()
-        dim.hidden = false
+        setDimmed(true)
       }, DIM_AFTER_MS)
   }
   root.addEventListener(
@@ -209,24 +267,24 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     { signal: listeners.signal },
   )
 
-  // QR para añadir dispositivos sin dejar de grabar. Un toque lo cierra, y si no, se cierra solo a
-  // los QR_CLOSE_MS (después se atenúa como siempre). La primera vez (código recién creado) se abre
-  // solo en cuanto hay captura.
-  const closeQr = () => {
+  // QR para añadir dispositivos sin dejar de grabar, en una hoja. "Cerrar" o un toque fuera la cierran,
+  // y si no, se cierra sola a los QR_CLOSE_MS (después se atenúa como siempre). La primera vez (código
+  // recién creado) se abre sola en cuanto hay captura. Toda forma de cerrarla pasa por qrClosed().
+  const closeQr = () => qrSheet.close()
+  const qrClosed = () => {
     clearTimeout(qrTimer)
-    qrOverlay.hidden = true
-    wake()
+    if (!stopped) wake()
   }
   const openQr = () => {
     drawQr(qrCanvas, shareUrl(location.href, code))
-    qrOverlay.hidden = false
-    dim.hidden = true
+    qrSheet.open()
+    setDimmed(false)
     clearTimeout(dimTimer)
     clearTimeout(qrTimer)
     qrTimer = setTimeout(closeQr, QR_CLOSE_MS)
   }
   share.onclick = openQr
-  qrOverlay.onclick = closeQr
+  qrClose.onclick = closeQr
 
   // Modo noche (experimental) sobre la pista de vídeo actual. Si el navegador no puede, se queda
   // apagado y la captura sigue como estaba. Los latidos dicen `night` solo si la pista va de verdad
@@ -467,12 +525,14 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
       else start(captured)
     },
     (err: unknown) => {
-      if (!stopped) status.textContent = captureErrorMessage(err)
+      if (!stopped) showRecording({ ok: false, reason: captureErrorMessage(err) })
     },
   )
 
   return () => {
     stopped = true
+    // Antes de quitarla: cerrada, no deja nada inerte ni su escucha de Escape.
+    qrSheet.close()
     listeners.abort()
     trackListeners.abort()
     timers.forEach(clearInterval)

@@ -658,24 +658,7 @@ video {
   margin-top: 6px;
 }
 
-/* ——— Lo de la pantalla que aún no se ha rehecho (cámara), con su significado de hoy ——— */
-
-button.secondary {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 8px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.status:not(.pill) {
-  font-size: 1.2rem;
-  font-weight: 600;
-}
-
+/* Líneas de diagnóstico ("Ruta: …", "Captura: …", "Controles de cámara: …"). */
 .diag {
   color: var(--muted);
   font-size: 0.85rem;
@@ -684,56 +667,6 @@ button.secondary {
 .diag.bad {
   color: var(--alert-text);
   font-weight: 700;
-}
-
-.warn {
-  color: var(--warn);
-}
-
-.error {
-  color: var(--alert-text);
-}
-
-/* QR a pantalla completa de la cámara. */
-.qr-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px;
-  background: rgb(22 19 29 / 0.96);
-  color: var(--fg);
-  text-align: center;
-}
-
-canvas.qr {
-  align-self: center;
-  width: min(80vw, 320px);
-  height: auto;
-  padding: 10px;
-  border-radius: var(--r-tray);
-  background: #fff;
-  image-rendering: pixelated;
-}
-
-/* Atenuado: negro, con el estado casi invisible; la vista previa sigue debajo. */
-.dim {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: #000;
-}
-
-.dim-text {
-  position: absolute;
-  max-width: 50%;
-  color: #888;
-  opacity: 0.15;
-  white-space: pre-line; /* el estado y, en otra línea, el diagnóstico de la captura */
 }
 
 .night-label {
@@ -1196,9 +1129,157 @@ canvas.qr {
   height: 15px;
 }
 
+/* ——— Cámara ——— */
+
+.camera-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* "Grabando": el punto rojo que late, como el de una cámara. */
+.pill-rec {
+  color: #fff;
+}
+
+.camera-tray {
+  gap: 12px;
+}
+
+/* Tres acciones de icono con rótulo corto; "Noche" se ve encendida cuando el modo noche está aplicado. */
+.acts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.act {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 12px 4px;
+  border: 0;
+  border-radius: var(--r-tray);
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.act svg.icon {
+  width: 24px;
+  height: 24px;
+  transition: transform 0.5s var(--spring);
+}
+
+.act[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.act[aria-pressed='true'] svg.icon {
+  transform: rotate(-20deg) scale(1.08);
+}
+
+.night-state {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+
+.camera-tray .night-label {
+  font-size: 0.9rem;
+}
+
+.camera-hint {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* "Detalles técnicos": plegado, para cuando algo falla. */
+.tech {
+  margin-top: -4px;
+  text-align: center; /* el rótulo, centrado como las líneas de encima; las líneas técnicas, a la izquierda */
+}
+
+.tech > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding-right: 8px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tech > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tech > summary svg.icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.3s var(--ease);
+}
+
+.tech[open] > summary svg.icon {
+  transform: rotate(90deg);
+}
+
+.tech .diag {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Atenuado: negro, con el estado casi invisible (cambia de sitio); la vista previa sigue debajo. Entra con
+   un fundido de un segundo al aparecer y toma los toques desde el primer fotograma. */
+.dim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #000;
+  animation: dim-in 1s var(--ease);
+}
+
+.dim-text {
+  position: absolute;
+  max-width: 50%;
+  color: #888;
+  font-size: 0.85rem;
+  opacity: 0.15;
+  white-space: pre-line; /* el estado y, en otra línea, el diagnóstico de la captura */
+}
+
+/* Con la pantalla atenuada no se mueve nada debajo: ni el punto que late ni ninguna transición. */
+.screen.dimmed,
+.screen.dimmed *,
+.screen.dimmed *::before,
+.screen.dimmed *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
 /* Pantalla ancha o móvil apaisado: el vídeo a la izquierda y la bandeja a la derecha. */
 @media (min-width: 820px), (orientation: landscape) and (max-height: 540px) {
-  .viewer {
+  .viewer,
+  .camera {
     --feed-max-h: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
@@ -1241,6 +1322,12 @@ canvas.qr {
   50% {
     opacity: 0.35;
     transform: scale(0.8);
+  }
+}
+
+@keyframes dim-in {
+  from {
+    opacity: 0;
   }
 }
 

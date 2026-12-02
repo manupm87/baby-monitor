@@ -5,12 +5,32 @@ import { STORAGE_KEY, generateCode, isValidCode, shareUrl } from '../src/house'
 import { isLanCandidate } from '../src/lan'
 import { T, fill } from '../src/texts'
 
-// = DIM_AFTER_MS de src/camera/screen.ts (ese módulo carga Trystero y el DOM; aquí no se importa).
+// = DIM_AFTER_MS y QR_CLOSE_MS de src/camera/screen.ts (ese módulo carga Trystero y el DOM; aquí no se importa).
 const DIM_AFTER_MS = 10_000
+const QR_CLOSE_MS = 60_000
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 const storedCode = (page: Page) => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
+
+// La cámara graba: la píldora "Grabando" y la de los espectadores (antes, una sola línea "Grabando · n viendo").
+async function expectRecording(page: Page, n: number) {
+  await expect(page.locator('.status')).toHaveText(T['cámara grabando'])
+  await expect(page.locator('.viewers')).toHaveText(fill(T['cámara viendo'], { n }))
+}
+
+// La hoja del QR de la cámara (la misma que la del inicio).
+const qrSheet = (page: Page) => page.getByRole('dialog', { name: T['qr título'] })
+
+// Abre "Detalles técnicos" en la cámara. Un toque primero: si la pantalla ya se atenuó, solo la despierta
+// (y no pulsa nada); si no, vuelve a contar los DIM_AFTER_MS. `force`: el toque cae donde esté.
+async function openTech(page: Page) {
+  await page.locator('.camera-hint').click({ force: true })
+  await expect(page.locator('.dim')).toBeHidden()
+  const tech = page.locator('details.tech')
+  if (!(await tech.evaluate((d) => (d as HTMLDetailsElement).open))) await tech.locator('summary').click()
+  await expect(tech).toHaveAttribute('open', '')
+}
 
 const noSideScrollOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 // Botones visibles cuyo texto no cabe (recortado o desbordado).
@@ -48,23 +68,24 @@ test('un dispositivo nuevo que pulsa "Cámara" graba, guarda un código y enseñ
   await button(page, T['botón ver']).click()
   await button(page, T['botón cámara']).click()
   await expect(page.getByText(T['inicio sin vincular'])).toHaveCount(0)
-  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
-  await expect(page.locator('.qr-overlay')).toBeVisible()
-  await expect(page.locator('.qr-overlay').getByText(T['qr escanear'])).toBeVisible()
+  await expectRecording(page, 0)
+  const sheet = qrSheet(page)
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByText(T['qr escanear'])).toBeVisible()
   const code = await storedCode(page)
   expect(isValidCode(code)).toBe(true)
   // El QR lleva el enlace que abre el espectador con ese código.
-  expect(await page.locator('.qr-overlay canvas').getAttribute('data-url')).toBe(shareUrl(page.url(), code!))
-  // Un toque lo cierra y la grabación sigue.
-  await page.locator('.qr-overlay').click()
-  await expect(page.locator('.qr-overlay')).toBeHidden()
-  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
+  expect(await sheet.locator('canvas').getAttribute('data-url')).toBe(shareUrl(page.url(), code!))
+  // "Cerrar" lo cierra y la grabación sigue.
+  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await expect(sheet).toBeHidden()
+  await expectRecording(page, 0)
   // Con el código ya creado, volver a entrar en "Cámara" no abre el QR solo.
   await button(page, T['volver']).click()
   await expect(button(page, T['botón desvincular'])).toBeVisible()
   await button(page, T['botón cámara']).click()
-  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
-  await expect(page.locator('.qr-overlay')).toBeHidden()
+  await expectRecording(page, 0)
+  await expect(sheet).toBeHidden()
   expect(await storedCode(page)).toBe(code)
 })
 
@@ -77,9 +98,32 @@ test('si se niega el permiso de cámara, sale el error y el QR no se abre', asyn
     const page = await context.newPage()
     await page.goto('/')
     await button(page, T['botón cámara']).click()
-    await expect(page.locator('.status')).toHaveText(T['NotAllowedError'])
+    // La píldora dice "Parada" y el motivo sale en una tarjeta de aviso.
+    await expect(page.locator('.status')).toHaveText(T['cámara parada'])
+    await expect(page.locator('.notice').getByText(T['NotAllowedError'], { exact: true })).toBeVisible()
     await page.waitForTimeout(500)
-    await expect(page.locator('.qr-overlay')).toBeHidden()
+    await expect(qrSheet(page)).toBeHidden()
+  } finally {
+    await context.close()
+  }
+})
+
+test('mientras la cámara se abre, la píldora no dice "Parada"', async ({ browser }) => {
+  const context = await browser.newContext()
+  try {
+    // getUserMedia que no termina nunca: el primer intento de captura no se resuelve.
+    await context.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => new Promise(() => {})
+    })
+    const page = await context.newPage()
+    await page.goto('/')
+    await button(page, T['botón cámara']).click()
+    await expect(page.locator('.status')).toHaveText(T['cámara iniciando'])
+    await page.waitForTimeout(1500)
+    await expect(page.locator('.status')).toHaveText(T['cámara iniciando'])
+    await expect(page.getByText(T['cámara parada'], { exact: true })).toHaveCount(0)
+    // Ningún aviso de captura (el de la pantalla encendida puede salir: Chromium sin pantalla lo niega).
+    await expect(page.locator('.notice-error:not([hidden])')).toHaveCount(0)
   } finally {
     await context.close()
   }
@@ -98,9 +142,9 @@ test('sin localStorage, "Cámara" funciona igual con el código en memoria', asy
     const page = await context.newPage()
     await page.goto('/')
     await button(page, T['botón cámara']).click()
-    await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
-    await expect(page.locator('.qr-overlay')).toBeVisible()
-    expect(await page.locator('.qr-overlay canvas').getAttribute('data-url')).toMatch(/#casa=[a-z2-9]{20}&modo=ver$/)
+    await expectRecording(page, 0)
+    await expect(qrSheet(page)).toBeVisible()
+    expect(await qrSheet(page).locator('canvas').getAttribute('data-url')).toMatch(/#casa=[a-z2-9]{20}&modo=ver$/)
   } finally {
     await context.close()
   }
@@ -229,14 +273,14 @@ test('con el enlace del QR, un dispositivo nuevo ve a otro recién estrenado com
     const camera = await cameraContext.newPage()
     await camera.goto('/')
     await button(camera, T['botón cámara']).click()
-    await expect(camera.locator('.qr-overlay')).toBeVisible()
-    const link = await camera.locator('.qr-overlay canvas').getAttribute('data-url')
+    await expect(qrSheet(camera)).toBeVisible()
+    const link = await qrSheet(camera).locator('canvas').getAttribute('data-url')
     expect(link).toContain('&modo=ver')
     const viewer = await viewerContext.newPage()
     await viewer.goto(link!)
     await button(viewer, T['ver inicio']).click()
     await expect(viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 60_000 })
-    await expect(camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 1 }))
+    await expectRecording(camera, 1)
   } finally {
     await cameraContext.close()
     await viewerContext.close()
@@ -605,7 +649,8 @@ test('el modo noche se activa y se desactiva según lo que dice la cámara', asy
     await expectVideo(p)
     await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
     await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible()
-    // La cámara dice qué controles ofrece.
+    // La cámara dice qué controles ofrece (en "Detalles técnicos").
+    await openTech(p.camera)
     await expect(p.camera.getByText(/^Controles de cámara: /)).toBeVisible()
     const filter = () => p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)
 
@@ -626,7 +671,7 @@ test('el modo noche se activa y se desactiva según lo que dice la cámara', asy
     expect(await settings()).toEqual({ frameRate: 5, width: 1280 })
     // A 5 fps la vigilancia de la captura (5 s sin avance = parada) no salta.
     await p.viewer.waitForTimeout(STALL_MS + 2000)
-    await expect(p.camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 1 }))
+    await expectRecording(p.camera, 1)
     await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
     expect((await settings()).frameRate).toBe(5)
 
@@ -745,22 +790,24 @@ test('la cámara enseña el QR sin dejar de grabar, cambia de cámara y se aten�
   await page.goto(`/#casa=${generateCode()}`)
   await button(page, T['botón cámara']).click()
   const recording = fill(T['cámara estado'], { n: 0 })
-  await expect(page.locator('.status')).toHaveText(recording)
+  await expectRecording(page, 0)
 
   // Con el QR abierto no se atenúa, y la grabación sigue.
   await button(page, T['botón qr']).click()
-  await expect(page.locator('.qr-overlay canvas')).toBeVisible()
+  const sheet = qrSheet(page)
+  await expect(sheet.locator('canvas')).toBeVisible()
   await page.waitForTimeout(DIM_AFTER_MS + 1000)
   await expect(page.locator('.dim')).toBeHidden()
-  await expect(page.locator('.status')).toHaveText(recording)
+  await expectRecording(page, 0)
   expect(await framesArrive(page)).toBe(true)
-  await page.locator('.qr-overlay').click()
-  await expect(page.locator('.qr-overlay')).toBeHidden()
+  // Un toque fuera de la hoja la cierra.
+  await page.locator('.sheet-scrim').click({ position: { x: 20, y: 20 } })
+  await expect(sheet).toBeHidden()
 
   const before = await previewStreamId(page)
   await button(page, T['botón cambiar cámara']).click()
   await expect.poll(() => previewStreamId(page)).not.toBe(before)
-  await expect(page.locator('.status')).toHaveText(recording)
+  await expectRecording(page, 0)
 
   // Sin tocar, la capa negra aparece; un toque la quita.
   await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
@@ -773,8 +820,10 @@ test('la cámara enseña el QR sin dejar de grabar, cambia de cámara y se aten�
 test('la cámara enseña la línea de diagnóstico de la captura y, sana, no se reinicia', async ({ page }) => {
   await page.goto(`/#casa=${generateCode()}`)
   await button(page, T['botón cámara']).click()
-  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
+  await expectRecording(page, 0)
   await page.waitForTimeout(8000)
+  // En "Detalles técnicos".
+  await openTech(page)
   const line = page.getByText(/^Captura: t=/)
   await expect(line).toBeVisible()
   await expect(line).toContainText('vigilante OK')
@@ -791,7 +840,7 @@ test('si la pista de la cámara termina, se reinicia la captura y los espectador
       track.dispatchEvent(new Event('ended'))
     })
     await expect.poll(() => previewStreamId(p.camera), { timeout: 15_000 }).not.toBe(before)
-    await expect(p.camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 1 }))
+    await expectRecording(p.camera, 1)
     // El diagnóstico cuenta el reinicio y su motivo.
     await expect(p.camera.getByText(/^Captura: t=/)).toContainText('reinicios 1 (último: pista terminada)')
     await p.viewer.waitForTimeout(1000)
@@ -807,7 +856,7 @@ test('si la pista de la cámara termina, se reinicia la captura y los espectador
       if (!(await late.waitForFunction(() => (document.querySelector('video')?.videoWidth ?? 0) > 0, null, { timeout: 60_000 }).catch(() => null)))
         throw await p.failure('El espectador que llega tarde no recibe vídeo.')
       if (!(await framesArrive(late))) throw await p.failure('El espectador que llega tarde no recibe fotogramas.')
-      await expect(p.camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 2 }))
+      await expectRecording(p.camera, 2)
     } finally {
       await lateContext.close()
     }
@@ -821,16 +870,105 @@ test('un toque sobre la pantalla atenuada no pulsa el botón de debajo', async (
     const page = await context.newPage()
     await page.goto(`/#casa=${generateCode()}`)
     await button(page, T['botón cámara']).click()
-    const recording = fill(T['cámara estado'], { n: 0 })
-    await expect(page.locator('.status')).toHaveText(recording)
+    await expectRecording(page, 0)
     await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
 
     const back = (await button(page, T['volver']).boundingBox())!
     await page.touchscreen.tap(back.x + back.width / 2, back.y + back.height / 2)
     await expect(page.locator('.dim')).toBeHidden()
     await page.waitForTimeout(500)
-    await expect(page.locator('.status')).toHaveText(recording)
+    await expectRecording(page, 0)
     await expect(button(page, T['volver'])).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})
+
+test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de debajo', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  await button(page, T['botón cámara']).click()
+  await expectRecording(page, 0)
+  const night = button(page, T['botón noche'])
+  await expect(night).toBeEnabled()
+  await expect(night).toHaveAttribute('aria-pressed', 'false')
+  const sheet = qrSheet(page)
+  // Dónde están "Modo noche" y "Volver": con la hoja abierta, debajo del fondo oscurecido.
+  const center = async (name: string) => {
+    const box = (await button(page, name).boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const scrimAt = (at: { x: number; y: number }) =>
+    page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.classList.contains('sheet-scrim') ?? false, at)
+
+  for (const name of [T['botón noche'], T['volver']]) {
+    const at = await center(name)
+    await button(page, T['botón qr']).click()
+    await expect(sheet).toBeVisible()
+    expect(await scrimAt(at)).toBe(true)
+    await page.mouse.click(at.x, at.y)
+    await expect(sheet).toBeHidden()
+    await page.waitForTimeout(1000)
+    // Ni el modo noche cambió ni se salió de la cámara.
+    await expect(night).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByText(T['noche desactivado'])).toBeVisible()
+    await expectRecording(page, 0)
+    await expect(button(page, T['volver'])).toBeVisible()
+  }
+})
+
+test('el QR de la cámara se cierra solo al minuto y después la pantalla se atenúa', async ({ page }) => {
+  test.setTimeout(QR_CLOSE_MS + DIM_AFTER_MS + 60_000)
+  await page.goto('/')
+  await button(page, T['botón cámara']).click()
+  // La primera vez se abre solo.
+  await expect(qrSheet(page)).toBeVisible()
+  await expectRecording(page, 0)
+  await expect(qrSheet(page)).toBeHidden({ timeout: QR_CLOSE_MS + 5000 })
+  // Abierto no se atenuaba; cerrado, vuelve a contar.
+  await expect(page.locator('.dim')).toBeHidden()
+  await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
+  await expectRecording(page, 0)
+})
+
+test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
+  try {
+    const page = await context.newPage()
+    await page.goto(`/#casa=${generateCode()}`)
+    await button(page, T['botón cámara']).click()
+    await expectRecording(page, 0)
+    // La vista previa tiene la proporción del vídeo de la cámara (a 2 % como mucho).
+    const mismatch = () =>
+      page.evaluate(() => {
+        const video = document.querySelector('video')!
+        const box = video.getBoundingClientRect()
+        return Math.abs(box.width / box.height / (video.videoWidth / video.videoHeight) - 1)
+      })
+    await expect.poll(mismatch).toBeLessThan(0.02)
+
+    // Móvil estrecho: nada se desplaza de lado ni se corta, tampoco con los detalles o el QR abiertos.
+    expect(await noSideScrollOf(page)).toBe(true)
+    expect(await clippedButtons(page)).toEqual([])
+    await openTech(page)
+    expect(await noSideScrollOf(page)).toBe(true)
+    expect(await clippedButtons(page)).toEqual([])
+    await button(page, T['botón qr']).click()
+    await expect(qrSheet(page)).toBeVisible()
+    expect(await noSideScrollOf(page)).toBe(true)
+    expect(await clippedButtons(page)).toEqual([])
+    await qrSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
+    await expect(qrSheet(page)).toBeHidden()
+
+    // Móvil apaisado: la vista previa se ve, sin desplazamiento lateral, y las acciones se alcanzan.
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(page.locator('video')).toBeInViewport()
+    expect(await noSideScrollOf(page)).toBe(true)
+    expect(await clippedButtons(page)).toEqual([])
+    expect(await mismatch()).toBeLessThan(0.02)
+    for (const name of [T['botón cambiar cámara'], T['botón noche'], T['botón qr']]) {
+      await button(page, name).scrollIntoViewIfNeeded()
+      await expect(button(page, name)).toBeInViewport()
+    }
   } finally {
     await context.close()
   }
