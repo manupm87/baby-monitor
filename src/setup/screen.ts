@@ -1,8 +1,8 @@
 import { forgetCode, generateCode, saveCode, shareUrl, type CodeStore } from '../house'
-import { drawQr } from '../qr'
 import { h, type SetupDeps } from '../screen'
 import { T } from '../texts'
 import { icon, type IconName } from '../ui/icons'
+import { createQrSheet } from '../ui/qrsheet'
 import { createSheet, type Sheet } from '../ui/sheet'
 
 // localStorage puede lanzar (Safari privado, almacenamiento bloqueado): entonces el código
@@ -72,13 +72,7 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, forget }:
   const sheets: Sheet[] = []
 
   if (code) {
-    const qrCanvas = h('canvas', { className: 'qr-card' })
-    const qrClose = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
-    const qrSheet = createSheet({
-      title: T['qr título'],
-      content: [qrCanvas, h('p', { className: 'sheet-text', textContent: T['qr escanear'] }), h('div', { className: 'sheet-actions' }, qrClose)],
-    })
-    qrClose.onclick = () => qrSheet.close()
+    const qrSheet = createQrSheet({ url: () => shareUrl(location.href, code) })
 
     const confirmUnlink = h('button', { type: 'button', className: 'btn btn-danger', textContent: T['botón desvincular'] })
     const cancelUnlink = h('button', { type: 'button', className: 'btn', textContent: T['cancelar'] })
@@ -98,10 +92,7 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, forget }:
 
     const share = h('button', { type: 'button', className: 'link' }, icon('plus'), T['botón qr'])
     const unlink = h('button', { type: 'button', className: 'link', textContent: T['botón desvincular'] })
-    share.onclick = () => {
-      drawQr(qrCanvas, shareUrl(location.href, code))
-      qrSheet.open()
-    }
+    share.onclick = () => qrSheet.open()
     unlink.onclick = () => unlinkSheet.open()
     screen.append(h('footer', { className: 'setup-foot' }, share, unlink))
     sheets.push(qrSheet, unlinkSheet)

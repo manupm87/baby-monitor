@@ -493,6 +493,29 @@ input[type='range'] {
   width: 100%;
 }
 
+/* Dos acciones del mismo peso, lado a lado (ahorra altura en la hoja del QR). */
+.sheet-actions-row {
+  grid-template-columns: 1fr 1fr;
+}
+
+.sheet-note {
+  font-size: 0.82rem;
+}
+
+/* El enlace, para copiarlo a mano cuando el navegador no deja copiar. */
+.qr-link {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-tray);
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
 /* El QR sobre una tarjeta blanca grande: el lector necesita contraste. */
 .qr-card {
   display: block;

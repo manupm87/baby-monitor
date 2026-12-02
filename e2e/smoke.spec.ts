@@ -261,6 +261,32 @@ test('en el inicio, "Añadir otro móvil" abre el QR en una hoja; tocar fuera la
   await expect(button(page, T['botón ver'])).toBeVisible()
 })
 
+test('la hoja del QR deja copiar el enlace; si el navegador no deja, lo enseña para copiarlo a mano', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const code = generateCode()
+  await page.goto(`/#casa=${code}`)
+  const link = shareUrl(page.url(), code)
+  const sheet = qrSheet(page)
+  const inSheet = (name: string) => sheet.getByRole('button', { name, exact: true })
+
+  await button(page, T['botón qr']).click()
+  await inSheet(T['qr copiar']).click()
+  await expect(inSheet(T['qr copiado'])).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
+  await expect(sheet.getByRole('textbox', { name: T['qr enlace'] })).toBeHidden()
+
+  // Al volver a abrirla, el botón vuelve a decir "Copiar enlace". Ahora el navegador no deja copiar.
+  await inSheet(T['cerrar']).click()
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
+  })
+  await button(page, T['botón qr']).click()
+  await inSheet(T['qr copiar']).click()
+  await expect(sheet.getByRole('textbox', { name: T['qr enlace'] })).toHaveValue(link)
+  await expect(sheet.getByText(T['qr copiar a mano'])).toBeVisible()
+  await expect(inSheet(T['qr copiar'])).toBeVisible()
+})
+
 test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta rótulos', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {

@@ -34,6 +34,7 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
 2. La primera vez, en cuanto graba, sube sola una hoja con el código QR: "Añade otro móvil".
    Ese móvil ya guarda su código de emparejamiento para la próxima vez; las siguientes veces el QR no sale solo.
 3. Escanea ese QR con la cámara del otro dispositivo y abre el enlace en Safari.
+   Para un ordenador, o para enviarlo por un mensaje, pulsa "Copiar enlace" en esa misma hoja: es el mismo enlace del QR. Quien lo tenga y esté en tu wifi puede ver y oír.
    El enlace abre directamente la pantalla de ver y el dispositivo queda vinculado.
    En el móvil cámara, "Cerrar" o un toque fuera de la hoja cierran el QR; si no, se cierra solo al minuto.
    A los 10 segundos sin tocarla, la pantalla se pone negra con el estado muy tenue. Un toque la vuelve a mostrar.

@@ -1,6 +1,5 @@
 import { shareUrl } from '../house'
 import { joinHouse, type Link } from '../link'
-import { drawQr } from '../qr'
 import { h, type CameraDeps } from '../screen'
 import { T, errorText, fill } from '../texts'
 import { captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
@@ -8,7 +7,7 @@ import { describeCapture, restartReason, type RestartReason } from './capturedia
 import { describeControls, frameRateReached, nightConstraints, nightDisplay } from './night'
 import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
 import { icon, type IconName } from '../ui/icons'
-import { createSheet } from '../ui/sheet'
+import { createQrSheet } from '../ui/qrsheet'
 import { WakeKeeper } from '../wakelock'
 
 export const BEAT_INTERVAL_MS = 2000
@@ -88,13 +87,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   )
   const dimText = h('p', { className: 'dim-text' })
   const dim = h('div', { className: 'dim', hidden: true }, dimText)
-  const qrCanvas = h('canvas', { className: 'qr-card' })
-  const qrClose = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
-  const qrSheet = createSheet({
-    title: T['qr título'],
-    content: [qrCanvas, h('p', { className: 'sheet-text', textContent: T['qr escanear'] }), h('div', { className: 'sheet-actions' }, qrClose)],
-    onClose: () => qrClosed(),
-  })
+  const qrSheet = createQrSheet({ url: () => shareUrl(location.href, code), onClose: () => qrClosed() })
   root.append(screen, dim, qrSheet.el)
 
   // La tarjeta toma la proporción del vídeo de la cámara (y la cambia si cambia); antes, 3 / 4.
@@ -279,7 +272,6 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     if (!stopped) wake()
   }
   const openQr = () => {
-    drawQr(qrCanvas, shareUrl(location.href, code))
     qrSheet.open()
     setDimmed(false)
     clearTimeout(dimTimer)
@@ -287,7 +279,6 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     qrTimer = setTimeout(closeQr, QR_CLOSE_MS)
   }
   share.onclick = openQr
-  qrClose.onclick = closeQr
 
   // Modo noche (experimental) sobre la pista de vídeo actual. Si el navegador no puede, se queda
   // apagado y la captura sigue como estaba. Los latidos dicen `night` solo si la pista va de verdad
