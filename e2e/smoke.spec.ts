@@ -172,6 +172,9 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
       HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
         if (this instanceof HTMLAudioElement && this.srcObject && rejections > 0) {
           rejections--
+          // Como en iOS sin toque: tampoco arranca solo por `autoplay`.
+          this.autoplay = false
+          this.pause()
           return Promise.reject(new DOMException('bloqueado', 'NotAllowedError'))
         }
         return play.call(this)
@@ -196,11 +199,14 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
 
 // En B: se cuentan los osciladores que suenan (arrancados y no parados), y `window.blockAudioPlay`
 // hace que play() del <audio> se rechace, como cuando otra app o una llamada tiene el sonido.
+// `window.flapAudioPlay`: play() del <audio> resuelve, pero el <audio> se vuelve a pausar enseguida
+// (un sistema que acepta play() y no deja sonar).
 const countOscillatorsAndBlockable = async (context: BrowserContext) =>
   context.addInitScript(() => {
-    const w = window as unknown as { oscillators: number; blockAudioPlay: boolean }
+    const w = window as unknown as { oscillators: number; blockAudioPlay: boolean; flapAudioPlay: boolean }
     w.oscillators = 0
     w.blockAudioPlay = false
+    w.flapAudioPlay = false
     const { start, stop } = OscillatorNode.prototype
     OscillatorNode.prototype.start = function (this: OscillatorNode, ...args: [number?]) {
       w.oscillators++
@@ -213,12 +219,22 @@ const countOscillatorsAndBlockable = async (context: BrowserContext) =>
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
       if (this instanceof HTMLAudioElement && w.blockAudioPlay) return Promise.reject(new DOMException('ocupado', 'NotAllowedError'))
+      if (this instanceof HTMLAudioElement && w.flapAudioPlay) {
+        const played = play.call(this)
+        played.then(
+          () => this.pause(),
+          () => {},
+        )
+        return played
+      }
       return play.call(this)
     }
   })
 const oscillators = (page: Page) => page.evaluate(() => (window as unknown as { oscillators: number }).oscillators)
 const blockAudioPlay = (page: Page, on: boolean) =>
   page.evaluate((v) => void ((window as unknown as { blockAudioPlay: boolean }).blockAudioPlay = v), on)
+const flapAudioPlay = (page: Page, on: boolean) =>
+  page.evaluate((v) => void ((window as unknown as { flapAudioPlay: boolean }).flapAudioPlay = v), on)
 
 test('si el sistema pausa el audio, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
   await withHouse(
@@ -268,13 +284,55 @@ test('si el sonido sigue parado 5 s, pantalla roja y alarma; al volver el sonido
       expect(await oscillators(p.viewer)).toBe(1)
       // El sistema devuelve el sonido: el reintento automático lo recupera, sin toque.
       await blockAudioPlay(p.viewer, false)
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 5_000 })
+      // Vuelve cuando lleva AUDIO_OK_MS (2 s) oyéndose seguido: reintento (≤1 s) + 2 s + un tick.
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 10_000 })
       await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeHidden()
       expect(await oscillators(p.viewer)).toBe(0)
 
       // Un <video> (sin sonido) pausado por el sistema vuelve solo.
       await p.viewer.evaluate(() => document.querySelector('video')!.pause())
       await expect.poll(() => p.viewer.evaluate(() => document.querySelector('video')!.paused), { timeout: 5_000 }).toBe(false)
+    },
+    countOscillatorsAndBlockable,
+  )
+})
+
+test('si play() se acepta pero el sistema vuelve a pausar el audio, también hay alarma a los 5 s', async ({ browser }) => {
+  await withHouse(
+    browser,
+    async (p) => {
+      await expectVideo(p)
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await flapAudioPlay(p.viewer, true)
+      await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
+      try {
+        await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible({ timeout: 10_000 })
+      } catch {
+        throw await p.failure('Con play() aceptado y el audio pausado otra vez, B no muestra "El sonido se ha parado en este móvil" en 10 s.')
+      }
+      expect(await oscillators(p.viewer)).toBe(1)
+      // Mientras siga así (el reintento de cada segundo vuelve a "sonar" un instante), nunca "En directo".
+      const seen = await p.viewer.evaluate(
+        (directo) =>
+          new Promise<boolean>((resolve) => {
+            let shown = false
+            const status = document.querySelector('.status')!
+            const check = () => void (shown ||= status.textContent === directo)
+            const observer = new MutationObserver(check)
+            observer.observe(status, { childList: true, characterData: true, subtree: true })
+            setTimeout(() => {
+              observer.disconnect()
+              resolve(shown)
+            }, 4000)
+          }),
+        T['ver directo'],
+      )
+      expect(seen).toBe(false)
+      await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible()
+      // Cuando el sonido se queda, vuelve "En directo" sin tocar.
+      await flapAudioPlay(p.viewer, false)
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 10_000 })
+      expect(await oscillators(p.viewer)).toBe(0)
     },
     countOscillatorsAndBlockable,
   )

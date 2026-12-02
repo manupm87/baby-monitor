@@ -6,7 +6,7 @@ import { T, errorText, fill } from '../texts'
 import { createAlarm, type Alarm } from './alarm'
 import { createComforts } from './comforts'
 import { SignalMonitor, type SignalState } from './monitor'
-import { liveStatus } from './status'
+import { AlarmLatch, AudioWatch, liveStatus } from './status'
 
 const DIAG_EVERY_MS = 3000
 const TICK_MS = 1000
@@ -49,13 +49,16 @@ export const mountViewer: Screen = (root, { code, go }) => {
   // Todos los streams recibidos, por par: el de la cámara puede llegar antes que su saludo.
   const streams = new Map<string, MediaStream>()
   let shown: MediaStream | null = null // el que está en el <video> y el <audio>: siempre el de la cámara elegida
-  let started = false // play() del <audio> con `shown` resolvió (ya sonó; una pausa después es del sistema)
+  let started = false // play() del <audio> con `shown` resolvió alguna vez (una pausa después es del sistema)
   let blocked = false // play() del <audio> con `shown` rechazado: hace falta un toque
-  let silentSince: number | null = null // desde cuándo `shown` no se oye (null si se oye o no hay)
+  // Se oye ahora: solo tras un play() resuelto o el evento `playing` (y sin pausa en ese momento); deja de
+  // oírse con cualquier `pause` y al cambiar de stream. No sale de `audio.paused`: play() lo pone a
+  // false al momento aunque luego no suene.
+  let audible = false
+  const watch = new AudioWatch(() => performance.now()) // cuánto lleva sin oírse
   let ctx: AudioContext | null = null
   let alarm: Alarm | null = null
-  let alarmWanted = false // hay un episodio rojo en curso (sin señal o sin sonido)
-  let silenced = false // solo este episodio
+  const latch = new AlarmLatch() // suena por cada motivo rojo nuevo hasta que se silencia
   let nightCamera: string | null = null // la cámara a la que se refiere el modo noche que se enseña
 
   // "En directo" solo cuando de verdad se oye; si el navegador lo impide (iOS sin toque), vuelve el
@@ -67,7 +70,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
       () => {
         if (stopped || shown !== p) return
         started = true
-        blocked = false
+        if (!audio.paused) setAudible(true)
         render()
       },
       () => {
@@ -79,14 +82,17 @@ export const mountViewer: Screen = (root, { code, go }) => {
     video.play().catch(() => {})
   }
 
-  // La alarma, al empezar y al acabar cada episodio rojo; al empezar uno, otra vez sin silenciar.
-  // start() intenta reanudar el audio si el sistema lo interrumpió (puede que no se deje: el aviso en
-  // pantalla sale igual).
-  const setAlarm = (wanted: boolean) => {
-    if (wanted === alarmWanted) return
-    alarmWanted = wanted
-    silenced = false
-    if (!wanted) return alarm?.stop()
+  const setAudible = (on: boolean) => {
+    audible = on
+    watch.audible(on)
+    if (on) blocked = false // se oye: un rechazo de otro play() ya no pide toque
+  }
+
+  // La alarma suena mientras haya aviso rojo, salvo que se haya silenciado su motivo; un motivo nuevo
+  // vuelve a sonar. start() no hace nada si ya suena, e intenta reanudar el audio si el sistema lo
+  // interrumpió (puede que no se deje: el aviso en pantalla sale igual).
+  const setAlarm = (reason: string | null) => {
+    if (!latch.update(reason)) return alarm?.stop()
     try {
       alarm?.start()
     } catch (err) {
@@ -117,7 +123,8 @@ export const mountViewer: Screen = (root, { code, go }) => {
     if (want !== shown) {
       shown = want
       started = blocked = false
-      silentSince = null
+      audible = false
+      watch.reset() // un stream nuevo empieza sin oírse
       video.srcObject = want
       audio.srcObject = want
       if (want) playStream(want)
@@ -126,10 +133,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
         diag.classList.remove('bad')
       }
     }
-    const sounding = !!shown && started && !audio.paused // se oye de verdad, no solo resolvió play() alguna vez
-    const now = performance.now()
-    if (!shown || sounding) silentSince = null
-    else silentSince ??= now
+    const sounding = !!shown && audible
     // Se mide solo con el <audio> sonando: en Chrome, una fuente creada al llegar el stream remoto,
     // antes de reproducirlo, se queda en silencio para siempre.
     comforts.listen(ctx, sounding ? shown : null)
@@ -140,17 +144,17 @@ export const mountViewer: Screen = (root, { code, go }) => {
       reason: m.reason,
       hasStream: !!shown,
       started,
-      paused: audio.paused,
-      silentMs: silentSince === null ? 0 : now - silentSince,
+      audible: sounding,
+      silentMs: watch.silentMs(),
       needsTap: blocked,
       searchingTooLong: m.searchingTooLong,
       cameraStopped: m.cameraStopped,
     })
-    setAlarm(view.alarm)
+    setAlarm(view.alarm ? (view.reason ?? T['ver sin señal']) : null)
     root.classList.toggle('no-signal', view.lost)
     lost.hidden = !view.lost
     lostReason.textContent = view.reason ?? ''
-    silence.hidden = silenced
+    silence.hidden = latch.silenced
     tap.hidden = !view.tap
     status.textContent = view.status
     longSearch.hidden = !view.longSearch
@@ -173,7 +177,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   // sin sonido y vuelve sin toque. Con la alarma sonando, se intenta reanudar su audio.
   const keepPlaying = () => {
     if (stopped || !shown) return
-    if (started && audio.paused) playStream(shown)
+    if (started && !audible) playStream(shown)
     else if (video.paused) video.play().catch(() => {})
     if (alarm?.sounding && ctx && ctx.state !== 'running') ctx.resume().catch(warn('No se pudo reanudar el audio'))
   }
@@ -300,13 +304,25 @@ export const mountViewer: Screen = (root, { code, go }) => {
   audio.addEventListener(
     'pause',
     () => {
-      if (!stopped && shown && audio.paused) render()
+      if (stopped || !shown) return
+      setAudible(false)
+      render()
+    },
+    { signal: listeners.signal },
+  )
+  audio.addEventListener(
+    'playing',
+    () => {
+      if (stopped || !shown || audio.paused) return
+      started = true
+      setAudible(true)
+      render()
     },
     { signal: listeners.signal },
   )
 
   silence.onclick = () => {
-    silenced = true
+    latch.silence()
     alarm?.stop()
     render()
   }
