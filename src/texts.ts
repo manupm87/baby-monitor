@@ -47,6 +47,8 @@ export const T = {
   'ver buscando': 'Buscando la cámara…',
   'ver directo': 'En directo',
   'ver sin señal': 'Sin señal',
+  'ver pantalla completa': 'Pantalla completa',
+  'ver salir pantalla completa': 'Salir de pantalla completa',
   'alarma silenciada': 'Alarma silenciada',
   'motivo sin-latido': 'La cámara no responde',
   'motivo camara-parada': 'La cámara ha dejado de grabar',

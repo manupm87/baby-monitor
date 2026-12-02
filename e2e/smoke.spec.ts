@@ -1107,13 +1107,15 @@ test('el modo noche también se cambia desde la cámara, y cada pantalla enseña
 })
 
 // Cierra la cámara A y comprueba en B la capa roja, la alarma y el silencio. `reducedMotion`: B pide
-// "sin movimiento" (no hay ninguna animación, y todo se usa igual).
-async function closeCameraAlarm(p: Pages, reducedMotion: boolean) {
+// "sin movimiento" (no hay ninguna animación, y todo se usa igual). `before`: lo que hace B justo antes de
+// que se cierre la cámara (p. ej. entrar en pantalla completa); entonces, además, eso acaba.
+async function closeCameraAlarm(p: Pages, reducedMotion: boolean, before?: () => Promise<void>) {
   await expectVideo(p)
   await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
   expect(await oscillators(p.viewer)).toBe(0)
   if (reducedMotion) await p.viewer.emulateMedia({ reducedMotion: 'reduce' })
   await recordAlarmAnimations(p.viewer)
+  await before?.()
   await p.camera.close()
   try {
     await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible({ timeout: 15_000 })
@@ -1132,6 +1134,12 @@ async function closeCameraAlarm(p: Pages, reducedMotion: boolean) {
   await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
   await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
   expect(await oscillators(p.viewer)).toBe(1)
+  if (before) {
+    // La pantalla completa acabó, la de la página y la del navegador.
+    await expect(p.viewer.locator('#app')).not.toHaveClass(/full-view/)
+    await expect(p.viewer.locator('.feed')).not.toHaveClass(/feed-full/)
+    await expect.poll(() => p.viewer.evaluate(() => document.fullscreenElement)).toBeNull()
+  }
   if (reducedMotion) {
     // Sin movimiento: ni la apertura ni las ondas.
     await p.viewer.waitForTimeout(500)
@@ -1233,6 +1241,235 @@ test('tras silenciar, otro motivo vuelve a abrir la capa roja y a sonar', async 
 
 test('cerrar la cámara dispara el aviso', async ({ browser }) => {
   await withHouse(browser, (p) => closeCameraAlarm(p, false), countOscillatorsAndBlockable)
+})
+
+// ——— Pantalla completa en el espectador ———
+
+const fullButton = (page: Page) => button(page, T['ver pantalla completa'])
+const leaveFullButton = (page: Page) => button(page, T['ver salir pantalla completa'])
+// Modo pantalla completa de la página: la clase en #app.
+const inFull = (page: Page) => page.evaluate(() => document.getElementById('app')!.classList.contains('full-view'))
+// El elemento a pantalla completa del navegador (su id), o null.
+const fullscreenId = (page: Page) => page.evaluate(() => document.fullscreenElement?.id ?? null)
+
+// La caja del vídeo: tan grande como cabe (toca la pantalla en un lado, a un píxel), dentro de la pantalla,
+// centrada, y con la proporción del vídeo que llega (con bandas, sin recortar).
+const fullVideoBox = (page: Page) =>
+  page.evaluate(() => {
+    const video = document.querySelector('video')!
+    const r = video.getBoundingClientRect()
+    const [w, h] = [window.innerWidth, window.innerHeight]
+    return {
+      touches: Math.abs(r.width - w) <= 1 || Math.abs(r.height - h) <= 1,
+      inside: r.left >= -1 && r.top >= -1 && r.right <= w + 1 && r.bottom <= h + 1,
+      centred: Math.abs(r.left + r.width / 2 - w / 2) <= 1 && Math.abs(r.top + r.height / 2 - h / 2) <= 1,
+      ratioOff: Math.abs(r.width / r.height / (video.videoWidth / video.videoHeight) - 1) < 0.02,
+      fit: getComputedStyle(video).objectFit,
+    }
+  })
+const filling = { touches: true, inside: true, centred: true, ratioOff: true, fit: 'contain' }
+
+// Desde ahora, cada transición que empieza en los controles de encima de la imagen.
+const recordControlTransitions = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { controlTransitions: string[] }
+    w.controlTransitions = []
+    document.addEventListener('transitionstart', (e) => {
+      if ((e.target as Element).closest('.feed-top')) w.controlTransitions.push(e.propertyName)
+    })
+  })
+const controlTransitions = (page: Page) => page.evaluate(() => (window as unknown as { controlTransitions: string[] }).controlTransitions)
+
+test('pantalla completa: el botón sale solo con imagen y no se enseña al buscar', async ({ page }) => {
+  // Un código sin cámara: antes del toque y buscando, no hay imagen ni botón.
+  await page.goto(`/#casa=${generateCode()}&modo=ver`)
+  await expect(button(page, T['ver inicio'])).toBeVisible()
+  await expect(fullButton(page)).toHaveCount(0)
+  await button(page, T['ver inicio']).click()
+  await expect(page.getByText(T['ver buscando'])).toBeVisible()
+  await page.waitForTimeout(1500)
+  await expect(fullButton(page)).toHaveCount(0)
+})
+
+// Como en un iPhone: sin pantalla completa para elementos (solo la de la página).
+const withoutElementFullscreen = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    delete (Element.prototype as Partial<Element>).requestFullscreen
+  })
+
+test('pantalla completa llena la pantalla sin recortar, vertical y apaisado, y el sonido sigue', async ({ browser }) => {
+  await withHouse(
+    browser,
+    async (p) => {
+      const v = p.viewer
+      await v.setViewportSize({ width: 390, height: 844 })
+      await expectVideo(p)
+      await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await expect(fullButton(v)).toBeVisible()
+      // El botón va en la esquina de abajo a la derecha de la tarjeta del vídeo.
+      const [card, corner] = [(await v.locator('.feed').boundingBox())!, (await fullButton(v).boundingBox())!]
+      expect(corner.x + corner.width).toBeGreaterThan(card.x + card.width - 70)
+      expect(corner.y + corner.height).toBeGreaterThan(card.y + card.height - 70)
+      const audioPaused = () => v.evaluate(() => document.querySelector('audio')!.paused)
+      const videoNode = await v.evaluateHandle(() => document.querySelector('video')!)
+
+      await fullButton(v).click()
+      expect(await inFull(v)).toBe(true)
+      expect(await fullVideoBox(v)).toEqual(filling)
+      // Encima: estado, red y salir; ni la bandeja ni "Volver" (salir del espectador son dos pasos).
+      await expect(v.locator('.status')).toBeVisible()
+      await expect(v.locator('.net')).toBeVisible()
+      await expect(leaveFullButton(v)).toBeVisible()
+      await expect(button(v, T['volver'])).toBeHidden()
+      await expect(fullButton(v)).toBeHidden()
+      await expect(v.getByLabel(T['brillo'])).toBeHidden()
+      await expect(button(v, T['botón noche'])).toBeHidden()
+      await expect(v.getByRole('meter', { name: T['nivel de ruido'] })).toBeHidden()
+      // El sonido, como un resplandor al pie que sigue a --lvl.
+      await expect(v.locator('.feed-glow')).toBeVisible()
+      // El brillo sigue aplicándose a la imagen, y es el mismo <video>, reproduciendo.
+      expect(await v.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)).toMatch(/^brightness\(/)
+      expect(await v.evaluate((node) => node === document.querySelector('video') && !node.paused, videoNode)).toBe(true)
+
+      // Girar el móvil: llena la pantalla igual, sin hacer nada.
+      await v.setViewportSize({ width: 844, height: 390 })
+      expect(await fullVideoBox(v)).toEqual(filling)
+      await expect(leaveFullButton(v)).toBeInViewport()
+      await expect(v.locator('.status')).toBeInViewport()
+      await v.setViewportSize({ width: 390, height: 844 })
+      expect(await fullVideoBox(v)).toEqual(filling)
+
+      // El sonido no se paró al entrar ni al salir, y sigue "En directo".
+      expect(await audioPaused()).toBe(false)
+      await leaveFullButton(v).click()
+      expect(await inFull(v)).toBe(false)
+      await expect(v.getByLabel(T['brillo'])).toBeVisible()
+      await expect(button(v, T['volver'])).toBeVisible()
+      await expect(fullButton(v)).toBeVisible()
+      await expect(v.locator('.feed-glow')).toBeHidden()
+      expect(await audioPaused()).toBe(false)
+      await v.waitForTimeout(2000)
+      await expect(v.getByText(T['ver directo'])).toBeVisible()
+      expect(await audioPaused()).toBe(false)
+      expect(await v.evaluate((node) => node === document.querySelector('video') && !node.paused, videoNode)).toBe(true)
+      // Sin pantalla completa del navegador en ningún momento.
+      expect(await fullscreenId(v)).toBeNull()
+
+      // Salir del espectador desde aquí no deja nada de la pantalla completa.
+      await fullButton(v).click()
+      expect(await inFull(v)).toBe(true)
+      await leaveFullButton(v).click()
+      await button(v, T['volver']).click()
+      await expect(button(v, T['botón cámara'])).toBeVisible()
+      await expect(v.locator('#app')).not.toHaveClass(/full-view/)
+    },
+    withoutElementFullscreen,
+  )
+})
+
+test('donde el navegador tiene pantalla completa, también se usa, y salir de ella por otro camino acaba la de la página', async ({ browser }) => {
+  await withHouse(browser, async (p) => {
+    const v = p.viewer
+    await expectVideo(p)
+    await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+    // Para #app, que lleva también la capa roja.
+    await fullButton(v).click()
+    expect(await inFull(v)).toBe(true)
+    await expect.poll(() => fullscreenId(v)).toBe('app')
+    expect(await fullVideoBox(v)).toEqual(filling)
+    await leaveFullButton(v).click()
+    expect(await inFull(v)).toBe(false)
+    await expect.poll(() => fullscreenId(v)).toBeNull()
+    // Esc o un gesto del sistema: la del navegador se va y la de la página también.
+    await fullButton(v).click()
+    await expect.poll(() => fullscreenId(v)).toBe('app')
+    await v.evaluate(() => document.exitFullscreen())
+    await expect.poll(() => inFull(v)).toBe(false)
+    await expect(fullButton(v)).toBeVisible()
+    await expect(button(v, T['volver'])).toBeVisible()
+    await expect(v.getByLabel(T['brillo'])).toBeVisible()
+    // Si la del navegador llega cuando ya se salió de la de la página, se deshace.
+    await fullButton(v).click()
+    await leaveFullButton(v).click()
+    expect(await inFull(v)).toBe(false)
+    await v.waitForTimeout(1000)
+    expect(await fullscreenId(v)).toBeNull()
+    await expect(v.getByText(T['ver directo'])).toBeVisible()
+  })
+})
+
+test('en pantalla completa los controles se van a los 3 s; un toque los trae sin hacer nada más', async ({ browser }) => {
+  await withHouse(
+    browser,
+    async (p) => {
+      const v = p.viewer
+      await expectVideo(p)
+      await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await recordControlTransitions(v)
+      await fullButton(v).click()
+      await expect(leaveFullButton(v)).toBeVisible()
+      await v.waitForTimeout(2000)
+      await expect(leaveFullButton(v)).toBeVisible()
+      await v.waitForTimeout(1600)
+      await expect(leaveFullButton(v)).toBeHidden()
+      await expect(v.locator('.status')).toBeHidden()
+      await expect(v.locator('.net')).toBeHidden()
+      // El resplandor del sonido no se va.
+      await expect(v.locator('.feed-glow')).toBeVisible()
+      // Se fueron con un fundido.
+      expect(await controlTransitions(v)).toContain('opacity')
+      // Un toque en el centro: vuelven, y sigue en pantalla completa.
+      const { width, height } = v.viewportSize()!
+      await v.mouse.click(width / 2, height / 2)
+      await expect(leaveFullButton(v)).toBeVisible()
+      await expect(v.locator('.status')).toBeVisible()
+      expect(await inFull(v)).toBe(true)
+      expect(await fullVideoBox(v)).toEqual(filling)
+      // Y se vuelven a ir a los 3 s.
+      await expect(leaveFullButton(v)).toBeHidden({ timeout: 4500 })
+      // Un toque justo donde está "Salir" (oculto): solo los enseña, no sale.
+      // (Oculto no está en el árbol de accesibilidad: se busca por su etiqueta.)
+      const leave = (await v.locator(`button[aria-label="${T['ver salir pantalla completa']}"]`).boundingBox())!
+      await v.mouse.click(leave.x + leave.width / 2, leave.y + leave.height / 2)
+      await expect(leaveFullButton(v)).toBeVisible()
+      expect(await inFull(v)).toBe(true)
+      await leaveFullButton(v).click()
+      expect(await inFull(v)).toBe(false)
+    },
+    withoutElementFullscreen,
+  )
+})
+
+test('sin movimiento, los controles de la pantalla completa se van sin fundido', async ({ browser }) => {
+  await withHouse(
+    browser,
+    async (p) => {
+      const v = p.viewer
+      await v.emulateMedia({ reducedMotion: 'reduce' })
+      await expectVideo(p)
+      await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await recordControlTransitions(v)
+      await fullButton(v).click()
+      await expect(leaveFullButton(v)).toBeHidden({ timeout: 4500 })
+      await v.mouse.click(20, v.viewportSize()!.height / 2)
+      await expect(leaveFullButton(v)).toBeVisible()
+      expect(await controlTransitions(v)).toEqual([])
+      expect(await v.locator('.feed-top').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+    },
+    withoutElementFullscreen,
+  )
+})
+
+test('si se cierra la cámara en pantalla completa, sale la capa roja como siempre y la pantalla completa acaba', async ({ browser }) => {
+  await withHouse(
+    browser,
+    (p) =>
+      closeCameraAlarm(p, false, async () => {
+        await fullButton(p.viewer).click()
+        expect(await inFull(p.viewer)).toBe(true)
+      }),
+    countOscillatorsAndBlockable,
+  )
 })
 
 const previewStreamId = (page: Page) =>

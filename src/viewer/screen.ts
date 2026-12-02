@@ -12,6 +12,7 @@ import { AlarmLatch, AudioWatch, liveStatus } from './status'
 const DIAG_EVERY_MS = 3000
 const TICK_MS = 1000
 const SESSION_ACTIONS = ['play', 'pause'] as const
+const FULL_CONTROLS_MS = 3000 // en pantalla completa, los controles se van tras este tiempo sin un toque
 
 // La conexión por la que llega `stream` (puede haber otros espectadores conectados), o ninguna.
 function connectionFor(link: Link, stream: MediaStream): RTCPeerConnection | undefined {
@@ -28,7 +29,12 @@ const warn = (what: string) => (err: unknown) => console.warn(what, err)
 // - avisos en tarjetas bajo el vídeo, y la bandeja (sonido, modo noche, brillo, la línea "Ruta: …");
 // - el aviso rojo: un solo contenedor con dos estados. Sin silenciar ocupa toda la pantalla y va al lado
 //   de la `.screen`, no dentro (su entrada usa `transform`, que haría de la pantalla el bloque contenedor
-//   de la capa fija); silenciado, se recoge en una franja dentro de la tarjeta del vídeo.
+//   de la capa fija); silenciado, se recoge en una franja dentro de la tarjeta del vídeo;
+// - la pantalla completa: la misma tarjeta, con una clase, ocupa toda la pantalla (el <video> no se mueve
+//   ni se crea otra vez, así no se para). Dentro de la página porque el iPhone no tiene pantalla completa
+//   para elementos, y la del reproductor nativo taparía la capa roja; donde el navegador la tiene, además
+//   se pide para #app (que lleva también la capa roja). Un aviso rojo, perder la imagen o necesitar
+//   "Toca para ver" la terminan.
 export const mountViewer: Screen = (root, { code, go }) => {
   const back = h('button', { type: 'button', className: 'round' }, icon('back'))
   back.setAttribute('aria-label', T['volver'])
@@ -68,7 +74,15 @@ export const mountViewer: Screen = (root, { code, go }) => {
   const video = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
   const audio = h('audio', { autoplay: true })
   audio.setAttribute('playsinline', '')
-  const feed = h('div', { className: 'feed' }, video, rings, h('div', { className: 'feed-top' }, back, status, net), tapBox)
+  const expand = h('button', { type: 'button', className: 'round feed-expand', hidden: true }, icon('expand'))
+  expand.setAttribute('aria-label', T['ver pantalla completa'])
+  // Donde estaba "Volver", que en pantalla completa no se enseña: salir del espectador son dos pasos.
+  const collapse = h('button', { type: 'button', className: 'round', hidden: true }, icon('collapse'))
+  collapse.setAttribute('aria-label', T['ver salir pantalla completa'])
+  // En pantalla completa, el sonido: un resplandor al pie que sigue a --lvl, como el halo.
+  const glow = h('div', { className: 'feed-glow' })
+  glow.setAttribute('aria-hidden', 'true')
+  const feed = h('div', { className: 'feed' }, video, glow, rings, h('div', { className: 'feed-top' }, back, collapse, status, net), expand, tapBox)
   const comforts = createComforts(video, feed, (on) => link?.sendNight(on), () => performance.now())
   comforts.el.hidden = true
   comforts.el.append(diag)
@@ -165,6 +179,39 @@ export const mountViewer: Screen = (root, { code, go }) => {
     paintRoute()
   }
 
+  // ——— Pantalla completa ———
+  let fullView = false
+  let controlsTimer: ReturnType<typeof setTimeout> | undefined
+  // Enseña los controles de encima de la imagen y los quita a los FULL_CONTROLS_MS.
+  const showControls = () => {
+    feed.classList.remove('controls-off')
+    clearTimeout(controlsTimer)
+    controlsTimer = setTimeout(() => feed.classList.add('controls-off'), FULL_CONTROLS_MS)
+  }
+  const enterFull = () => {
+    if (fullView || stopped) return
+    fullView = true
+    feed.classList.add('feed-full')
+    root.classList.add('full-view')
+    back.hidden = expand.hidden = true
+    collapse.hidden = false
+    showControls()
+    collapse.focus({ preventScroll: true })
+    // Dentro del toque. Si no se deja, da igual: la de la página ya está.
+    if (typeof root.requestFullscreen === 'function' && !document.fullscreenElement) root.requestFullscreen().catch(() => {})
+  }
+  // No vuelve sola: hay que pedirla otra vez.
+  const exitFull = () => {
+    if (!fullView) return
+    fullView = false
+    clearTimeout(controlsTimer)
+    feed.classList.remove('feed-full', 'controls-off')
+    root.classList.remove('full-view')
+    back.hidden = false
+    collapse.hidden = true
+    if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {})
+  }
+
   const render = () => {
     const m = monitor
     if (stopped || !m) return
@@ -205,6 +252,9 @@ export const mountViewer: Screen = (root, { code, go }) => {
       searchingTooLong: m.searchingTooLong,
       cameraStopped: m.cameraStopped,
     })
+    // Antes de pintar el aviso: con capa roja, sin imagen o con "Toca para ver", fuera la pantalla completa.
+    if (view.lost || !shown || view.tap) exitFull()
+    expand.hidden = fullView || !shown || view.lost || view.tap
     setAlarm(view.alarm ? (view.reason ?? T['ver sin señal']) : null)
     root.classList.toggle('no-signal', view.lost)
     // Aviso rojo: a pantalla completa hasta que se silencia (detrás, nada se puede pulsar); silenciado,
@@ -413,6 +463,48 @@ export const mountViewer: Screen = (root, { code, go }) => {
   video.addEventListener('loadedmetadata', fitFeed, { signal: listeners.signal })
   video.addEventListener('resize', fitFeed, { signal: listeners.signal })
 
+  expand.onclick = enterFull
+  collapse.onclick = () => {
+    exitFull()
+    render()
+    expand.focus({ preventScroll: true })
+  }
+  // En pantalla completa, un toque con los controles ocultos solo los enseña (no llega a nada más); con
+  // ellos a la vista, vuelve a contar.
+  feed.addEventListener(
+    'click',
+    (event) => {
+      if (!fullView) return
+      if (feed.classList.contains('controls-off')) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      showControls()
+    },
+    { capture: true, signal: listeners.signal },
+  )
+  // Si se sale de la del navegador por otro camino (Esc, un gesto del sistema), también de la de la página.
+  // Y si la del navegador llega tarde, cuando ya se salió de la de la página, se deshace.
+  document.addEventListener(
+    'fullscreenchange',
+    () => {
+      if (!fullView && document.fullscreenElement === root) return void document.exitFullscreen().catch(() => {})
+      if (!fullView || document.fullscreenElement) return
+      exitFull()
+      render()
+    },
+    { signal: listeners.signal },
+  )
+  // Acabada la entrada de la pantalla, fuera su animación: al salir de la pantalla completa (que la quita
+  // para que la tarjeta fija cubra la pantalla) no se repite.
+  screen.addEventListener(
+    'animationend',
+    (event) => {
+      if (event.target === screen) screen.classList.add('settled')
+    },
+    { signal: listeners.signal },
+  )
+
   silence.onclick = () => {
     latch.silence()
     alarm?.stop()
@@ -432,6 +524,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   }
 
   return () => {
+    exitFull()
     stopped = true
     listeners.abort()
     timers.forEach(clearInterval)

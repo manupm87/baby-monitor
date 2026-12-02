@@ -14,6 +14,8 @@ export type IconName =
   | 'sun'
   | 'plus'
   | 'no-signal'
+  | 'expand'
+  | 'collapse'
 
 type Shape = ['path', string] | ['circle', number, number, number] | ['rect', number, number, number, number, number]
 
@@ -45,6 +47,9 @@ const SHAPES: Record<IconName, Shape[]> = {
     ['path', 'M3 9a14 14 0 0 1 5-2.8M21 9a14 14 0 0 0-7-3.4M6.5 12.5a9 9 0 0 1 3-1.8M17.5 12.5a9 9 0 0 0-2-1.3M4 4l16 16'],
     ['circle', 12, 17.5, 1],
   ],
+  // Cuatro esquinas hacia fuera; y hacia dentro.
+  expand: [['path', 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5']],
+  collapse: [['path', 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5']],
 }
 
 const NS = 'http://www.w3.org/2000/svg'

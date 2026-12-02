@@ -1034,6 +1034,91 @@ input[type='range'] {
   animation: fade-in 0.3s var(--ease) both;
 }
 
+/* Pantalla completa (src/viewer/screen.ts): la misma tarjeta del vídeo, fija sobre toda la pantalla en
+   negro. La imagen, tan grande como cabe y con su proporción (con bandas, nunca recortada); los controles,
+   dentro de las zonas seguras. Por debajo de la capa roja (z-index 25), que siempre gana. */
+.feed-expand {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+}
+
+.feed-glow {
+  display: none;
+}
+
+/* La tarjeta fija no puede estar dentro de algo con `transform`: la entrada de la pantalla se quita. */
+#app.full-view .screen,
+.screen.settled {
+  animation: none;
+}
+
+#app.full-view .viewer-tray {
+  display: none;
+}
+
+.feed.feed-full {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  container-type: normal; /* la contención de tamaño de los móviles estrechos la dejaría sin altura */
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: #000;
+}
+
+.feed.feed-full::before {
+  display: none;
+}
+
+.feed.feed-full > video {
+  inset: 0;
+  width: min(100%, calc(100vh * var(--ar)));
+  width: min(100%, calc(100dvh * var(--ar)));
+  height: auto;
+  max-height: 100%;
+  margin: auto;
+  aspect-ratio: var(--ar);
+  border-radius: 0;
+  background: #000;
+}
+
+.feed-full .feed-top {
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  transition:
+    opacity 0.25s var(--ease),
+    visibility 0s;
+}
+
+/* Sin un toque en 3 s, los controles se desvanecen (y luego no se pueden pulsar ni encontrar). */
+.feed-full.controls-off .feed-top {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s var(--ease),
+    visibility 0s linear 0.4s;
+}
+
+/* El sonido, como un resplandor ámbar al pie: ya difuminado (degradado), solo cambia su opacidad. */
+.feed-full .feed-glow {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 26%;
+  background: linear-gradient(to top, color-mix(in srgb, var(--accent) 42%, transparent), transparent);
+  opacity: var(--lvl);
+  transition: opacity 0.18s linear;
+  pointer-events: none;
+}
+
 /* Sin señal. Abierta, la capa roja ocupa la pantalla (va al lado de la `.screen`): el fondo rojo se abre
    desde el centro en 350 ms, pero el texto y el botón están ahí desde el primer fotograma y la capa
    toma los toques desde el principio. */
