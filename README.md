@@ -9,12 +9,18 @@ Web: https://manupm87.github.io/baby-monitor/
 Es una ayuda hecha en casa. No es un dispositivo de seguridad certificado.
 No sustituye a vigilar al bebé.
 
+<p>
+  <img src="docs/img/inicio.png" alt="Pantalla de inicio: «Ver» y «Cámara»" width="260">
+  <img src="docs/img/ver.png" alt="Espectador en directo, con las barras de sonido y el modo noche" width="260">
+  <img src="docs/img/camara.png" alt="Móvil cámara grabando, con «Girar», «Noche» y «Añadir»" width="260">
+</p>
+
 ## Estado
 
 Es una primera versión. Hoy hace esto: emitir desde el móvil cámara, vincular los demás dispositivos con un QR y verlo en ellos.
 El móvil cámara mantiene la pantalla encendida (si Safari lo permite), oscurece la pantalla si nadie la toca, y vuelve a abrir la cámara sola si deja de grabar.
-El espectador avisa si pierde la señal: pantalla roja con "SIN SEÑAL", el motivo y una alarma que pita. También si su propio sonido se para y no vuelve en 5 segundos.
-El espectador tiene una barra con el nivel de ruido (y el pico de los últimos 10 segundos), un deslizador de brillo para la imagen, y también mantiene la pantalla encendida mientras se ve.
+El espectador avisa si pierde la señal: una capa roja con "Sin señal", el motivo y una alarma que pita. También si su propio sonido se para y no vuelve en 5 segundos.
+El espectador tiene unas barras de sonido con los últimos 12 segundos (cada barra, lo más alto de su medio segundo), un deslizador de brillo para la imagen, y también mantiene la pantalla encendida mientras se ve.
 El sonido del espectador va aparte de la imagen para que pueda seguir sonando con el móvil bloqueado. Falta comprobarlo en un iPhone de verdad.
 
 "Modo noche" es experimental: pide a la cámara menos fotogramas por segundo para que cada uno reciba más luz, y aclara la imagen en el espectador.
@@ -23,17 +29,18 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
 ## Cómo se usa
 
 1. En el móvil cámara, abre la web en Safari y pulsa "Cámara". Permite el acceso a la cámara y al micrófono.
-   Arriba se lee "Grabando · 0 viendo". El número sube con cada espectador.
-2. La primera vez, en cuanto graba, sale solo un código QR: "Escanea esto con los otros móviles".
+   Sobre la vista previa se leen "Grabando" y "0 viendo". El número sube con cada espectador.
+   Si la cámara no graba, la primera píldora dice "Parada" en rojo y el motivo sale en un aviso debajo.
+2. La primera vez, en cuanto graba, sube sola una hoja con el código QR: "Añade otro móvil".
    Ese móvil ya guarda su código de emparejamiento para la próxima vez; las siguientes veces el QR no sale solo.
 3. Escanea ese QR con la cámara del otro dispositivo y abre el enlace en Safari.
    El enlace abre directamente la pantalla de ver y el dispositivo queda vinculado.
-   En el móvil cámara, un toque cierra el QR; si no, se cierra solo al minuto.
+   En el móvil cámara, "Cerrar" o un toque fuera de la hoja cierran el QR; si no, se cierra solo al minuto.
    A los 10 segundos sin tocarla, la pantalla se pone negra con el estado muy tenue. Un toque la vuelve a mostrar.
 4. En el otro dispositivo pulsa "Toca para ver" (hace falta un toque para que suene).
    Mientras busca, pone "Buscando la cámara…". Cuando llega el vídeo y suena, pone "En directo".
    Las siguientes veces basta con abrir la web y pulsar "Ver".
-5. Debajo del vídeo están el nivel de ruido, el brillo y "Modo noche".
+5. Debajo del vídeo están las barras de sonido, "Modo noche" y el brillo. Alrededor del vídeo, un halo ámbar se enciende con el ruido.
    El brillo va de 100 % a 300 % y el dispositivo lo recuerda.
    "Modo noche" se lo pide a la cámara. Debajo se lee lo que la cámara ha hecho de verdad: "Modo noche: activado" o "Modo noche: desactivado".
    Si la cámara no puede, a los 6 segundos sale "Este móvil cámara no admite el modo noche."
@@ -45,26 +52,27 @@ La web vuelve a intentar el sonido sola cada segundo, y si a los 5 segundos sigu
 Con el móvil bloqueado, iOS puede suspender la página: entonces ni reintenta ni pita. Falta comprobarlo en un iPhone de verdad.
 En el móvil espectador bloqueado, los botones de reproducir y pausar de la pantalla de bloqueo deberían volver a poner el sonido (no se puede pausar al bebé por accidente). Falta comprobarlo en un iPhone de verdad.
 
-En el móvil cámara, "Volver" deja de grabar. Para añadir más dispositivos mientras graba, pulsa "Añadir dispositivo (QR)" en esa misma pantalla. Un toque cierra el QR. La grabación no se para.
+En el móvil cámara, el botón de volver (la flecha arriba a la izquierda) deja de grabar. Para añadir más dispositivos mientras graba, pulsa "Añadir" en esa misma pantalla. "Cerrar" o un toque fuera cierran el QR. La grabación no se para.
 Si se pulsa "Ver" en un dispositivo que aún no está vinculado, no abre nada: dice que hay que escanear el QR del móvil cámara.
-"Cambiar cámara" pasa de la cámara trasera a la delantera y al revés. Mientras arranca la otra cámara, los espectadores pueden pitar un par de segundos.
-En el móvil cámara, la línea "Controles de cámara: …" dice qué ajustes ofrece su cámara (por ejemplo frameRate y su rango). Sirve para saber cuánto puede hacer el modo noche.
+"Girar" (cambiar cámara) pasa de la cámara trasera a la delantera y al revés. Mientras arranca la otra cámara, los espectadores pueden pitar un par de segundos.
+En el móvil cámara, "Detalles técnicos" (plegado, bajo los botones) tiene la línea "Controles de cámara: …", que dice qué ajustes ofrece su cámara (por ejemplo frameRate y su rango). Sirve para saber cuánto puede hacer el modo noche.
 
 Si el móvil cámara no puede mantener la pantalla encendida, lo dice: "Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes."
 Si dice "Ya hay otra cámara emitiendo con el mismo QR", hay dos móviles en modo cámara con el mismo código de emparejamiento.
 
 El espectador da la alarma si pasan 8 segundos sin noticias de la cámara, si la cámara dice que ha dejado de grabar, si la cámara se va o si su propio sonido lleva 5 segundos parado.
-"Silenciar alarma" para el pitido, pero el aviso rojo sigue hasta que vuelve la señal. Si se vuelve a perder, vuelve a pitar.
+"Silenciar alarma" para el pitido, y la capa roja se recoge en una franja roja sobre el vídeo (con el motivo y "Alarma silenciada") que sigue hasta que vuelve la señal. Si se vuelve a perder, vuelve a pitar.
 Con el móvil espectador bloqueado, iOS puede retrasar o callar la alarma. Falta comprobarlo en un iPhone de verdad.
 Si a los 30 segundos no encuentra la cámara, lo dice y explica qué revisar, sin alarma.
 Si encuentra la cámara pero esta dice que no graba, lo dice ("La cámara ha dejado de grabar"), también sin alarma.
 
-Debajo del vídeo hay una línea de diagnóstico, por ejemplo "Ruta: host → host · solo red local".
+Sobre el vídeo, una píldora dice por dónde va: "Solo red local" (verde), "Fuera de la red local" (roja) o "Red sin comprobar" (gris).
+Al tocarla sale la línea de diagnóstico, por ejemplo "Ruta: host → host · solo red local" (si está en rojo, sale sola).
 "solo red local" sale solo si el navegador enseña la dirección del otro dispositivo y es de la red de casa (privada, un nombre ".local" o de la misma red IPv6).
 Si la oculta, dice "sin comprobar".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
-"Volver" lleva a la pantalla de inicio. Abajo del todo, "Desvincular este dispositivo" borra su código de emparejamiento; después hay que volver a escanear el QR.
+El botón de volver (la flecha) lleva a la pantalla de inicio. Abajo del todo, "Desvincular" pide confirmación y borra su código de emparejamiento; después hay que volver a escanear el QR.
 
 ## Requisitos
 
@@ -97,18 +105,18 @@ Cada dispositivo lo guarda para la próxima vez.
 
 Antes de empezar, recarga la web en todos los dispositivos (para que todos tengan la misma versión).
 
-1. iPhone A, en Safari: abrir la web (si ya estaba vinculado, antes "Desvincular este dispositivo") → "Cámara" → permitir cámara y micro. ¿Sale solo el QR con "Escanea esto con los otros móviles"?
-2. Con la cámara del iPhone B, escanear ese QR y abrir en Safari. ¿Abre directamente con "Toca para ver"? En A, tocar el QR para cerrarlo.
+1. iPhone A, en Safari: abrir la web (si ya estaba vinculado, antes "Desvincular") → "Cámara" → permitir cámara y micro. ¿Sube sola la hoja del QR, "Añade otro móvil"?
+2. Con la cámara del iPhone B, escanear ese QR y abrir en Safari. ¿Abre directamente con "Toca para ver"? En A, cerrar el QR con "Cerrar".
 3. En B: "Toca para ver". ¿Aparece el vídeo? ¿Cuánto tarda? ¿Se oye?
-4. ¿Qué dice la línea "Ruta" en B?
+4. ¿Qué dice la píldora de red en B? Tocarla: ¿qué dice la línea "Ruta"?
 5. Bloquear B: ¿sigue sonando el audio?
 6. Con datos móviles desactivados y solo wifi en ambos: ¿sigue igual?
 7. En A, con el bloqueo automático activado en Ajustes: ¿sale el aviso de la pantalla encendida? Dejar A 10 minutos sin tocar: ¿sigue la pantalla encendida (negra, con el estado tenue) y B sigue viendo?
-8. En A: "Cambiar cámara". ¿B ve la otra cámara sin tener que volver a conectar? (Puede pitar un par de segundos mientras arranca.)
+8. En A: "Girar". ¿B ve la otra cámara sin tener que volver a conectar? (Puede pitar un par de segundos mientras arranca.)
 9. Con A emitiendo, abrir la cámara del iPhone (la app) un momento y volver a Safari. ¿A vuelve a grabar sola en unos segundos? ¿B vuelve a ver?
-10. Con B en directo, cerrar Safari en A. ¿B se pone en rojo con "SIN SEÑAL" y pita en menos de 15 segundos? Repetir con B bloqueado y con el interruptor de silencio de B puesto: ¿pita igual?
+10. Con B en directo, cerrar Safari en A. ¿B se pone en rojo con "Sin señal" y pita en menos de 15 segundos? "Silenciar alarma": ¿queda la franja roja sobre el vídeo? Repetir con B bloqueado y con el interruptor de silencio de B puesto: ¿pita igual?
 11. B con datos móviles y la wifi apagada: "Ver" → "Toca para ver". Debe quedarse en "Buscando la cámara…" (el vídeo no puede ir por internet).
-12. Con B en directo: hacer ruido junto a A. ¿Se oye en B a la vez que se mueve la barra de ruido?
+12. Con B en directo: hacer ruido junto a A. ¿Se oye en B a la vez que suben las barras de sonido y el halo?
 
 ### Segunda ronda
 
@@ -120,13 +128,13 @@ A es el iPhone cámara y B el espectador, como en la primera ronda. Los dos ya e
 4. Recibir una llamada en B y colgar: ¿vuelve el audio? ¿Durante la llamada, B se pone en rojo con "El sonido se ha parado en este móvil"?
 5. Dejarlo 30 minutos: ¿se calienta A? ¿Cuánta batería gasta enchufado?
 6. En una habitación a oscuras, pulsar "Modo noche" en B: ¿pone "Modo noche: activado"? ¿Se ve mejor que sin él?
-7. Apuntar qué dice la línea "Controles de cámara" en A.
+7. Apuntar qué dice la línea "Controles de cámara" en A (en "Detalles técnicos").
 8. Con B bloqueado, pulsar pausa y después reproducir en la pantalla de bloqueo: ¿vuelve el sonido?
 9. Poner música en otra app de B: ¿se para el monitor? ¿Vuelve solo al quitar la música? ¿Pita a los 5 segundos?
 10. Recargar la web en A (y volver a pulsar "Cámara"): ¿B vuelve a "En directo" solo, sin tocar?
 11. Apagar la wifi de B y volver a encenderla: ¿B pita y después se recupera solo?
 12. Una noche entera con A enchufado: ¿sigue B en directo por la mañana? ¿Ha pitado sin motivo?
-13. Si la cámara de A falla o se corta, apuntar qué dice la línea "Captura:" en A (también se lee, tenue, con la pantalla atenuada).
+13. Si la cámara de A falla o se corta, apuntar qué dice la línea "Captura:" en A, en "Detalles técnicos" (también se lee, tenue, con la pantalla atenuada).
 
 ## Desarrollo
 
