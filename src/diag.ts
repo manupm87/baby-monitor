@@ -56,6 +56,13 @@ export function summarizeStats(reports: Iterable<Report>): Route | null {
   return { local, remote, lanOnly }
 }
 
+// La píldora de red sobre el vídeo: la clave de su texto en `T` y su tono.
+export function routeBadge(lanOnly: boolean | null): { key: 'red local' | 'red fuera' | 'red sin comprobar'; tone: 'ok' | 'alert' | 'muted' } {
+  if (lanOnly === true) return { key: 'red local', tone: 'ok' }
+  if (lanOnly === false) return { key: 'red fuera', tone: 'alert' }
+  return { key: 'red sin comprobar', tone: 'muted' }
+}
+
 async function statsOf(pc: RTCPeerConnection): Promise<Iterable<Report> | null> {
   try {
     const stats = await pc.getStats()

@@ -3,7 +3,8 @@
 
 export const BRIGHTNESS_MIN = 100 // porcentaje
 export const BRIGHTNESS_MAX = 300
-export const PEAK_WINDOW_MS = 10_000
+export const HISTORY_SLOTS = 24 // barras de sonido: 24 × 500 ms = 12 s
+export const HISTORY_SLOT_MS = 500
 const FFT_SIZE = 2048
 const SAMPLE_EVERY_MS = 100 // 10 veces por segundo
 const FLOOR_DB = -60
@@ -38,16 +39,27 @@ export function attachMeter(ctx: AudioContext, stream: MediaStream, onLevel: (le
   }
 }
 
-// El máximo de los niveles de la última ventana (por defecto, 10 s).
-export class PeakHold {
+// Historial corto del nivel para las barras: `slots` ranuras de `slotMs` (por defecto 24 × 500 ms = 12 s),
+// de la más antigua a la actual, cada una con el máximo de su ventana (0 si no hubo muestras). Las
+// ventanas van pegadas a `now`: la última es (now - slotMs, now]; un hueco sin muestras desplaza el
+// historial.
+export class LevelHistory {
   private samples: { at: number; level: number }[] = []
 
-  constructor(private readonly windowMs = PEAK_WINDOW_MS) {}
+  constructor(
+    private readonly slots = HISTORY_SLOTS,
+    private readonly slotMs = HISTORY_SLOT_MS,
+  ) {}
 
-  push(level: number, now: number): number {
+  push(level: number, now: number): readonly number[] {
     this.samples.push({ at: now, level })
-    this.samples = this.samples.filter((s) => now - s.at <= this.windowMs)
-    return Math.max(...this.samples.map((s) => s.level))
+    this.samples = this.samples.filter((s) => s.at <= now && now - s.at < this.slots * this.slotMs)
+    const bars: number[] = Array(this.slots).fill(0)
+    for (const s of this.samples) {
+      const i = this.slots - 1 - Math.floor((now - s.at) / this.slotMs)
+      bars[i] = Math.max(bars[i], s.level)
+    }
+    return bars
   }
 }
 

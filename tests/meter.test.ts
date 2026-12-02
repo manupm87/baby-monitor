@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, PeakHold, parseBrightness, rmsLevel, videoFilter } from '../src/viewer/meter'
+import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, LevelHistory, parseBrightness, rmsLevel, videoFilter } from '../src/viewer/meter'
 
 const sine = (amp: number) => Float32Array.from({ length: 2048 }, (_, i) => amp * Math.sin((2 * Math.PI * i) / 64))
 test('silencio es 0', () => {
@@ -21,13 +21,50 @@ test('una señal por encima de escala completa no pasa de 1', () => {
   expect(rmsLevel(Float32Array.from({ length: 64 }, () => 4))).toBe(1)
 })
 
-test('el pico es el máximo de los últimos 10 s', () => {
-  const peak = new PeakHold(10_000)
-  expect(peak.push(0.2, 0)).toBe(0.2)
-  expect(peak.push(0.8, 1000)).toBe(0.8)
-  expect(peak.push(0.1, 5000)).toBe(0.8)
-  expect(peak.push(0.1, 10_999)).toBe(0.8)
-  expect(peak.push(0.3, 11_001)).toBe(0.3) // el 0.8 de t=1000 ya tiene más de 10 s
+test('el historial empieza vacío: 24 ceros salvo la última ranura', () => {
+  const history = new LevelHistory()
+  const bars = history.push(0.4, 1000)
+  expect(bars).toHaveLength(24)
+  expect(bars.slice(0, 23)).toEqual(Array(23).fill(0))
+  expect(bars[23]).toBe(0.4)
+})
+
+test('dos muestras en la misma ranura dejan el máximo', () => {
+  const history = new LevelHistory()
+  history.push(0.3, 1000)
+  expect(history.push(0.5, 1100).at(-1)).toBe(0.5)
+  expect(history.push(0.2, 1200).at(-1)).toBe(0.5)
+})
+
+test('una muestra 500 ms después cae en la ranura siguiente', () => {
+  const history = new LevelHistory()
+  history.push(0.3, 1000)
+  const bars = history.push(0.1, 1500)
+  expect(bars.at(-1)).toBe(0.1)
+  expect(bars.at(-2)).toBe(0.3)
+  expect(bars.slice(0, 22)).toEqual(Array(22).fill(0))
+})
+
+test('tras 12 s sin muestras, lo anterior ya no está', () => {
+  const history = new LevelHistory()
+  history.push(0.9, 0)
+  history.push(0.8, 400)
+  const bars = history.push(0.1, 12_400)
+  expect(bars.slice(0, 23)).toEqual(Array(23).fill(0))
+  expect(bars[23]).toBe(0.1)
+  // Un hueco sin muestras desplaza el historial: las ranuras van pegadas a `now`.
+  const gap = new LevelHistory()
+  gap.push(0.7, 0)
+  expect(gap.push(0.2, 3000).slice(-7)).toEqual([0.7, 0, 0, 0, 0, 0, 0.2])
+})
+
+test('el número de ranuras y su duración se respetan', () => {
+  const history = new LevelHistory(4, 100)
+  history.push(0.5, 0)
+  history.push(0.6, 100)
+  history.push(0.7, 250)
+  expect(history.push(0.8, 300)).toEqual([0.5, 0.6, 0, 0.8])
+  expect(history.push(0.1, 500)).toEqual([0, 0.8, 0, 0.1])
 })
 
 test('el brillo guardado se lee dentro del rango, y por defecto es el mínimo', () => {

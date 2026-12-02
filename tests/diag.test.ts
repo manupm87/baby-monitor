@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { summarizeStats } from '../src/diag'
+import { routeBadge, summarizeStats } from '../src/diag'
 
 type Side = { type: string; address?: string; ip?: string }
 
@@ -85,4 +85,10 @@ test('sin informe transport (Safari) usa el par nominado y con éxito', () => {
     { type: 'remote-candidate', id: 'R2', candidateType: 'srflx', address: '83.40.1.3' },
   ]
   expect(summarizeStats(reports)).toEqual({ local: 'host', remote: 'host', lanOnly: true })
+})
+
+test('la píldora de red: solo red local, fuera de ella o sin comprobar', () => {
+  expect(routeBadge(true)).toEqual({ key: 'red local', tone: 'ok' })
+  expect(routeBadge(false)).toEqual({ key: 'red fuera', tone: 'alert' })
+  expect(routeBadge(null)).toEqual({ key: 'red sin comprobar', tone: 'muted' })
 })
