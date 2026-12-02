@@ -1,13 +1,16 @@
 // Diagnóstico: qué par de candidatos ICE se eligió y si el vídeo va solo por la red local.
-// Se juzga por el tipo de candidato y también por la dirección:
-// - lanOnly true: los dos tipos son host/prflx, al menos un lado enseña una dirección privada y
-//   ninguna dirección visible es de fuera;
-// - false: algún tipo es srflx/relay, o alguna dirección visible no es privada;
-// - null ("sin comprobar"): lo demás (p. ej. el navegador oculta las dos direcciones).
+// Se juzga por el tipo de candidato y por la dirección del OTRO lado (remoteVerdict en lan.ts):
+// - lanOnly true: los dos tipos son host/prflx y la dirección remota se ve y es local (privada,
+//   ".local", o en la misma /64 que la local);
+// - false: algún tipo es srflx/relay, o la dirección remota se ve y no es local;
+// - null ("sin comprobar"): lo demás (p. ej. el navegador oculta la dirección remota).
+// Una dirección local global sola (la IPv6 propia emparejada con un ".local") no lo hace false.
 
-import { isPrivateAddress } from './lan'
+import { remoteVerdict } from './lan'
 
 export type Route = { local: string; remote: string; lanOnly: boolean | null }
+// El par elegido, con las direcciones que el navegador enseña (null si las oculta).
+export type Pair = { local: string; remote: string; localAddress: string | null; remoteAddress: string | null }
 
 type Report = Record<string, unknown>
 
@@ -22,7 +25,7 @@ const addressOf = (c: Report | undefined): string | null => {
   return typeof a === 'string' && !HIDDEN.includes(a) ? a : null
 }
 
-export function summarizeStats(reports: Iterable<Report>): Route | null {
+export function selectedPair(reports: Iterable<Report>): Pair | null {
   const all = [...reports] // puede ser un iterador de un solo uso, como stats.values()
   const byId = new Map(all.filter((r) => typeof r.id === 'string').map((r) => [r.id as string, r]))
 
@@ -38,20 +41,36 @@ export function summarizeStats(reports: Iterable<Report>): Route | null {
   const local = localCandidate?.candidateType
   const remote = remoteCandidate?.candidateType
   if (typeof local !== 'string' || typeof remote !== 'string') return null
+  return { local, remote, localAddress: addressOf(localCandidate), remoteAddress: addressOf(remoteCandidate) }
+}
 
-  const visible = [addressOf(localCandidate), addressOf(remoteCandidate)].filter((a): a is string => a !== null)
+export function summarizeStats(reports: Iterable<Report>): Route | null {
+  const pair = selectedPair(reports)
+  if (!pair) return null
+  const { local, remote } = pair
   const types = [local, remote]
+  const verdict = remoteVerdict(pair.localAddress, pair.remoteAddress)
   let lanOnly: boolean | null = null
-  if (types.some((t) => WAN_TYPES.includes(t)) || visible.some((a) => !isPrivateAddress(a))) lanOnly = false
-  else if (types.every((t) => LAN_TYPES.includes(t)) && visible.length > 0) lanOnly = true
+  if (types.some((t) => WAN_TYPES.includes(t)) || verdict === 'outside') lanOnly = false
+  else if (types.every((t) => LAN_TYPES.includes(t)) && verdict === 'local') lanOnly = true
   return { local, remote, lanOnly }
 }
 
-export async function describeRoute(pc: RTCPeerConnection): Promise<Route | null> {
+async function statsOf(pc: RTCPeerConnection): Promise<Iterable<Report> | null> {
   try {
     const stats = await pc.getStats()
-    return summarizeStats(stats.values() as Iterable<Report>)
+    return stats.values() as Iterable<Report>
   } catch {
     return null
   }
+}
+
+export async function describeRoute(pc: RTCPeerConnection): Promise<Route | null> {
+  const reports = await statsOf(pc)
+  return reports ? summarizeStats(reports) : null
+}
+
+export async function describePair(pc: RTCPeerConnection): Promise<Pair | null> {
+  const reports = await statsOf(pc)
+  return reports ? selectedPair(reports) : null
 }

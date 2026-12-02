@@ -21,11 +21,26 @@ test('host/prflx con direcciones privadas es solo LAN', () => {
   })
 })
 
-test('basta una dirección privada visible si la otra está oculta', () => {
-  expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'prflx', address: '' }))!.lanOnly).toBe(true)
+test('se juzga por la dirección del otro lado: si está oculta, no se sabe', () => {
+  expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'prflx', address: '' }))!.lanOnly).toBeNull()
+  expect(summarizeStats(pair({ type: 'host', ip: LAN_A }, { type: 'host' }))!.lanOnly).toBeNull()
   expect(summarizeStats(pair({ type: 'host' }, { type: 'host', address: 'abc.local' }))!.lanOnly).toBe(true)
   // Safari antiguo da `ip` en vez de `address`.
-  expect(summarizeStats(pair({ type: 'host', ip: LAN_A }, { type: 'host' }))!.lanOnly).toBe(true)
+  expect(summarizeStats(pair({ type: 'host' }, { type: 'host', ip: LAN_B }))!.lanOnly).toBe(true)
+})
+
+const G1 = '2a02:1234:5678:9abc::1'
+
+test('la IPv6 global propia no basta para decir que no es local', () => {
+  expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'host', address: 'abc.local' }))!.lanOnly).toBe(true)
+  expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'prflx' }))!.lanOnly).toBeNull()
+  expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'host', address: LAN_B }))!.lanOnly).toBe(true)
+  expect(summarizeStats(pair({ type: 'host', address: '83.40.1.2' }, { type: 'prflx' }))!.lanOnly).toBeNull()
+})
+
+test('IPv6 global en los dos lados: local si comparten la /64, si no, no', () => {
+  expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'prflx', address: '2a02:1234:5678:9abc::2' }))!.lanOnly).toBe(true)
+  expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'prflx', address: '2a02:1234:5678:9abd::2' }))!.lanOnly).toBe(false)
 })
 
 test('srflx o relay no es solo LAN', () => {
@@ -33,10 +48,10 @@ test('srflx o relay no es solo LAN', () => {
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'relay' }))!.lanOnly).toBe(false)
 })
 
-test('una dirección pública visible no es solo LAN, aunque los tipos sean host', () => {
+test('una dirección pública visible al otro lado no es solo LAN, aunque los tipos sean host', () => {
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'host', address: '2a02:1234::1' }))!.lanOnly).toBe(false)
-  expect(summarizeStats(pair({ type: 'host', address: '83.40.1.2' }, { type: 'prflx' }))!.lanOnly).toBe(false)
-  expect(summarizeStats(pair({ type: 'host', address: '100.64.0.1' }, { type: 'host', address: LAN_B }))!.lanOnly).toBe(false)
+  expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'prflx', address: '83.40.1.2' }))!.lanOnly).toBe(false)
+  expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'host', address: '100.64.0.1' }))!.lanOnly).toBe(false)
 })
 
 test('"0.0.0.0" y "::" (Chrome, candidato sin enseñar) cuentan como ocultas', () => {

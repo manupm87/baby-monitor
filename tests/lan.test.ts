@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { filterSdp, isLanCandidate, isPrivateAddress } from '../src/lan'
+import { filterSdp, isLanCandidate, isPrivateAddress, remoteVerdict, sameLink } from '../src/lan'
 
 test.each([
   ['10.0.0.1', true],
@@ -143,4 +143,34 @@ test('filterSdp conserva los finales de línea \\n y no toca un SDP ya limpio', 
   const mixed = `v=0\r\na=${cand('8.8.8.8', 'host')}\na=mid:0\r\n`
   expect(filterSdp(mixed)).toBe('v=0\r\na=mid:0\r\n')
   expect(filterSdp('')).toBe('')
+})
+
+test.each([
+  ['2a02:1234:5678:9abc::1', '2a02:1234:5678:9abc:aaaa:bbbb:cccc:dddd', true],
+  ['2A02:1234:5678:9ABC::1', '[2a02:1234:5678:9abc::2]', true], // mayúsculas y corchetes
+  ['2a02:1234:5678:9abc::1%en0', '2a02:1234:5678:9abc:0:0:0:2', true], // zona
+  ['2a02:1234:5678:0::1', '2a02:1234:5678::2', true], // la misma /64 escrita comprimida
+  ['2a02:1234:5678:9abc::1', '2a02:1234:5678:9abd::1', false], // solo comparten 48 bits
+  ['2a02:1234:5678:9abc::1', '2a03:1234:5678:9abc::1', false],
+  ['192.168.1.20', '192.168.1.30', false], // IPv4: no aplica
+  ['2a02:1234:5678:9abc::1', '192.168.1.30', false],
+  ['', '', false],
+  ['2a02:1234:5678:9abc::1', '', false],
+  ['abc.local', 'abc.local', false],
+])('sameLink(%j, %j) = %j', (a, b, expected) => {
+  expect(sameLink(a, b)).toBe(expected)
+  expect(sameLink(b, a)).toBe(expected)
+})
+
+test('remoteVerdict: se juzga por la dirección del otro lado', () => {
+  const G1 = '2a02:1234:5678:9abc::1'
+  expect(remoteVerdict(G1, 'abc.local')).toBe('local') // la propia IPv6 global con un .local al otro lado
+  expect(remoteVerdict(G1, '2a02:1234:5678:9abc::2')).toBe('local') // misma /64
+  expect(remoteVerdict(G1, '2a02:1234:5678:ffff::2')).toBe('outside')
+  expect(remoteVerdict(G1, '192.168.1.30')).toBe('local')
+  expect(remoteVerdict('192.168.1.20', '83.40.1.2')).toBe('outside')
+  expect(remoteVerdict(null, '83.40.1.2')).toBe('outside')
+  expect(remoteVerdict(null, '2a02:1234:5678:9abc::2')).toBe('outside') // sin la local no se puede ver el enlace
+  expect(remoteVerdict(G1, null)).toBe('unknown')
+  expect(remoteVerdict('83.40.1.2', null)).toBe('unknown') // la local sola nunca decide
 })

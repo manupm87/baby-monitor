@@ -25,6 +25,26 @@ function ipv6(addr: string): number[] | null {
   return [...parse(head), ...Array<number>(missing).fill(0), ...parse(tail)]
 }
 
+const v6Of = (addr: string) => ipv6(addr.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/%.*$/, ''))
+
+// Dos IPv6 en la misma /64 (los primeros 64 bits iguales): el mismo enlace, la misma red de casa.
+export function sameLink(a: string, b: string): boolean {
+  const x = v6Of(a)
+  const y = v6Of(b)
+  return !!x && !!y && x.slice(0, 4).every((g, i) => g === y[i])
+}
+
+// ¿La ruta va por la red local? Se juzga por la dirección del OTRO lado (`remote`), que es lo que el
+// navegador ha alcanzado: privada (o ".local"), o en la misma /64 que la local, es local. Sin
+// dirección remota visible no se sabe. La dirección local sola nunca decide: el navegador puede
+// emparejar su propia IPv6 global (sin enviarla) con un ".local" del otro lado, y eso no sale de casa.
+export function remoteVerdict(local: string | null, remote: string | null): 'local' | 'outside' | 'unknown' {
+  if (remote === null) return 'unknown'
+  if (isPrivateAddress(remote)) return 'local'
+  if (local !== null && sameLink(local, remote)) return 'local'
+  return 'outside'
+}
+
 export function isPrivateAddress(addr: string): boolean {
   const a = addr.trim().toLowerCase()
   if (a === '') return false
@@ -34,7 +54,7 @@ export function isPrivateAddress(addr: string): boolean {
     const [x, y] = v4
     return x === 10 || x === 127 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168) || (x === 169 && y === 254)
   }
-  const v6 = ipv6(a.replace(/^\[(.*)\]$/, '$1').replace(/%.*$/, ''))
+  const v6 = v6Of(a)
   if (!v6) return false
   const first = v6[0]
   if ((first & 0xffc0) === 0xfe80) return true // fe80::/10

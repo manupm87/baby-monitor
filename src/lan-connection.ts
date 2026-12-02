@@ -4,11 +4,12 @@
 // - fuera solo salen candidatos `host` con dirección privada: el SDP local se lee filtrado y los
 //   eventos `icecandidate` de otros candidatos no llegan a nadie (el de fin, `candidate: null`, sí);
 // - dentro solo entran esos mismos: addIceCandidate ignora los demás y setRemoteDescription filtra;
-// - ya conectada, si el par elegido enseña una dirección que no es privada, se cierra.
+// - ya conectada, si el par elegido enseña al otro lado una dirección que no es local (ni privada,
+//   ni ".local", ni de la misma /64 que la local), se cierra. La dirección local sola nunca cierra.
 // Es una fábrica para poder probarla con una clase base falsa.
 
-import { describeRoute } from './diag'
-import { filterSdp, isLanCandidate } from './lan'
+import { describePair } from './diag'
+import { filterSdp, isLanCandidate, remoteVerdict } from './lan'
 
 type IceEvent = Event & { candidate?: { candidate?: string } | null }
 type Listener = EventListenerOrEventListenerObject
@@ -58,17 +59,18 @@ export function lanPeerConnection(Base: typeof RTCPeerConnection): typeof RTCPee
       super.addEventListener('iceconnectionstatechange', check)
     }
 
-    // Ya conectada: si la ruta elegida enseña una dirección que no es privada, se cierra. Una dirección
-    // que el navegador oculta no se juzga.
+    // Ya conectada: si la dirección del otro lado se ve y no es local, se cierra. Lo que el navegador
+    // oculta no se juzga, y la dirección local sola no cuenta (puede ser la IPv6 global propia,
+    // emparejada con un ".local" de la misma casa).
     async #checkRoute(): Promise<void> {
       const connected =
         this.connectionState === 'connected' || this.iceConnectionState === 'connected' || this.iceConnectionState === 'completed'
       if (!connected || this.#checking) return
       this.#checking = true
       try {
-        const route = await describeRoute(this)
-        if (route?.lanOnly === false && this.connectionState !== 'closed') {
-          console.warn('Conexión cerrada: la ruta no es solo de la red local', route)
+        const pair = await describePair(this)
+        if (pair && remoteVerdict(pair.localAddress, pair.remoteAddress) === 'outside' && this.connectionState !== 'closed') {
+          console.warn('Conexión cerrada: la ruta no es solo de la red local', pair)
           this.close()
           // close() no avisa con eventos: así quien la usa (Trystero) ve que está cerrada.
           this.dispatchEvent(new Event('connectionstatechange'))

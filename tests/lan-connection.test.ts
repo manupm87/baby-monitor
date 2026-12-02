@@ -209,3 +209,35 @@ test('getStats que falla no cierra ni lanza', async () => {
   await flush()
   expect(pc.closed).toBe(0)
 })
+
+// N2: "local" se juzga por la dirección del otro lado; una /64 compartida es el mismo enlace.
+const G1 = '2a02:1234:5678:9abc::1'
+const connectWith = async (local: Record<string, unknown>, remote: Record<string, unknown>) => {
+  const pc = make()
+  pc.stats = statsFor(local, remote)
+  pc.connect()
+  await flush()
+  return pc.closed
+}
+
+test('IPv6 global propia con un ".local" al otro lado (casa con IPv6): no se cierra', async () => {
+  expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'host', address: 'abc.local' })).toBe(0)
+  expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'prflx', address: '' })).toBe(0)
+})
+
+test('IPv6 global en los dos lados, en la misma /64: no se cierra', async () => {
+  expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'prflx', address: '2a02:1234:5678:9abc::77' })).toBe(0)
+})
+
+test('IPv6 global en los dos lados, en otra /64: se cierra', async () => {
+  expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'prflx', address: '2a02:1234:5678:9abd::77' })).toBe(1)
+})
+
+test('IPv4 pública al otro lado: se cierra; IPv4 privada al otro lado con IPv6 global propia: no', async () => {
+  expect(await connectWith({ candidateType: 'host', address: '192.168.1.20' }, { candidateType: 'prflx', address: '83.40.1.2' })).toBe(1)
+  expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'host', address: '192.168.1.30' })).toBe(0)
+})
+
+test('la dirección local sola nunca cierra', async () => {
+  expect(await connectWith({ candidateType: 'host', address: '83.40.1.2' }, { candidateType: 'host' })).toBe(0)
+})

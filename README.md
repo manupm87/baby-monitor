@@ -57,8 +57,8 @@ Si a los 30 segundos no encuentra la cámara, lo dice y explica qué revisar, si
 Si encuentra la cámara pero esta dice que no graba, lo dice ("La cámara ha dejado de grabar"), también sin alarma.
 
 Debajo del vídeo hay una línea de diagnóstico, por ejemplo "Ruta: host → host · solo red local".
-"solo red local" sale solo si el navegador enseña las direcciones de la ruta y son de la red de casa.
-Si las oculta, dice "sin comprobar".
+"solo red local" sale solo si el navegador enseña la dirección del otro dispositivo y es de la red de casa (privada, un nombre ".local" o de la misma red IPv6).
+Si la oculta, dice "sin comprobar".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
 "Volver" lleva a la pantalla de inicio. "Olvidar esta casa" borra el código de ese dispositivo.
@@ -81,8 +81,8 @@ Los dispositivos se encuentran a través de relés públicos de Nostr (con la li
 Por ahí solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de casa.
 
 El vídeo y el audio van directos de un dispositivo a otro, sin servidores en medio.
-La web no configura servidores ICE, STUN ni TURN. Además, solo ofrece y solo acepta direcciones de la red local (las privadas de casa y los nombres ".local"), rechaza cualquier otra ruta y cierra una conexión si ve que su ruta no es local.
-Si el navegador oculta las direcciones, la web no puede ver la ruta: por eso la línea de diagnóstico puede decir "sin comprobar".
+La web no configura servidores ICE, STUN ni TURN. Además, solo ofrece y solo acepta direcciones de la red local (las privadas de casa y los nombres ".local"), rechaza cualquier otra ruta y cierra una conexión si ve que el otro dispositivo no está en la red local.
+Si el navegador oculta la dirección del otro dispositivo, la web no puede ver la ruta: por eso la línea de diagnóstico puede decir "sin comprobar".
 
 El código de casa se crea en el móvil cámara y se comparte con el QR.
 Viaja solo en el fragmento de la URL (la parte tras `#`), que el navegador no envía al servidor.
