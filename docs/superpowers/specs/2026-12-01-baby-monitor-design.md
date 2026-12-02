@@ -92,6 +92,10 @@ una vez y queda guardado en el dispositivo. Después basta con abrir la web.
   la sala y la contraseña que cifra el saludo.
 - `iceServers: []`: sin STUN ni TURN, así que solo existen rutas dentro de la
   red local.
+  Corrección (revisión final): eso solo quita STUN y TURN; los candidatos
+  `host` pueden llevar direcciones públicas (IPv6 global), así que la web
+  además filtra los candidatos a direcciones privadas en los dos sentidos y
+  cierra una conexión cuya ruta visible no es local.
 - El modo Cámara envía; los modos Ver solo reciben.
 
 ## Decisiones de Claude (no de Manu)

@@ -13,7 +13,7 @@ No sustituye a vigilar al bebé.
 
 Es una primera versión. Hoy hace esto: crear la casa, añadir dispositivos con un QR, emitir desde el móvil cámara y verlo en los demás.
 El móvil cámara mantiene la pantalla encendida (si Safari lo permite), oscurece la pantalla si nadie la toca, y vuelve a abrir la cámara sola si deja de grabar.
-El espectador avisa si pierde la señal: pantalla roja con "SIN SEÑAL", el motivo y una alarma que pita.
+El espectador avisa si pierde la señal: pantalla roja con "SIN SEÑAL", el motivo y una alarma que pita. También si su propio sonido se para y no vuelve en 5 segundos.
 El espectador tiene una barra con el nivel de ruido (y el pico de los últimos 10 segundos), un deslizador de brillo para la imagen, y también mantiene la pantalla encendida mientras se ve.
 El sonido del espectador va aparte de la imagen para que pueda seguir sonando con el móvil bloqueado. Falta comprobarlo en un iPhone de verdad.
 
@@ -38,23 +38,28 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
    Si la cámara no puede, a los 6 segundos sale "Este móvil cámara no admite el modo noche."
    Con el modo noche activado, la imagen lleva más contraste y el brillo sube al menos a 200 %.
 
-Si el sonido se para (por ejemplo, por una llamada), deja de poner "En directo" y vuelve "Toca para ver".
-En el móvil espectador bloqueado, los botones de reproducir y pausar de la pantalla de bloqueo vuelven a poner el sonido: no se puede pausar al bebé por accidente.
+Si otra app o una llamada se queda con el sonido del móvil espectador, el monitor deja de sonar y deja de poner "En directo" ("Sin sonido en este móvil · reintentando…").
+La web vuelve a intentar el sonido sola cada segundo, y si a los 5 segundos sigue sin sonar, pone la pantalla roja con "El sonido se ha parado en este móvil" y pita (si el móvil deja sonar la alarma). Cuando el sonido vuelve, se quita sola. Si el navegador pide un toque, sale "Toca para ver".
+Con el móvil bloqueado, iOS puede suspender la página: entonces ni reintenta ni pita. Falta comprobarlo en un iPhone de verdad.
+En el móvil espectador bloqueado, los botones de reproducir y pausar de la pantalla de bloqueo deberían volver a poner el sonido (no se puede pausar al bebé por accidente). Falta comprobarlo en un iPhone de verdad.
 
 En el móvil cámara, "Volver" deja de grabar. Para añadir más dispositivos mientras graba, pulsa "Añadir dispositivo (QR)" en esa misma pantalla. Un toque cierra el QR. La grabación no se para.
-"Cambiar cámara" pasa de la cámara trasera a la delantera y al revés.
+"Cambiar cámara" pasa de la cámara trasera a la delantera y al revés. Mientras arranca la otra cámara, los espectadores pueden pitar un par de segundos.
 En el móvil cámara, la línea "Controles de cámara: …" dice qué ajustes ofrece su cámara (por ejemplo frameRate y su rango). Sirve para saber cuánto puede hacer el modo noche.
 
 Si el móvil cámara no puede mantener la pantalla encendida, lo dice: "Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes."
 Si dice "Ya hay otra cámara en esta casa", hay dos móviles en modo cámara con el mismo código.
 
-El espectador da la alarma si pasan 8 segundos sin noticias de la cámara, si la cámara dice que ha dejado de grabar o si la cámara se va.
+El espectador da la alarma si pasan 8 segundos sin noticias de la cámara, si la cámara dice que ha dejado de grabar, si la cámara se va o si su propio sonido lleva 5 segundos parado.
 "Silenciar alarma" para el pitido, pero el aviso rojo sigue hasta que vuelve la señal. Si se vuelve a perder, vuelve a pitar.
 Con el móvil espectador bloqueado, iOS puede retrasar o callar la alarma. Falta comprobarlo en un iPhone de verdad.
 Si a los 30 segundos no encuentra la cámara, lo dice y explica qué revisar, sin alarma.
+Si encuentra la cámara pero esta dice que no graba, lo dice ("La cámara ha dejado de grabar"), también sin alarma.
 
 Debajo del vídeo hay una línea de diagnóstico, por ejemplo "Ruta: host → host · solo red local".
-Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa.
+"solo red local" sale solo si el navegador enseña las direcciones de la ruta y son de la red de casa.
+Si las oculta, dice "sin comprobar".
+Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
 "Volver" lleva a la pantalla de inicio. "Olvidar esta casa" borra el código de ese dispositivo.
 
@@ -64,15 +69,20 @@ Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa.
 - El iPhone cámara enchufado, con la web en primer plano.
   La web mantiene la pantalla encendida sola. Solo si sale el aviso de que no puede, desactiva el bloqueo automático en Ajustes.
 - En iPhone, los espectadores usan Safari. No la abras como app desde la pantalla de inicio.
-- Internet en el momento de conectar. Después ya no hace falta.
+- iOS 16.4 o posterior. Solo se prueba en los dispositivos de la lista de pruebas de abajo; en otros, sin comprobar.
+- Internet en el momento de conectar. Una vez conectados, el vídeo y el audio siguen sin internet.
+  Pero volver a conectar (recargar la cámara, un espectador que entra o vuelve) necesita internet otra vez.
+- Tras una actualización de la web, recarga la página en todos los dispositivos. Una página antigua no encuentra a una nueva.
+- El sonido del espectador es de la web solo mientras nadie más lo use: una llamada u otra app con sonido lo paran (ver arriba).
 
 ## Qué viaja por internet y qué no
 
 Los dispositivos se encuentran a través de relés públicos de Nostr (con la librería Trystero).
 Por ahí solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de casa.
 
-El vídeo y el audio no pasan por internet. Van directos de un dispositivo a otro por la wifi.
-La web no configura servidores ICE, STUN ni TURN, así que no hay camino para el vídeo fuera de la red local.
+El vídeo y el audio van directos de un dispositivo a otro, sin servidores en medio.
+La web no configura servidores ICE, STUN ni TURN. Además, solo ofrece y solo acepta direcciones de la red local (las privadas de casa y los nombres ".local"), rechaza cualquier otra ruta y cierra una conexión si ve que su ruta no es local.
+Si el navegador oculta las direcciones, la web no puede ver la ruta: por eso la línea de diagnóstico puede decir "sin comprobar".
 
 El código de casa se crea en el móvil cámara y se comparte con el QR.
 Viaja solo en el fragmento de la URL (la parte tras `#`), que el navegador no envía al servidor.
@@ -82,6 +92,8 @@ Cada dispositivo lo guarda para la próxima vez.
 
 ### Primera ronda
 
+Antes de empezar, recarga la web en todos los dispositivos (para que todos tengan la misma versión).
+
 1. iPhone A, en Safari: abrir la web → "Crear casa aquí (móvil cámara)" → "Cámara" → permitir cámara y micro.
 2. En A, sin salir de la cámara: "Añadir dispositivo (QR)". Con la cámara del iPhone B, escanear y abrir en Safari. En A, tocar el QR para cerrarlo.
 3. En B: "Ver" → "Toca para ver". ¿Aparece el vídeo? ¿Cuánto tarda? ¿Se oye?
@@ -89,9 +101,11 @@ Cada dispositivo lo guarda para la próxima vez.
 5. Bloquear B: ¿sigue sonando el audio?
 6. Con datos móviles desactivados y solo wifi en ambos: ¿sigue igual?
 7. En A, con el bloqueo automático activado en Ajustes: ¿sale el aviso de la pantalla encendida? Dejar A 10 minutos sin tocar: ¿sigue la pantalla encendida (negra, con el estado tenue) y B sigue viendo?
-8. En A: "Cambiar cámara". ¿B ve la otra cámara sin tener que volver a conectar?
+8. En A: "Cambiar cámara". ¿B ve la otra cámara sin tener que volver a conectar? (Puede pitar un par de segundos mientras arranca.)
 9. Con A emitiendo, abrir la cámara del iPhone (la app) un momento y volver a Safari. ¿A vuelve a grabar sola en unos segundos? ¿B vuelve a ver?
 10. Con B en directo, cerrar Safari en A. ¿B se pone en rojo con "SIN SEÑAL" y pita en menos de 15 segundos? Repetir con B bloqueado y con el interruptor de silencio de B puesto: ¿pita igual?
+11. B con datos móviles y la wifi apagada: "Ver" → "Toca para ver". Debe quedarse en "Buscando la cámara…" (el vídeo no puede ir por internet).
+12. Con B en directo: hacer ruido junto a A. ¿Se oye en B a la vez que se mueve la barra de ruido?
 
 ### Segunda ronda
 
@@ -100,10 +114,15 @@ A es el iPhone cámara y B el espectador, como en la primera ronda.
 1. Con B bloqueado, ¿sigue el audio pasados 10 minutos?
 2. Bloquear A (la cámara): ¿salta la alarma en B? ¿Y con B también bloqueado?
 3. Bajar el Centro de Control en A y volver: ¿se recupera solo?
-4. Recibir una llamada en B y colgar: ¿vuelve el audio?
+4. Recibir una llamada en B y colgar: ¿vuelve el audio? ¿Durante la llamada, B se pone en rojo con "El sonido se ha parado en este móvil"?
 5. Dejarlo 30 minutos: ¿se calienta A? ¿Cuánta batería gasta enchufado?
 6. En una habitación a oscuras, pulsar "Modo noche" en B: ¿pone "Modo noche: activado"? ¿Se ve mejor que sin él?
 7. Apuntar qué dice la línea "Controles de cámara" en A.
+8. Con B bloqueado, pulsar pausa y después reproducir en la pantalla de bloqueo: ¿vuelve el sonido?
+9. Poner música en otra app de B: ¿se para el monitor? ¿Vuelve solo al quitar la música? ¿Pita a los 5 segundos?
+10. Recargar la web en A (y volver a pulsar "Cámara"): ¿B vuelve a "En directo" solo, sin tocar?
+11. Apagar la wifi de B y volver a encenderla: ¿B pita y después se recupera solo?
+12. Una noche entera con A enchufado: ¿sigue B en directo por la mañana? ¿Ha pitado sin motivo?
 
 ## Desarrollo
 
