@@ -6,6 +6,7 @@ import { T, errorText, fill } from '../texts'
 import { createAlarm, type Alarm } from './alarm'
 import { createComforts } from './comforts'
 import { SignalMonitor, type SignalState } from './monitor'
+import { liveStatus } from './status'
 
 const DIAG_EVERY_MS = 3000
 const TICK_MS = 1000
@@ -47,11 +48,13 @@ export const mountViewer: Screen = (root, { code, go }) => {
   // Todos los streams recibidos, por par: el de la cámara puede llegar antes que su saludo.
   const streams = new Map<string, MediaStream>()
   let shown: MediaStream | null = null // el que está en el <video> y el <audio>: siempre el de la cámara elegida
-  let playing = false // play() del <audio> con `shown` resuelto
+  let started = false // play() del <audio> con `shown` resolvió (ya sonó; una pausa después es del sistema)
   let blocked = false // play() del <audio> con `shown` rechazado: hace falta un toque
+  let silentSince: number | null = null // desde cuándo `shown` no se oye (null si se oye o no hay)
   let ctx: AudioContext | null = null
   let alarm: Alarm | null = null
-  let silenced = false // solo este episodio de "sin señal"
+  let alarmWanted = false // hay un episodio rojo en curso (sin señal o sin sonido)
+  let silenced = false // solo este episodio
 
   // "En directo" solo cuando de verdad se oye; si el navegador lo impide (iOS sin toque), vuelve el
   // botón para que un toque lo reintente. Una respuesta tardía (tras desmontar o con otro stream ya
@@ -61,18 +64,32 @@ export const mountViewer: Screen = (root, { code, go }) => {
     audio.play().then(
       () => {
         if (stopped || shown !== p) return
-        playing = true
+        started = true
         blocked = false
         render()
       },
       () => {
         if (stopped || shown !== p) return
-        playing = false
         blocked = true
         render()
       },
     )
     video.play().catch(() => {})
+  }
+
+  // La alarma, al empezar y al acabar cada episodio rojo; al empezar uno, otra vez sin silenciar.
+  // start() intenta reanudar el audio si el sistema lo interrumpió (puede que no se deje: el aviso en
+  // pantalla sale igual).
+  const setAlarm = (wanted: boolean) => {
+    if (wanted === alarmWanted) return
+    alarmWanted = wanted
+    silenced = false
+    if (!wanted) return alarm?.stop()
+    try {
+      alarm?.start()
+    } catch (err) {
+      console.warn('No se pudo hacer sonar la alarma', err)
+    }
   }
 
   const updateDiag = async () => {
@@ -92,7 +109,8 @@ export const mountViewer: Screen = (root, { code, go }) => {
     const want = (m.cameraId !== null && streams.get(m.cameraId)) || null
     if (want !== shown) {
       shown = want
-      playing = blocked = false
+      started = blocked = false
+      silentSince = null
       video.srcObject = want
       audio.srcObject = want
       if (want) playStream(want)
@@ -101,27 +119,35 @@ export const mountViewer: Screen = (root, { code, go }) => {
         diag.classList.remove('bad')
       }
     }
+    const sounding = !!shown && started && !audio.paused // se oye de verdad, no solo resolvió play() alguna vez
+    const now = performance.now()
+    if (!shown || sounding) silentSince = null
+    else silentSince ??= now
     // Se mide solo con el <audio> sonando: en Chrome, una fuente creada al llegar el stream remoto,
     // antes de reproducirlo, se queda en silencio para siempre.
-    comforts.listen(ctx, playing ? shown : null)
+    comforts.listen(ctx, sounding ? shown : null)
     comforts.el.hidden = !shown
     comforts.render()
-    const state = m.state
-    root.classList.toggle('no-signal', state === 'sin-senal')
-    lost.hidden = state !== 'sin-senal'
-    lostReason.textContent = m.reason ? T[`motivo ${m.reason}`] : ''
+    const view = liveStatus({
+      state: m.state,
+      reason: m.reason,
+      hasStream: !!shown,
+      started,
+      paused: audio.paused,
+      silentMs: silentSince === null ? 0 : now - silentSince,
+      needsTap: blocked,
+      searchingTooLong: m.searchingTooLong,
+    })
+    setAlarm(view.alarm)
+    root.classList.toggle('no-signal', view.lost)
+    lost.hidden = !view.lost
+    lostReason.textContent = view.reason ?? ''
     silence.hidden = silenced
-    tap.hidden = !(shown && blocked)
-    const sounding = playing && !audio.paused // se oye de verdad, no solo resolvió play() alguna vez
-    status.textContent =
-      state === 'buscando' || (state === 'en-directo' && !sounding && !blocked)
-        ? T['ver buscando']
-        : state === 'en-directo' && sounding
-          ? T['ver directo']
-          : ''
-    longSearch.hidden = !(state === 'buscando' && m.searchingTooLong)
+    tap.hidden = !view.tap
+    status.textContent = view.status
+    longSearch.hidden = !view.longSearch
     // Un error del enlace solo importa mientras no hay directo.
-    linkError.hidden = !linkError.textContent || state === 'en-directo'
+    linkError.hidden = !linkError.textContent || m.state === 'en-directo'
   }
 
   // Se mira el estado en cada ocasión que la página tiene de ejecutarse: con el iPhone bloqueado,
@@ -132,23 +158,19 @@ export const mountViewer: Screen = (root, { code, go }) => {
     render()
   }
 
-  // Se llama dentro de monitor.tick(), antes de render(): el aviso rojo sale aunque el sonido falle.
-  let last: SignalState = 'buscando'
+  // Cada segundo, también en segundo plano: si el sistema paró el sonido (llamada, otra app, Siri)
+  // después de haber sonado, se vuelve a pedir play() (ya hubo un toque en este <audio>). La imagen va
+  // sin sonido y vuelve sin toque. Con la alarma sonando, se intenta reanudar su audio.
+  const keepPlaying = () => {
+    if (stopped || !shown) return
+    if (started && audio.paused) playStream(shown)
+    else if (video.paused) video.play().catch(() => {})
+    if (alarm?.sounding && ctx && ctx.state !== 'running') ctx.resume().catch(warn('No se pudo reanudar el audio'))
+  }
+
+  // De vuelta en directo, un error de antes del enlace ya no vale (ni debe volver a salir en otra pérdida).
   const onSignal = (state: SignalState) => {
-    if (state === 'sin-senal' && last !== 'sin-senal') {
-      silenced = false
-      try {
-        alarm?.start()
-      } catch (err) {
-        console.warn('No se pudo hacer sonar la alarma', err)
-      }
-    } else if (state === 'en-directo') {
-      silenced = false
-      alarm?.stop()
-      // De vuelta en directo, un error de antes ya no vale (ni debe volver a salir en otra pérdida).
-      linkError.textContent = ''
-    }
-    last = state
+    if (state === 'en-directo') linkError.textContent = ''
   }
 
   // Dentro de un toque: crea o reanuda el audio de la alarma (iOS solo lo deja sonar así).
@@ -208,7 +230,10 @@ export const mountViewer: Screen = (root, { code, go }) => {
       render()
     })
     timers.push(
-      setInterval(update, TICK_MS),
+      setInterval(() => {
+        keepPlaying()
+        update()
+      }, TICK_MS),
       setInterval(() => void updateDiag(), DIAG_EVERY_MS),
     )
     render()
@@ -259,17 +284,13 @@ export const mountViewer: Screen = (root, { code, go }) => {
   )
 
   // El sistema puede pausar el audio (llamada, Siri, otra app con el audio): entonces no se oye al bebé
-  // y no puede decir "En directo". Las pausas propias no cuentan: al quitar el stream `shown` es null,
-  // y al cambiarlo o reintentar, play() ya ha quitado la pausa cuando llega este evento.
+  // y no puede decir "En directo". keepPlaying() lo reintenta cada segundo; si el reintento se rechaza,
+  // sale "Toca para ver"; a los AUDIO_LOST_MS sin sonido, pantalla roja y alarma (liveStatus).
+  // Nuestro código nunca pausa: al quitar o cambiar el stream, `started` vuelve a false.
   audio.addEventListener(
     'pause',
     () => {
-      if (stopped || !shown || !audio.paused) return
-      playing = false
-      // En segundo plano no se pide toque: al volver, visibilitychange reintenta play() y el botón
-      // solo sale si ese reintento falla.
-      if (document.visibilityState === 'visible') blocked = true
-      render()
+      if (!stopped && shown && audio.paused) render()
     },
     { signal: listeners.signal },
   )

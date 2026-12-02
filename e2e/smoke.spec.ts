@@ -166,26 +166,90 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
   )
 })
 
-test('si el sistema pausa el audio, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
-  await withHouse(browser, async (p) => {
-    await expectVideo(p)
-    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-    // El sonido va por el <audio>, con el mismo stream; el <video> va sin sonido.
-    const media = await p.viewer.evaluate(() => {
-      const video = document.querySelector('video')!
-      const audio = document.querySelector('audio')!
-      return { same: audio.srcObject === video.srcObject, videoMuted: video.muted, audioPaused: audio.paused }
-    })
-    expect(media).toEqual({ same: true, videoMuted: true, audioPaused: false })
-    // Pausar solo el audio basta: aunque la imagen siga, no se oye al bebé.
-    await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
-    await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
-    await expect(button(p.viewer, T['ver inicio'])).toBeVisible()
-    expect(await p.viewer.evaluate(() => document.querySelector('video')!.paused)).toBe(false)
-    await button(p.viewer, T['ver inicio']).click()
-    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
-    await expect(button(p.viewer, T['ver inicio'])).toBeHidden()
+// En B: se cuentan los osciladores que suenan (arrancados y no parados), y `window.blockAudioPlay`
+// hace que play() del <audio> se rechace, como cuando otra app o una llamada tiene el sonido.
+const countOscillatorsAndBlockable = async (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const w = window as unknown as { oscillators: number; blockAudioPlay: boolean }
+    w.oscillators = 0
+    w.blockAudioPlay = false
+    const { start, stop } = OscillatorNode.prototype
+    OscillatorNode.prototype.start = function (this: OscillatorNode, ...args: [number?]) {
+      w.oscillators++
+      return start.apply(this, args)
+    }
+    OscillatorNode.prototype.stop = function (this: OscillatorNode, ...args: [number?]) {
+      w.oscillators--
+      return stop.apply(this, args)
+    }
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (this instanceof HTMLAudioElement && w.blockAudioPlay) return Promise.reject(new DOMException('ocupado', 'NotAllowedError'))
+      return play.call(this)
+    }
   })
+const oscillators = (page: Page) => page.evaluate(() => (window as unknown as { oscillators: number }).oscillators)
+const blockAudioPlay = (page: Page, on: boolean) =>
+  page.evaluate((v) => void ((window as unknown as { blockAudioPlay: boolean }).blockAudioPlay = v), on)
+
+test('si el sistema pausa el audio, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
+  await withHouse(
+    browser,
+    async (p) => {
+      await expectVideo(p)
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      // El sonido va por el <audio>, con el mismo stream; el <video> va sin sonido.
+      const media = await p.viewer.evaluate(() => {
+        const video = document.querySelector('video')!
+        const audio = document.querySelector('audio')!
+        return { same: audio.srcObject === video.srcObject, videoMuted: video.muted, audioPaused: audio.paused }
+      })
+      expect(media).toEqual({ same: true, videoMuted: true, audioPaused: false })
+      // Pausar solo el audio basta: aunque la imagen siga, no se oye al bebé. El sistema no lo
+      // devuelve (play() rechazado): el reintento automático falla y sale el botón.
+      await blockAudioPlay(p.viewer, true)
+      await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
+      await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
+      await expect(p.viewer.getByText(T['ver buscando'])).toHaveCount(0)
+      await expect(button(p.viewer, T['ver inicio'])).toBeVisible()
+      expect(await p.viewer.evaluate(() => document.querySelector('video')!.paused)).toBe(false)
+      await blockAudioPlay(p.viewer, false)
+      await button(p.viewer, T['ver inicio']).click()
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
+      await expect(button(p.viewer, T['ver inicio'])).toBeHidden()
+    },
+    countOscillatorsAndBlockable,
+  )
+})
+
+test('si el sonido sigue parado 5 s, pantalla roja y alarma; al volver el sonido, se quita sin tocar', async ({ browser }) => {
+  await withHouse(
+    browser,
+    async (p) => {
+      await expectVideo(p)
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      expect(await oscillators(p.viewer)).toBe(0)
+      await blockAudioPlay(p.viewer, true)
+      await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
+      try {
+        await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible({ timeout: 10_000 })
+      } catch {
+        throw await p.failure('B no muestra "El sonido se ha parado en este móvil" en 10 s.')
+      }
+      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
+      expect(await oscillators(p.viewer)).toBe(1)
+      // El sistema devuelve el sonido: el reintento automático lo recupera, sin toque.
+      await blockAudioPlay(p.viewer, false)
+      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 5_000 })
+      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeHidden()
+      expect(await oscillators(p.viewer)).toBe(0)
+
+      // Un <video> (sin sonido) pausado por el sistema vuelve solo.
+      await p.viewer.evaluate(() => document.querySelector('video')!.pause())
+      await expect.poll(() => p.viewer.evaluate(() => document.querySelector('video')!.paused), { timeout: 5_000 }).toBe(false)
+    },
+    countOscillatorsAndBlockable,
+  )
 })
 
 test('el modo noche se activa y se desactiva según lo que dice la cámara', async ({ browser }) => {
@@ -226,22 +290,6 @@ test('el modo noche se activa y se desactiva según lo que dice la cámara', asy
 })
 
 test('cerrar la cámara dispara el aviso', async ({ browser }) => {
-  // En B se cuentan los osciladores que suenan (arrancados y no parados).
-  const countOscillators = async (context: BrowserContext) =>
-    context.addInitScript(() => {
-      const w = window as unknown as { oscillators: number }
-      w.oscillators = 0
-      const { start, stop } = OscillatorNode.prototype
-      OscillatorNode.prototype.start = function (this: OscillatorNode, ...args: [number?]) {
-        w.oscillators++
-        return start.apply(this, args)
-      }
-      OscillatorNode.prototype.stop = function (this: OscillatorNode, ...args: [number?]) {
-        w.oscillators--
-        return stop.apply(this, args)
-      }
-    })
-  const oscillators = (page: Page) => page.evaluate(() => (window as unknown as { oscillators: number }).oscillators)
   await withHouse(
     browser,
     async (p) => {
@@ -263,7 +311,7 @@ test('cerrar la cámara dispara el aviso', async ({ browser }) => {
       await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
       expect(await oscillators(p.viewer)).toBe(0)
     },
-    countOscillators,
+    countOscillatorsAndBlockable,
   )
 })
 

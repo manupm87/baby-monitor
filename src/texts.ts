@@ -24,6 +24,8 @@ export const T = {
   'motivo sin-latido': 'La cámara no responde',
   'motivo camara-parada': 'La cámara ha dejado de grabar',
   'motivo camara-salio': 'La cámara se ha desconectado',
+  'motivo sonido-parado': 'El sonido se ha parado en este móvil',
+  'ver sin sonido': 'Sin sonido en este móvil · reintentando…',
   'botón alarma': 'Silenciar alarma',
   'búsqueda larga':
     'No encuentro la cámara. Comprueba que el móvil cámara está encendido con la web abierta, que hay internet y que los dos estáis en la misma wifi (las redes de invitados no sirven).',
