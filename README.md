@@ -125,6 +125,7 @@ A es el iPhone cámara y B el espectador, como en la primera ronda. Los dos ya e
 10. Recargar la web en A (y volver a pulsar "Cámara"): ¿B vuelve a "En directo" solo, sin tocar?
 11. Apagar la wifi de B y volver a encenderla: ¿B pita y después se recupera solo?
 12. Una noche entera con A enchufado: ¿sigue B en directo por la mañana? ¿Ha pitado sin motivo?
+13. Si la cámara de A falla o se corta, apuntar qué dice la línea "Captura:" en A (también se lee, tenue, con la pantalla atenuada).
 
 ## Desarrollo
 

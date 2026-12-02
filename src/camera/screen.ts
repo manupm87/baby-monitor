@@ -4,6 +4,7 @@ import { drawQr } from '../qr'
 import { h, type CameraDeps } from '../screen'
 import { T, errorText, fill } from '../texts'
 import { captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
+import { describeCapture, restartReason, type RestartReason } from './capturediag'
 import { describeControls, frameRateReached, nightConstraints } from './night'
 import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
 import { WakeKeeper } from '../wakelock'
@@ -19,6 +20,10 @@ export const SEND_RETRY_MS = 3000
 
 const stopTracks = (s: MediaStream) => s.getTracks().forEach((t) => t.stop())
 const warn = (what: string) => (err: unknown) => console.warn(what, err)
+const errorName = (err: unknown): string =>
+  typeof err === 'object' && err !== null && typeof (err as { name?: unknown }).name === 'string'
+    ? (err as { name: string }).name
+    : String(err)
 
 export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDeps): () => void {
   const back = h('button', { type: 'button', className: 'secondary', textContent: T['volver'] })
@@ -41,7 +46,8 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const dimText = h('p', { className: 'dim-text' })
   const dim = h('div', { className: 'dim', hidden: true }, dimText)
   const controls = h('p', { className: 'diag' }) // qué controles ofrece esta cámara (modo noche)
-  root.append(back, status, duplicate, linkError, wakeWarning, preview, flip, share, controls, qrOverlay, dim)
+  const captureLine = h('p', { className: 'diag' }) // lo que ve el vigilante de la captura (diagnóstico)
+  root.append(back, status, duplicate, linkError, wakeWarning, preview, flip, share, controls, captureLine, qrOverlay, dim)
 
   let stopped = false
   const listeners = new AbortController() // los de la pantalla, hasta unmount()
@@ -67,6 +73,23 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   let nightWanted = false // lo último que pidió un espectador
   let nightOn = false // lo que dicen los latidos: true solo si el último intento de encenderlo salió bien
   let nightTry = 0 // para descartar respuestas de intentos ya superados
+  // Diagnóstico (solo se observa, no decide nada): reinicios automáticos de la captura y su motivo.
+  let restarts = 0
+  let lastReason: RestartReason | null = null
+  let lastRestartError: string | null = null
+
+  const captureDiagLine = () =>
+    describeCapture({
+      time: preview.currentTime,
+      paused: preview.paused,
+      videoReady: preview.readyState,
+      tracks: stream?.getTracks() ?? [],
+      watchdogOk: !!watchdog && watchdog.ok,
+      restarts,
+      lastReason,
+      lastError: lastRestartError,
+      visible: document.visibilityState === 'visible',
+    })
 
   // Captura buena: el tiempo de la vista previa avanza y las pistas están en vivo y sin silenciar.
   // Una pista silenciada (iOS: llamada, Siri, app Cámara) la hace mala al momento, y vuelve a
@@ -79,6 +102,8 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     status.textContent = ok ? fill(T['cámara estado'], { n: viewers.size }) : (captureError ?? T['motivo camara-parada'])
     duplicate.hidden = cameras.size === 0
     dimText.textContent = duplicate.hidden ? status.textContent : `${status.textContent} · ${duplicate.textContent}`
+    captureLine.textContent = captureDiagLine()
+    dimText.textContent += `\n${captureLine.textContent}`
   }
 
   // Pantalla encendida.
@@ -257,7 +282,8 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   }
 
   // Nuevo getUserMedia (cámara parada o cambio de cámara).
-  const recapture = (next: Facing) => {
+  // `auto`: reinicio del vigilante (no "Cambiar cámara"); solo sirve para el diagnóstico.
+  const recapture = (next: Facing, auto = false) => {
     const room = link
     const dog = watchdog
     if (!room || !dog) return
@@ -269,6 +295,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
       .then(
         async (fresh) => {
           if (stopped) return stopTracks(fresh)
+          if (auto) lastRestartError = null
           facing = next
           captureError = null
           useStream(fresh)
@@ -280,6 +307,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
         },
         (err: unknown) => {
           if (stopped) return
+          if (auto) lastRestartError = errorName(err)
           captureError = captureErrorMessage(err)
           dog.trackEnded()
         },
@@ -303,7 +331,13 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     else if (tracksAlive(tracks)) watchdog.frame(preview.currentTime)
     // En segundo plano Safari no deja capturar: se reintenta al volver a primer plano.
     const visible = document.visibilityState === 'visible'
-    if (!watchdog.ok && !busy && visible && performance.now() - lastAttemptAt >= STALL_MS) recapture(facing)
+    if (!watchdog.ok && !busy && visible && performance.now() - lastAttemptAt >= STALL_MS) {
+      // Diagnóstico: el motivo, con las pistas tal como están antes de que recapture() las pare.
+      restarts++
+      lastReason = restartReason(tracks)
+      console.info(captureDiagLine())
+      recapture(facing, true)
+    }
     render()
   }
 

@@ -571,9 +571,21 @@ test('la cámara enseña el QR sin dejar de grabar, cambia de cámara y se aten�
 
   // Sin tocar, la capa negra aparece; un toque la quita.
   await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
-  await expect(page.locator('.dim-text')).toHaveText(recording)
+  // El estado y, en su propia línea, el diagnóstico de la captura.
+  await expect(page.locator('.dim-text')).toHaveText(new RegExp(`^${recording}\\s+Captura: t=`))
   await page.locator('.dim').click()
   await expect(page.locator('.dim')).toBeHidden()
+})
+
+test('la cámara enseña la línea de diagnóstico de la captura y, sana, no se reinicia', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  await button(page, T['botón cámara']).click()
+  await expect(page.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 0 }))
+  await page.waitForTimeout(8000)
+  const line = page.getByText(/^Captura: t=/)
+  await expect(line).toBeVisible()
+  await expect(line).toContainText('vigilante OK')
+  await expect(line).toContainText('reinicios 0')
 })
 
 test('si la pista de la cámara termina, se reinicia la captura y los espectadores siguen viendo', async ({ browser }) => {
@@ -587,6 +599,8 @@ test('si la pista de la cámara termina, se reinicia la captura y los espectador
     })
     await expect.poll(() => previewStreamId(p.camera), { timeout: 15_000 }).not.toBe(before)
     await expect(p.camera.locator('.status')).toHaveText(fill(T['cámara estado'], { n: 1 }))
+    // El diagnóstico cuenta el reinicio y su motivo.
+    await expect(p.camera.getByText(/^Captura: t=/)).toContainText('reinicios 1 (último: pista terminada)')
     await p.viewer.waitForTimeout(1000)
     if (!(await framesArrive(p.viewer))) throw await p.failure('B no recibe fotogramas nuevos tras reiniciar la captura.')
 

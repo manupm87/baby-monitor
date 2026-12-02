@@ -123,6 +123,7 @@ canvas.qr {
   max-width: 50%;
   color: #888;
   opacity: 0.15;
+  white-space: pre-line; /* el estado y, en otra línea, el diagnóstico de la captura */
 }
 
 /* Sin señal: toda la pantalla en rojo, con el aviso grande. */
