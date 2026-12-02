@@ -6,8 +6,8 @@ import { h } from '../screen'
 // momento con open()/close(); la entrada la anima el CSS al aparecer.
 // La capa va al lado de la `.screen`, no dentro (la entrada de la pantalla usa `transform`, que haría de
 // la pantalla el bloque contenedor de la capa fija). Hay que cerrarla con close() antes de quitar `el`
-// del documento si sus hermanos se quedan: si no, seguirían `inert`. Desmontar la pantalla entera
-// (root.replaceChildren()) se los lleva a todos y no deja nada inerte.
+// del documento: si no, sus hermanos que se queden seguirían `inert`, y la escucha de Escape seguiría en
+// el documento hasta la siguiente tecla. Por eso cada pantalla, al desmontarse, cierra sus hojas.
 
 export type Sheet = { readonly el: HTMLElement; open(): void; close(): void; readonly isOpen: boolean }
 

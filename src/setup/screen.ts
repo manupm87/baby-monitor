@@ -3,7 +3,7 @@ import { drawQr } from '../qr'
 import { h, type SetupDeps } from '../screen'
 import { T } from '../texts'
 import { icon, type IconName } from '../ui/icons'
-import { createSheet } from '../ui/sheet'
+import { createSheet, type Sheet } from '../ui/sheet'
 
 // localStorage puede lanzar (Safari privado, almacenamiento bloqueado): entonces el código
 // solo vive en memoria durante esta sesión.
@@ -69,7 +69,7 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, forget }:
 
   const screen = h('div', { className: 'screen setup' }, brand, viewer, camera, unlinked)
   // Las hojas van al lado de la pantalla, no dentro: abiertas, la pantalla entera queda inerte.
-  const sheets: HTMLElement[] = []
+  const sheets: Sheet[] = []
 
   if (code) {
     const qrCanvas = h('canvas', { className: 'qr-card' })
@@ -104,12 +104,16 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, forget }:
     }
     unlink.onclick = () => unlinkSheet.open()
     screen.append(h('footer', { className: 'setup-foot' }, share, unlink))
-    sheets.push(qrSheet.el, unlinkSheet.el)
+    sheets.push(qrSheet, unlinkSheet)
   }
 
   // Orden de entrada escalonada.
   ;[...screen.children].forEach((child, i) => (child as HTMLElement).style.setProperty('--i', String(i)))
-  root.append(screen, ...sheets)
+  root.append(screen, ...sheets.map((sheet) => sheet.el))
 
-  return () => root.replaceChildren()
+  return () => {
+    // Antes de quitarlas: cerradas, sueltan su escucha de Escape en el documento.
+    for (const sheet of sheets) sheet.close()
+    root.replaceChildren()
+  }
 }
