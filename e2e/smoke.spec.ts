@@ -16,6 +16,9 @@ test('un dispositivo nuevo enseña "Cámara" y "Ver" y no habla de "casa"', asyn
   await expect(button(page, T['botón cámara'])).toBeVisible()
   await expect(button(page, T['botón ver'])).toBeVisible()
   await expect(page.locator('#app')).not.toContainText(/casa/i)
+  // "Ver" va primero: es lo que se abre cada noche.
+  const top = async (name: string) => (await button(page, name).boundingBox())!.y
+  expect(await top(T['botón ver'])).toBeLessThan(await top(T['botón cámara']))
   // Sin código, nada que compartir ni que desvincular.
   await expect(button(page, T['botón qr'])).toHaveCount(0)
   await expect(button(page, T['botón desvincular'])).toHaveCount(0)
@@ -122,18 +125,97 @@ test('modo=ver con un código inválido o sin código deja en el inicio', async 
   expect(await storedCode(page)).toBeNull()
 })
 
-test('desvincular borra el código y vuelve al inicio sin código', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
-  page.once('dialog', (d) => {
-    expect(d.message()).toBe(T['desvincular confirmar'])
-    void d.accept()
+test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código y "Desvincular" lo borra', async ({ page }) => {
+  const code = generateCode()
+  await page.goto(`/#casa=${code}`)
+  // Ya no hay confirm() del navegador: si saliera, la prueba falla.
+  page.on('dialog', (d) => {
+    throw new Error(`diálogo del navegador inesperado: ${d.message()}`)
   })
+  const sheet = page.getByRole('dialog', { name: T['desvincular título'] })
+  await expect(sheet).toHaveCount(0)
   await button(page, T['botón desvincular']).click()
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toContainText(T['desvincular título'])
+  await expect(sheet).toContainText(T['desvincular confirmar'])
+  await sheet.getByRole('button', { name: T['cancelar'], exact: true }).click()
+  await expect(sheet).toBeHidden()
+  expect(await storedCode(page)).toBe(code)
+  await expect(button(page, T['botón qr'])).toBeVisible()
+
+  await button(page, T['botón desvincular']).click()
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('button', { name: T['botón desvincular'], exact: true }).click()
   await expect(button(page, T['botón desvincular'])).toHaveCount(0)
   await expect(button(page, T['botón qr'])).toHaveCount(0)
   expect(await storedCode(page)).toBeNull()
   await button(page, T['botón ver']).click()
   await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
+})
+
+test('en el inicio, "Añadir otro móvil" abre el QR en una hoja; tocar fuera la cierra sin pulsar lo de debajo', async ({ page }) => {
+  const code = generateCode()
+  await page.goto(`/#casa=${code}`)
+  const sheet = page.getByRole('dialog', { name: T['qr título'] })
+  await expect(sheet).toHaveCount(0)
+  // Dónde está "Ver": la hoja abierta lo tapa con el fondo oscurecido.
+  const under = (await button(page, T['botón ver']).boundingBox())!
+  await button(page, T['botón qr']).click()
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByText(T['qr escanear'])).toBeVisible()
+  expect(await sheet.locator('canvas').getAttribute('data-url')).toBe(shareUrl(page.url(), code))
+  // "Cerrar" la cierra.
+  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await expect(sheet).toBeHidden()
+  // Un toque fuera de la hoja, justo encima de "Ver", la cierra y no abre el espectador.
+  await button(page, T['botón qr']).click()
+  await expect(sheet).toBeVisible()
+  await page.mouse.click(under.x + under.width / 2, under.y + under.height / 2)
+  await expect(sheet).toBeHidden()
+  await page.waitForTimeout(300)
+  await expect(button(page, T['ver inicio'])).toHaveCount(0)
+  await expect(page.locator('video')).toHaveCount(0)
+  await expect(button(page, T['botón ver'])).toBeVisible()
+})
+
+test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta rótulos', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
+  try {
+    const page = await context.newPage()
+    const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    // Botones visibles cuyo texto no cabe (recortado o desbordado).
+    const clipped = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('button')]
+          .filter((b) => b.getClientRects().length > 0 && !b.closest('[hidden]'))
+          .filter((b) => b.scrollWidth > b.clientWidth + 1)
+          .map((b) => b.textContent),
+      )
+    await page.goto('/')
+    await expect(button(page, T['botón ver'])).toBeVisible()
+    await button(page, T['botón ver']).click()
+    await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
+    expect(await noSideScroll()).toBe(true)
+    expect(await clipped()).toEqual([])
+
+    // Desde otra página: si no, cambiar solo el fragmento no vuelve a cargar la web.
+    await page.goto('about:blank')
+    await page.goto(`/#casa=${generateCode()}`)
+    await expect(button(page, T['botón desvincular'])).toBeVisible()
+    expect(await noSideScroll()).toBe(true)
+    expect(await clipped()).toEqual([])
+    await button(page, T['botón qr']).click()
+    await expect(page.getByRole('dialog', { name: T['qr título'] })).toBeVisible()
+    expect(await noSideScroll()).toBe(true)
+    expect(await clipped()).toEqual([])
+    await page.getByRole('button', { name: T['cerrar'], exact: true }).click()
+    await button(page, T['botón desvincular']).click()
+    await expect(page.getByRole('dialog', { name: T['desvincular título'] })).toBeVisible()
+    expect(await noSideScroll()).toBe(true)
+    expect(await clipped()).toEqual([])
+  } finally {
+    await context.close()
+  }
 })
 
 test('con el enlace del QR, un dispositivo nuevo ve a otro recién estrenado como cámara', async ({ browser }) => {

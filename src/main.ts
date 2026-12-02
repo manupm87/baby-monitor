@@ -1,5 +1,8 @@
 // Lo primero: lo que le falta a Safari de iOS 16.4–17.3 para que Trystero funcione.
 import './polyfills'
+// Fuentes empaquetadas con la web (nada se carga de fuera): Fraunces para títulos, Figtree para el resto.
+import '@fontsource-variable/fraunces'
+import '@fontsource-variable/figtree'
 import './style.css'
 import { mountCamera } from './camera/screen'
 import { codeFromHash, modeFromHash, resolveCode } from './house'
