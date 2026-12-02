@@ -131,7 +131,8 @@ svg.icon {
     color 0.25s var(--ease);
 }
 
-button:active:not(:disabled) {
+/* Se hunde al pulsarlo. Sin especificidad: una clase que mueva el botón con `transform` manda. */
+:where(button:active:not(:disabled)) {
   transform: scale(0.97);
 }
 
@@ -556,23 +557,26 @@ video {
   color: var(--muted);
 }
 
-/* La media luna ámbar con su resplandor. El recorte es un círculo del color del fondo. */
+/* La media luna ámbar con su resplandor, la misma figura que el favicon: el disco se recorta con una
+   máscara (no se tapa con otro disco del color del fondo, que sobre el resplandor parecía un eclipse) y
+   el resplandor sigue la forma de la luna. */
 .mark {
   position: relative;
   width: 54px;
   height: 54px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 36px 4px color-mix(in srgb, var(--accent) 45%, transparent);
-  animation: glow 4s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent))
+    drop-shadow(0 0 22px color-mix(in srgb, var(--accent) 40%, transparent));
+  animation: mark-glow 4s ease-in-out infinite;
 }
 
-.mark::after {
+.mark::before {
   content: '';
   position: absolute;
-  inset: -9px -9px 9px 13px;
+  inset: 0;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--accent);
+  -webkit-mask: radial-gradient(22px 24px at 40px 15px, transparent 98%, #000 100%);
+  mask: radial-gradient(22px 24px at 40px 15px, transparent 98%, #000 100%);
 }
 
 .mode {
@@ -861,9 +865,10 @@ canvas.qr {
   }
 }
 
-@keyframes glow {
+@keyframes mark-glow {
   50% {
-    box-shadow: 0 0 52px 10px color-mix(in srgb, var(--accent) 55%, transparent);
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 70%, transparent))
+      drop-shadow(0 0 30px color-mix(in srgb, var(--accent) 50%, transparent));
   }
 }
 
