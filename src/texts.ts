@@ -10,6 +10,21 @@ export const T = {
   'cámara descripción': 'Este móvil se queda con el bebé',
   'botón qr': 'Añadir otro móvil',
   'botón desvincular': 'Desvincular',
+  'pasos nombre': 'Cómo empezar',
+  'paso 1': 'Deja un móvil con el bebé y pulsa «Cámara».',
+  'paso 2': 'Con el otro móvil, escanea el QR que aparece.',
+  'paso 3': 'Los dos en la misma wifi; el de la cámara, enchufado.',
+  'ayuda enlace': '¿Cómo funciona?',
+  'ayuda título': 'Cómo funciona',
+  'ayuda cámara':
+    'El móvil cámara se queda con el bebé, enchufado y con esta página abierta. La pantalla se oscurece sola y sigue grabando: no lo bloquees ni cambies de app.',
+  'ayuda ver':
+    'Los demás móviles miran y escuchan en «Ver». Para añadir uno, escanea el QR de «Añadir otro móvil» o envíale el enlace.',
+  'ayuda alarma':
+    'Si se pierde la señal o el sonido, el móvil que mira se pone en rojo y suena un timbre. Déjalo también con la página abierta.',
+  'ayuda red':
+    'El vídeo y el sonido van directos de un móvil a otro por tu wifi; internet solo se usa para que se encuentren. Las redes de invitados no sirven.',
+  'ayuda aviso': 'Es un apoyo: no sustituye a estar pendiente del bebé.',
   'inicio sin vincular':
     'Este móvil aún no está vinculado. Pulsa «Cámara» en el móvil que va a grabar y escanea su código QR con este.',
   'vincular título': 'Vincula este dispositivo',
@@ -44,6 +59,7 @@ export const T = {
   'sin wake lock': 'Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes.',
   'ver inicio': 'Toca para ver',
   'ver inicio ayuda': 'Hace falta un toque para que suene.',
+  'ver inicio aviso': 'Si se pierde la señal, este móvil suena y se pone en rojo.',
   'ver buscando': 'Buscando la cámara…',
   'ver directo': 'En directo',
   'ver sin señal': 'Sin señal',

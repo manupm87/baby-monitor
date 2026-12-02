@@ -49,7 +49,10 @@ export const mountViewer: Screen = (root, { code, go }) => {
   net.setAttribute('aria-expanded', 'false')
 
   const tap = h('button', { type: 'button', className: 'tap' }, icon('eye'), h('span', { textContent: T['ver inicio'] }))
-  const tapBox = h('div', { className: 'tap-box' }, tap, h('p', { className: 'tap-help', textContent: T['ver inicio ayuda'] }))
+  // El aviso de la alarma, solo hasta el primer toque: se quita para siempre al pulsar (no vuelve con el
+  // botón, ni en la capa roja).
+  const tapNote = h('p', { className: 'tap-help tap-note', textContent: T['ver inicio aviso'] })
+  const tapBox = h('div', { className: 'tap-box' }, tap, h('p', { className: 'tap-help', textContent: T['ver inicio ayuda'] }), tapNote)
   const rings = h('div', { className: 'feed-wait' }, h('span', { className: 'ring' }), h('span', { className: 'ring' }), h('span', { className: 'ring' }), icon('moon'))
   rings.setAttribute('aria-hidden', 'true')
 
@@ -513,6 +516,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
 
   tap.onclick = () => {
     tapBox.hidden = true
+    tapNote.remove()
     unlockAudio()
     if (keeper.supported && !keeper.held) void keeper.acquire()
     blocked = false // que el próximo render() no vuelva a enseñar el botón mientras play() decide

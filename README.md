@@ -56,7 +56,7 @@ Con el móvil bloqueado, iOS puede suspender la página: entonces ni reintenta n
 En el móvil espectador bloqueado, los botones de reproducir y pausar de la pantalla de bloqueo deberían volver a poner el sonido (no se puede pausar al bebé por accidente). Falta comprobarlo en un iPhone de verdad.
 
 En el móvil cámara, el botón de volver (la flecha arriba a la izquierda) deja de grabar. Para añadir más dispositivos mientras graba, pulsa "Añadir" en esa misma pantalla. "Cerrar" o un toque fuera cierran el QR. La grabación no se para.
-En un dispositivo que aún no está vinculado, "Ver" dice "Antes, escanea el QR del móvil cámara"; al pulsarlo no abre el espectador: una hoja lo explica y deja pegar el enlace. Si el enlace no vale, lo dice y no guarda nada.
+En un dispositivo que aún no está vinculado, el inicio enseña tres pasos para empezar y "Ver" dice "Antes, escanea el QR del móvil cámara"; al pulsarlo no abre el espectador: una hoja lo explica y deja pegar el enlace. Si el enlace no vale, lo dice y no guarda nada.
 "Girar" (cambiar cámara) pasa de la cámara trasera a la delantera y al revés. Mientras arranca la otra cámara, los espectadores pueden pitar un par de segundos.
 En el móvil cámara, "Detalles técnicos" (plegado, bajo los botones) tiene la línea "Controles de cámara: …", que dice qué ajustes ofrece su cámara (por ejemplo frameRate y su rango). Sirve para saber cuánto puede hacer el modo noche.
 
@@ -76,7 +76,7 @@ Al tocarla sale la línea de diagnóstico, por ejemplo "Ruta: host → host · s
 Si la oculta, dice "sin comprobar".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
-El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de inicio, abajo del todo, "Desvincular" pide confirmación y borra su código de emparejamiento; después hay que volver a escanear el QR.
+El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de inicio, abajo del todo, "¿Cómo funciona?" lo explica en una hoja y "Desvincular" pide confirmación y borra su código de emparejamiento; después hay que volver a escanear el QR.
 
 ## Requisitos
 

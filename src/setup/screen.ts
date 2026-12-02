@@ -91,9 +91,47 @@ function createLinkSheet(link: (code: string) => void): Sheet {
   }
 }
 
+// Los tres pasos para empezar, en un dispositivo sin vincular: un pie de las tarjetas, no otra tarjeta.
+// El número redondo es decoración (la lista ya va numerada para un lector de pantalla). `role="list"`
+// porque Safari quita la semántica de lista a una lista sin viñetas.
+function stepsList(): HTMLElement {
+  const items = (['paso 1', 'paso 2', 'paso 3'] as const).map((key, i) => {
+    const n = h('span', { className: 'step-n', textContent: String(i + 1) })
+    n.setAttribute('aria-hidden', 'true')
+    return h('li', { className: 'step' }, n, h('span', { textContent: T[key] }))
+  })
+  const list = h('ol', { className: 'steps' }, ...items)
+  list.setAttribute('role', 'list')
+  list.setAttribute('aria-label', T['pasos nombre'])
+  return list
+}
+
+// "¿Cómo funciona?": cada pieza con su icono (decoración), el aviso de que es un apoyo y "Cerrar".
+function createHelpSheet(): Sheet {
+  const rows: [IconName, keyof typeof T][] = [
+    ['camera', 'ayuda cámara'],
+    ['eye', 'ayuda ver'],
+    ['no-signal', 'ayuda alarma'],
+    ['shield', 'ayuda red'],
+  ]
+  const list = h(
+    'ul',
+    { className: 'help-list' },
+    ...rows.map(([glyph, key]) => h('li', { className: 'help-row' }, icon(glyph), h('p', { textContent: T[key] }))),
+  )
+  list.setAttribute('role', 'list')
+  const close = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
+  const sheet = createSheet({
+    title: T['ayuda título'],
+    content: [list, h('p', { className: 'sheet-text sheet-note', textContent: T['ayuda aviso'] }), h('div', { className: 'sheet-actions' }, close)],
+  })
+  close.onclick = () => sheet.close()
+  return sheet
+}
+
 // Inicio: "Ver" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Ver"
-// abre una hoja que explica cómo vincular este dispositivo y deja pegar el enlace. Con código, además el
-// QR y "Desvincular" al pie.
+// abre una hoja que explica cómo vincular este dispositivo y deja pegar el enlace, y encima de las tarjetas
+// van los tres pasos. Al pie, siempre "¿Cómo funciona?"; con código, entre el QR y "Desvincular".
 // La tarjeta de acento es la que toca usar: "Ver" si el dispositivo está vinculado, "Cámara" si no.
 export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstViewer, forget }: SetupDeps): () => void {
   const mark = h('div', { className: 'mark' })
@@ -115,9 +153,13 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
     firstCamera(fresh)
   }
 
-  const screen = h('div', { className: 'screen setup' }, brand, viewer, camera)
+  // Sin código, los tres pasos entre la marca y las tarjetas.
+  const screen = h('div', { className: 'screen setup' }, brand, ...(code ? [] : [stepsList()]), viewer, camera)
   // Las hojas van al lado de la pantalla, no dentro: abiertas, la pantalla entera queda inerte.
-  const sheets: Sheet[] = []
+  const helpSheet = createHelpSheet()
+  const help = h('button', { type: 'button', className: 'link', textContent: T['ayuda enlace'] })
+  help.onclick = () => helpSheet.open()
+  const sheets: Sheet[] = [helpSheet]
 
   if (code) viewer.onclick = () => go('viewer')
   else {
@@ -152,9 +194,9 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
     const unlink = h('button', { type: 'button', className: 'link', textContent: T['botón desvincular'] })
     share.onclick = () => qrSheet.open()
     unlink.onclick = () => unlinkSheet.open()
-    screen.append(h('footer', { className: 'setup-foot' }, share, unlink))
+    screen.append(h('footer', { className: 'setup-foot' }, share, help, unlink))
     sheets.push(qrSheet, unlinkSheet)
-  }
+  } else screen.append(h('footer', { className: 'setup-foot' }, help))
 
   // Orden de entrada escalonada.
   ;[...screen.children].forEach((child, i) => (child as HTMLElement).style.setProperty('--i', String(i)))

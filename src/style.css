@@ -749,12 +749,67 @@ input[type='range'] {
   }
 }
 
+/* Los tres pasos sin vincular: un pie de las tarjetas, en texto tenue, sin caja. */
+.steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.step-n {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Hasta tres enlaces: no caben en una línea de un móvil, así que cada línea va centrada (y sin vincular,
+   "¿Cómo funciona?" solo, también). */
 .setup-foot {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
+  justify-content: center;
+  gap: 0 20px;
   margin-top: 6px;
+}
+
+/* "¿Cómo funciona?": filas de icono y texto, alineadas a la izquierda dentro de la hoja. */
+.help-list {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.help-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  font-size: 0.95rem;
+}
+
+.help-row svg.icon {
+  color: var(--accent);
 }
 
 /* Líneas de diagnóstico ("Ruta: …", "Captura: …", "Controles de cámara: …"). */
@@ -931,6 +986,14 @@ input[type='range'] {
   font-size: 0.9rem;
   opacity: 0.85;
   text-shadow: 0 1px 10px rgb(0 0 0 / 0.9); /* se lee también sobre la imagen */
+}
+
+/* El aviso de la alarma antes del primer toque: pegado a la ayuda y más tenue que ella. */
+.tap-note {
+  margin-top: -8px;
+  font-size: 0.85rem;
+  opacity: 0.7;
+  text-wrap: balance;
 }
 
 /* Vídeo corto (apaisado en un móvil estrecho): el botón se encoge y el texto de ayuda se va. */

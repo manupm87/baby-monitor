@@ -96,6 +96,79 @@ test('"Ver" dice qué hace falta solo mientras el dispositivo no está vinculado
   await expect(page.getByText(T['ver descripción sin vincular'])).toHaveCount(0)
 })
 
+// Los tres pasos para empezar, solo sin vincular; "¿Cómo funciona?" siempre, en el pie.
+const steps = (page: Page) => page.getByRole('list', { name: T['pasos nombre'] })
+const helpSheet = (page: Page) => page.getByRole('dialog', { name: T['ayuda título'] })
+
+test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin "Añadir otro móvil" ni "Desvincular"', async ({ page }) => {
+  await page.goto('/')
+  await expect(steps(page)).toBeVisible()
+  await expect(steps(page).getByRole('listitem')).toContainText([T['paso 1'], T['paso 2'], T['paso 3']])
+  await expect(steps(page).getByRole('listitem')).toHaveCount(3)
+  await expect(button(page, T['ayuda enlace'])).toBeVisible()
+  await expect(button(page, T['botón qr'])).toHaveCount(0)
+  await expect(button(page, T['botón desvincular'])).toHaveCount(0)
+  // Los pasos van entre la marca y las tarjetas.
+  const top = async (l: ReturnType<typeof button>) => (await l.boundingBox())!.y
+  expect(await top(steps(page))).toBeLessThan(await top(button(page, T['botón ver'])))
+})
+
+test('vinculado, el inicio no enseña los pasos; el pie tiene "Añadir otro móvil", "¿Cómo funciona?" y "Desvincular"', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  await expect(button(page, T['botón ver'])).toBeVisible()
+  await expect(steps(page)).toHaveCount(0)
+  for (const name of [T['botón qr'], T['ayuda enlace'], T['botón desvincular']]) await expect(button(page, name)).toBeVisible()
+  const foot = page.locator('.setup-foot button')
+  await expect(foot).toHaveText([T['botón qr'], T['ayuda enlace'], T['botón desvincular']])
+})
+
+test('"¿Cómo funciona?" abre una hoja que lo explica; "Cerrar" y Escape la cierran', async ({ page }) => {
+  await page.goto('/')
+  const sheet = helpSheet(page)
+  await expect(sheet).toHaveCount(0)
+  await button(page, T['ayuda enlace']).click()
+  await expect(sheet).toBeVisible()
+  for (const key of ['ayuda cámara', 'ayuda ver', 'ayuda alarma', 'ayuda red', 'ayuda aviso'] as const)
+    await expect(sheet.getByText(T[key], { exact: true })).toBeVisible()
+  await expect(sheet.getByRole('listitem')).toHaveCount(4)
+  // "Cerrar" la cierra y, sin esperar a que acabe la salida, las tarjetas de detrás funcionan.
+  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await button(page, T['botón ver']).click({ timeout: 150 })
+  await expect(linkSheet(page)).toBeVisible()
+  await expect(sheet).toBeHidden()
+  await linkSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await expect(linkSheet(page)).toBeHidden()
+  // Escape también.
+  await button(page, T['ayuda enlace']).click()
+  await expect(sheet).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(button(page, T['botón cámara'])).toBeVisible()
+  expect(await storedCode(page)).toBeNull()
+})
+
+test('en un móvil estrecho (320×568), la hoja de "¿Cómo funciona?" se desplaza y "Cerrar" se alcanza', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
+  try {
+    const page = await context.newPage()
+    await page.goto(`/#casa=${generateCode()}`)
+    const help = button(page, T['ayuda enlace'])
+    await help.scrollIntoViewIfNeeded()
+    await help.click()
+    const sheet = helpSheet(page)
+    await expect(sheet).toBeVisible()
+    expect(await noSideScrollOf(page)).toBe(true)
+    expect(await clippedLabels(page)).toEqual([])
+    const close = sheet.getByRole('button', { name: T['cerrar'], exact: true })
+    await close.scrollIntoViewIfNeeded()
+    await expect(close).toBeInViewport({ ratio: 1 })
+    await close.click()
+    await expect(sheet).toBeHidden()
+  } finally {
+    await context.close()
+  }
+})
+
 test('pegar en "Ver" el enlace de una cámara que graba vincula el dispositivo y llega a "En directo"', async ({ browser }) => {
   const cameraContext = await browser.newContext()
   const viewerContext = await browser.newContext()
@@ -574,6 +647,14 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
     const clipped = () => clippedLabels(page)
     await page.goto('/')
     await expect(button(page, T['botón ver'])).toBeVisible()
+    // Sin vincular, con los pasos: nada de lado, y todo se alcanza desplazando #app.
+    await expect(steps(page)).toBeVisible()
+    expect(await noSideScroll()).toBe(true)
+    expect(await clipped()).toEqual([])
+    for (const target of [steps(page), button(page, T['botón ver']), button(page, T['botón cámara']), button(page, T['ayuda enlace'])]) {
+      await target.scrollIntoViewIfNeeded()
+      await expect(target).toBeInViewport({ ratio: 1 })
+    }
     await button(page, T['botón ver']).click()
     await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
     expect(await noSideScroll()).toBe(true)
@@ -585,6 +666,11 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
     await expect(button(page, T['botón desvincular'])).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
+    // El pie (tres enlaces) puede partirse en dos líneas, pero no salirse.
+    for (const name of [T['botón qr'], T['ayuda enlace'], T['botón desvincular']]) {
+      await button(page, name).scrollIntoViewIfNeeded()
+      await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+    }
     await button(page, T['botón qr']).click()
     await expect(page.getByRole('dialog', { name: T['qr título'] })).toBeVisible()
     expect(await noSideScroll()).toBe(true)
@@ -741,6 +827,18 @@ test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browse
   })
 })
 
+test('antes del primer "Toca para ver", una línea avisa de que este móvil suena si se pierde la señal', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  await button(page, T['botón ver']).click()
+  const tap = button(page, T['ver inicio'])
+  await expect(tap).toBeVisible()
+  await expect(page.getByText(T['ver inicio ayuda'], { exact: true })).toBeVisible()
+  await expect(page.getByText(T['ver inicio aviso'], { exact: true })).toBeVisible()
+  await tap.click()
+  await expect(tap).toBeHidden()
+  await expect(page.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
+})
+
 test('el vídeo no se recorta y el espectador cabe en un móvil estrecho y apaisado', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     await expectVideo(p)
@@ -828,6 +926,7 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
         throw await p.failure('B no vuelve a mostrar "Toca para ver" tras el play() rechazado.')
       }
       await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
+      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
       await button(p.viewer, T['ver inicio']).click()
       await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
       await expect(button(p.viewer, T['ver inicio'])).toBeHidden()
@@ -926,6 +1025,8 @@ test('si el sistema pausa el audio, deja de decir "En directo" y un toque lo rea
       await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
       await expect(p.viewer.getByText(T['ver buscando'])).toHaveCount(0)
       await expect(button(p.viewer, T['ver inicio'])).toBeVisible()
+      // El aviso de la primera vez no vuelve con el botón.
+      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
       expect(await p.viewer.evaluate(() => document.querySelector('video')!.paused)).toBe(false)
       await blockAudioPlay(p.viewer, false)
       await button(p.viewer, T['ver inicio']).click()
@@ -1195,6 +1296,8 @@ test('tras silenciar, otro motivo vuelve a abrir la capa roja y a sonar', async 
       expect(await oscillators(p.viewer)).toBe(1)
       const tap = button(p.viewer, T['ver inicio'])
       await expect(alarm.getByRole('button', { name: T['ver inicio'], exact: true })).toBeVisible()
+      // Ni en la capa roja sale el aviso de la primera vez.
+      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
       // La capa se desplaza desde arriba: subida del todo, el icono no queda cortado; bajada, el botón se alcanza.
       expect(
         await alarm.evaluate((el) => {
@@ -1212,6 +1315,7 @@ test('tras silenciar, otro motivo vuelve a abrir la capa roja y a sonar', async 
       await expect(alarm).toHaveClass(/alarm-banner/)
       await p.viewer.setViewportSize({ width: 320, height: 568 })
       await expect(tap).toBeVisible()
+      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
       const [bannerBox, tapBox] = [(await alarm.boundingBox())!, (await tap.boundingBox())!]
       const apart =
         tapBox.y >= bannerBox.y + bannerBox.height ||
