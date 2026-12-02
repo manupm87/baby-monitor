@@ -1,14 +1,16 @@
-// Controles del espectador bajo el vídeo: nivel de ruido, brillo y modo noche.
-// La pantalla los crea, les pasa el audio y los latidos de la cámara, y los suelta con dispose().
+// Bandeja del espectador bajo el vídeo: barras de sonido, modo noche y brillo.
+// La pantalla la crea, le pasa el audio y los latidos de la cámara, y la suelta con dispose().
 
 import { h } from '../screen'
 import { T } from '../texts'
-import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, PeakHold, attachMeter, parseBrightness, videoFilter } from './meter'
+import { icon } from '../ui/icons'
+import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, HISTORY_SLOTS, LevelHistory, attachMeter, parseBrightness, videoFilter } from './meter'
 import { NightView } from './nightview'
 
 const BRIGHTNESS_KEY = 'bm.brillo'
 const BRIGHTNESS_STEP = 10
 const NIGHT_BRIGHTNESS = 200 // al encenderse el modo noche, el brillo sube al menos hasta aquí
+const BAR_FLOOR = 0.08 // una barra en silencio se ve como un punto, no desaparece
 
 export type Comforts = {
   readonly el: HTMLElement
@@ -38,15 +40,22 @@ const store = (value: number) => {
   }
 }
 
-export function createComforts(video: HTMLVideoElement, sendNight: (on: boolean) => void, now: () => number): Comforts {
-  const level = h('div', { className: 'meter-level' })
-  const peakMark = h('div', { className: 'meter-peak' })
-  const bar = h('div', { className: 'meter' }, level, peakMark)
-  bar.setAttribute('role', 'meter')
-  bar.setAttribute('aria-label', T['nivel de ruido'])
-  bar.setAttribute('aria-valuemin', '0')
-  bar.setAttribute('aria-valuemax', '100')
-  bar.setAttribute('aria-valuenow', '0')
+// `glow`: el elemento cuyo halo sigue el nivel de sonido (la tarjeta del vídeo, por `--lvl`).
+export function createComforts(
+  video: HTMLVideoElement,
+  glow: HTMLElement,
+  sendNight: (on: boolean) => void,
+  now: () => number,
+): Comforts {
+  const bars = Array.from({ length: HISTORY_SLOTS }, () => h('i'))
+  const meter = h('div', { className: 'bars' }, ...bars)
+  meter.setAttribute('role', 'meter')
+  meter.setAttribute('aria-label', T['nivel de ruido'])
+  meter.setAttribute('aria-valuemin', '0')
+  meter.setAttribute('aria-valuemax', '100')
+  meter.setAttribute('aria-valuenow', '0')
+  const caption = h('span', { className: 'sound-cap', textContent: T['sonido'] })
+  caption.setAttribute('aria-hidden', 'true') // el medidor ya lleva su nombre
 
   const slider = h('input', {
     type: 'range',
@@ -54,37 +63,49 @@ export function createComforts(video: HTMLVideoElement, sendNight: (on: boolean)
     max: String(BRIGHTNESS_MAX),
     step: String(BRIGHTNESS_STEP),
   })
+  slider.setAttribute('aria-label', T['brillo'])
   slider.value = String(parseBrightness(readStored()))
 
-  const nightButton = h('button', { type: 'button', textContent: T['botón noche'] })
+  const nightButton = h('button', { type: 'button', className: 'switch' }, h('span', { className: 'switch-knob' }, icon('moon')), T['botón noche'])
   const nightLabel = h('p', { className: 'night-label' })
-  const nightWarn = h('p', { className: 'warn', textContent: T['noche no admitido'], hidden: true })
+  const nightWarn = h('p', { className: 'tray-warn', textContent: T['noche no admitido'], hidden: true })
 
   const el = h(
     'div',
-    { className: 'comforts' },
-    h('p', { className: 'meter-title', textContent: T['nivel de ruido'] }),
-    bar,
-    h('label', { className: 'brightness' }, T['brillo'], slider),
-    nightButton,
+    { className: 'tray viewer-tray' },
+    h('div', { className: 'sound' }, caption, meter),
+    h('div', { className: 'tray-row' }, nightButton, h('label', { className: 'bright' }, icon('sun'), slider)),
     nightLabel,
     nightWarn,
   )
 
   const view = new NightView(now)
-  let peak = new PeakHold()
+  let levels = new LevelHistory(HISTORY_SLOTS)
   let source: { ctx: AudioContext; stream: MediaStream; detach: () => void } | null = null
 
-  const showLevel = (value: number, top: number) => {
-    level.style.width = `${Math.round(value * 100)}%`
-    peakMark.style.left = `${Math.round(top * 100)}%`
-    bar.setAttribute('aria-valuenow', String(Math.round(value * 100)))
+  // Las barras solo cambian de escala (transform); el halo, solo de opacidad (por `--lvl`).
+  const showLevels = (current: number, recent: readonly number[]) => {
+    recent.forEach((value, i) => {
+      const bar = bars[i]
+      bar.dataset.level = value.toFixed(2)
+      bar.style.transform = `scaleY(${Math.max(BAR_FLOOR, value).toFixed(3)})`
+    })
+    meter.setAttribute('aria-valuenow', String(Math.round(current * 100)))
+    glow.style.setProperty('--lvl', current.toFixed(3))
   }
 
   const brightness = () => parseBrightness(slider.value)
 
+  let shownNight = false
   const render = () => {
     video.style.filter = videoFilter(brightness(), view.on)
+    if (view.on !== shownNight) {
+      // Fundido al cambiar el modo noche: se reinicia la animación de la imagen.
+      shownNight = view.on
+      video.classList.remove('night-fade')
+      void video.offsetWidth
+      video.classList.add('night-fade')
+    }
     nightButton.setAttribute('aria-pressed', String(view.on))
     nightLabel.textContent = T[view.on ? 'noche activado' : 'noche desactivado']
     nightWarn.hidden = !view.unsupported
@@ -104,9 +125,11 @@ export function createComforts(video: HTMLVideoElement, sendNight: (on: boolean)
   const detach = () => {
     source?.detach()
     source = null
-    peak = new PeakHold() // el pico de otro stream no cuenta
-    showLevel(0, 0)
+    levels = new LevelHistory(HISTORY_SLOTS) // el sonido de otro stream no cuenta
+    showLevels(0, bars.map(() => 0))
   }
+
+  showLevels(0, bars.map(() => 0))
 
   return {
     el,
@@ -115,10 +138,10 @@ export function createComforts(video: HTMLVideoElement, sendNight: (on: boolean)
       detach()
       if (!ctx || !stream || stream.getAudioTracks().length === 0) return
       try {
-        const off = attachMeter(ctx, stream, (value) => showLevel(value, peak.push(value, now())))
+        const off = attachMeter(ctx, stream, (value) => showLevels(value, levels.push(value, now())))
         source = { ctx, stream, detach: off }
       } catch (err) {
-        // Sin barra de ruido, pero el sonido sigue por el <audio>.
+        // Sin barras de sonido, pero el sonido sigue por el <audio>.
         console.warn('No se pudo medir el nivel de ruido', err)
       }
     },

@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { STALL_MS } from '../src/camera/watchdog'
+import { routeBadge } from '../src/diag'
 import { STORAGE_KEY, generateCode, isValidCode, shareUrl } from '../src/house'
 import { isLanCandidate } from '../src/lan'
 import { T, fill } from '../src/texts'
@@ -10,6 +11,16 @@ const DIM_AFTER_MS = 10_000
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 const storedCode = (page: Page) => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
+
+const noSideScrollOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+// Botones visibles cuyo texto no cabe (recortado o desbordado).
+const clippedButtons = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('button')]
+      .filter((b) => b.getClientRects().length > 0 && !b.closest('[hidden]'))
+      .filter((b) => b.scrollWidth > b.clientWidth + 1)
+      .map((b) => b.textContent),
+  )
 
 test('un dispositivo nuevo enseña "Cámara" y "Ver" y no habla de "casa"', async ({ page }) => {
   await page.goto('/')
@@ -182,15 +193,8 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {
     const page = await context.newPage()
-    const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-    // Botones visibles cuyo texto no cabe (recortado o desbordado).
-    const clipped = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('button')]
-          .filter((b) => b.getClientRects().length > 0 && !b.closest('[hidden]'))
-          .filter((b) => b.scrollWidth > b.clientWidth + 1)
-          .map((b) => b.textContent),
-      )
+    const noSideScroll = () => noSideScrollOf(page)
+    const clipped = () => clippedButtons(page)
     await page.goto('/')
     await expect(button(page, T['botón ver'])).toBeVisible()
     await button(page, T['botón ver']).click()
@@ -310,23 +314,36 @@ test('un espectador ve a la cámara', async ({ browser }, testInfo) => {
       await expectVideo(p)
       // Con direcciones IP visibles, la ruta se comprueba; con nombres mDNS (".local") el navegador las
       // oculta en las estadísticas y la línea dice "sin comprobar".
-      const verdict = testInfo.project.name === 'chromium-mdns' ? 'sin comprobar' : 'solo red local'
+      const mdns = testInfo.project.name === 'chromium-mdns'
+      const verdict = mdns ? 'sin comprobar' : 'solo red local'
       try {
         await expect(p.viewer.locator('.diag')).toContainText(verdict, { timeout: 15_000 })
         await expect(p.viewer.locator('.diag')).not.toContainText('NO es solo red local')
       } catch {
         throw await p.failure(`La línea de diagnóstico de B no dice "${verdict}".`)
       }
+      // Sobre el vídeo, la píldora de red lo dice en corto; la línea "Ruta: …" sale al tocarla.
+      const net = p.viewer.locator('.net')
+      await expect(net).toBeVisible()
+      await expect(net).toHaveText(T[routeBadge(mdns ? null : true).key])
+      await expect(p.viewer.locator('.diag')).toBeHidden()
+      await net.click()
+      await expect(p.viewer.locator('.diag')).toBeVisible()
+      await expect(p.viewer.locator('.diag')).toHaveText(/^Ruta: /)
+      await net.click()
+      await expect(p.viewer.locator('.diag')).toBeHidden()
       // A solo ofreció, y B solo aceptó, candidatos host de la red local.
       const remote = await p.viewer.evaluate(() => (window as unknown as { remoteCandidates: string[] }).remoteCandidates)
       expect(remote.length).toBeGreaterThan(0)
       expect(remote.filter((c) => !isLanCandidate(c))).toEqual([])
       testInfo.annotations.push({ type: 'candidatos de A en B', description: [...new Set(remote)].join(' | ') })
-      // La barra de ruido recoge el pitido del micro falso de Chromium. El pitido es corto: se mira la
-      // marca del pico (máximo de los últimos 10 s), no el nivel de este instante.
-      await expect(p.viewer.getByRole('meter', { name: T['nivel de ruido'] })).toBeVisible()
-      const peakLeft = () => p.viewer.locator('.meter-peak').evaluate((el) => parseFloat((el as HTMLElement).style.left) || 0)
-      await expect.poll(peakLeft, { timeout: 10_000 }).toBeGreaterThan(0)
+      // Las barras de sonido recogen el pitido del micro falso de Chromium. El pitido es corto: se mira el
+      // historial (cada barra, el máximo de su medio segundo), no el nivel de este instante.
+      const meter = p.viewer.getByRole('meter', { name: T['nivel de ruido'] })
+      await expect(meter).toBeVisible()
+      const loudest = () =>
+        meter.evaluate((el) => Math.max(...[...el.querySelectorAll('[data-level]')].map((bar) => Number(bar.getAttribute('data-level')))))
+      await expect.poll(loudest, { timeout: 10_000 }).toBeGreaterThan(0.2)
       // El brillo se aplica al vídeo y se recuerda.
       await p.viewer.getByLabel(T['brillo']).fill('250')
       expect(await p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)).toBe('brightness(2.5)')
@@ -344,6 +361,38 @@ test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browse
     await expect(button(p.viewer, T['botón cámara'])).toBeVisible()
     await expect(button(p.viewer, T['botón ver'])).toBeVisible()
     await expect(p.viewer.locator('video')).toHaveCount(0)
+  })
+})
+
+test('el vídeo no se recorta y el espectador cabe en un móvil estrecho y apaisado', async ({ browser }) => {
+  await withHouse(browser, async (p) => {
+    await expectVideo(p)
+    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+    // La caja del vídeo tiene la proporción del vídeo que llega (a 2 % como mucho).
+    const mismatch = () =>
+      p.viewer.evaluate(() => {
+        const video = document.querySelector('video')!
+        const box = video.getBoundingClientRect()
+        return Math.abs(box.width / box.height / (video.videoWidth / video.videoHeight) - 1)
+      })
+    await expect.poll(mismatch).toBeLessThan(0.02)
+
+    // Móvil estrecho: nada se desplaza de lado ni se corta.
+    await p.viewer.setViewportSize({ width: 320, height: 568 })
+    await expect(p.viewer.locator('video')).toBeVisible()
+    expect(await noSideScrollOf(p.viewer)).toBe(true)
+    expect(await clippedButtons(p.viewer)).toEqual([])
+    expect(await mismatch()).toBeLessThan(0.02)
+
+    // Móvil apaisado: el vídeo se ve, sin desplazamiento lateral, y la bandeja se alcanza.
+    await p.viewer.setViewportSize({ width: 844, height: 390 })
+    await expect(p.viewer.locator('video')).toBeInViewport()
+    expect(await noSideScrollOf(p.viewer)).toBe(true)
+    expect(await clippedButtons(p.viewer)).toEqual([])
+    expect(await mismatch()).toBeLessThan(0.02)
+    await button(p.viewer, T['botón noche']).scrollIntoViewIfNeeded()
+    await expect(button(p.viewer, T['botón noche'])).toBeInViewport()
+    await expect(p.viewer.getByLabel(T['brillo'])).toBeVisible()
   })
 })
 
@@ -638,16 +687,39 @@ test('cerrar la cámara dispara el aviso', async ({ browser }) => {
       try {
         await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible({ timeout: 15_000 })
       } catch {
-        throw await p.failure('B no muestra "SIN SEÑAL" en 15 s tras cerrar la cámara.')
+        throw await p.failure('B no muestra "Sin señal" en 15 s tras cerrar la cámara.')
       }
+      // La capa roja ocupa la pantalla y se puede usar al momento, con la animación aún en marcha.
+      const alarm = p.viewer.locator('.alarm')
+      await expect(alarm).toHaveClass(/alarm-full/)
+      const reason = await alarm.locator('.alarm-reason').innerText()
+      expect(reason.length).toBeGreaterThan(0)
+      await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
       await expect(button(p.viewer, T['botón alarma'])).toBeVisible()
       await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
+      await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
       expect(await oscillators(p.viewer)).toBe(1)
-      // Silenciar para el sonido pero mantiene el aviso.
+      // La apertura dura como mucho 400 ms (las ondas, que se repiten sin fin, no cuentan).
+      const reveal = await alarm.evaluate((el) =>
+        el.getAnimations({ subtree: true }).map((a) => Number(a.effect?.getComputedTiming().endTime)).filter(Number.isFinite),
+      )
+      expect(reveal.every((ms) => ms <= 400)).toBe(true)
+      // Silenciar para el sonido pero mantiene el aviso: la capa se recoge en una franja sobre el vídeo.
       await button(p.viewer, T['botón alarma']).click()
       await expect(button(p.viewer, T['botón alarma'])).toBeHidden()
-      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
       expect(await oscillators(p.viewer)).toBe(0)
+      await expect(alarm).not.toHaveClass(/alarm-full/)
+      await expect(alarm).toHaveClass(/alarm-banner/)
+      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
+      await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
+      await expect(alarm.getByText(T['alarma silenciada'], { exact: true })).toBeVisible()
+      const feed = p.viewer.locator('.feed')
+      await expect(feed).toBeVisible()
+      const [box, banner] = [(await feed.boundingBox())!, (await alarm.boundingBox())!]
+      expect(banner.y).toBeGreaterThanOrEqual(box.y - 1)
+      expect(banner.y + banner.height).toBeLessThanOrEqual(box.y + box.height + 1)
+      expect(banner.height).toBeLessThan(box.height)
+      await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
     },
     countOscillatorsAndBlockable,
   )

@@ -658,7 +658,7 @@ video {
   margin-top: 6px;
 }
 
-/* ——— Lo de las pantallas que aún no se han rehecho (cámara y espectador), con su significado de hoy ——— */
+/* ——— Lo de la pantalla que aún no se ha rehecho (cámara), con su significado de hoy ——— */
 
 button.secondary {
   align-self: flex-start;
@@ -671,7 +671,7 @@ button.secondary {
   font-size: 0.95rem;
 }
 
-.status {
+.status:not(.pill) {
   font-size: 1.2rem;
   font-weight: 600;
 }
@@ -736,98 +736,477 @@ canvas.qr {
   white-space: pre-line; /* el estado y, en otra línea, el diagnóstico de la captura */
 }
 
-/* Sin señal: toda la pantalla en rojo, con el aviso grande. */
-#app.no-signal {
+.night-label {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* ——— Ver ——— */
+
+.viewer {
+  gap: 14px;
+}
+
+.viewer-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Encima del vídeo: volver, estado y red. La fila se parte en dos si no cabe (móvil estrecho). */
+.feed-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.feed-top > * {
+  pointer-events: auto;
+}
+
+.feed-top .pill {
+  min-height: 34px;
+}
+
+.status {
+  white-space: normal;
+  padding-block: 6px;
+}
+
+/* Píldora de red: un botón que enseña u oculta la línea "Ruta: …". */
+.net {
+  margin-left: auto;
+  border: 0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.net.pill-alert {
   background: var(--alert);
 }
 
-#app.no-signal .warn,
-#app.no-signal .error,
-#app.no-signal .diag {
-  color: #fff;
+/* Sin imagen todavía: anillos que respiran en el hueco del vídeo. */
+.feed-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  color: var(--muted);
+  pointer-events: none;
 }
 
-.lost {
+.feed-wait > * {
+  grid-area: 1 / 1;
+}
+
+.ring {
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
+  animation: breathe 3.6s ease-in-out infinite;
+}
+
+.ring:nth-child(2) {
+  width: 68%;
+  opacity: 0.6;
+  animation-delay: 0.5s;
+}
+
+.ring:nth-child(3) {
+  width: 90%;
+  opacity: 0.32;
+  animation-delay: 1s;
+}
+
+.feed-wait svg.icon {
+  width: 30px;
+  height: 30px;
+  opacity: 0.7;
+}
+
+/* "Toca para ver": botón redondo con resplandor, en el hueco del vídeo o encima de él. */
+.tap-box {
+  position: absolute;
+  inset: 56px 12px 12px;
+  z-index: 2;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tap-box > * {
+  pointer-events: auto;
+}
+
+.tap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 132px;
+  height: 132px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.tap svg.icon {
+  width: 30px;
+  height: 30px;
+}
+
+/* El resplandor ya está difuminado; solo cambia su opacidad. */
+.tap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  box-shadow: 0 0 46px 10px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: tap-glow 2.8s ease-in-out infinite;
+}
+
+.tap-help {
+  max-width: 34ch;
+  color: #fff;
+  font-size: 0.9rem;
+  opacity: 0.85;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.9); /* se lee también sobre la imagen */
+}
+
+/* Vídeo corto (apaisado en un móvil estrecho): el botón se encoge y el texto de ayuda se va. */
+@media (max-width: 420px) {
+  .feed {
+    container-type: size;
+  }
+
+  .tap {
+    width: min(132px, 52cqh);
+    height: min(132px, 52cqh);
+    font-size: 0.9rem;
+  }
+
+  @container (max-height: 300px) {
+    .tap-help {
+      display: none;
+    }
+
+    .tap svg.icon {
+      display: none;
+    }
+  }
+}
+
+/* La imagen cambia con fundido al encender o apagar el modo noche. El filtro cambia al momento (es lo
+   que se aplica); lo que se anima es la opacidad del vídeo, que sale de casi negro. */
+.feed > video.night-fade {
+  animation: night-fade 0.6s var(--ease);
+}
+
+/* Bandeja: sonido, modo noche y brillo, y la ruta. */
+.sound {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.sound-cap {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+/* Historial del sonido: cada barra solo cambia de escala. */
+.bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+}
+
+.bars > i {
+  flex: 1;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  opacity: 0.9;
+  transform: scaleY(0.08);
+  transition: transform 0.12s linear;
+}
+
+.tray-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.bright {
+  flex: 1 1 140px;
+  display: flex;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.bright input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+}
+
+.viewer-tray .night-label {
+  font-size: 0.9rem;
+}
+
+.tray-warn {
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+
+.viewer-tray .diag {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  animation: fade-in 0.3s var(--ease) both;
+}
+
+/* Sin señal. Abierta, la capa roja ocupa la pantalla (va al lado de la `.screen`): el fondo rojo se abre
+   desde el centro en 350 ms, pero el texto y el botón están ahí desde el primer fotograma y la capa
+   toma los toques desde el principio. */
+#app.no-signal {
+  background: color-mix(in srgb, var(--alert) 16%, var(--bg));
+}
+
+.alarm {
   color: #fff;
 }
 
-.lost-title {
-  font-family: var(--font-display);
-  font-size: 2.5rem;
+.alarm-full {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow-y: auto;
+  padding: calc(28px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom))
+    calc(24px + env(safe-area-inset-left));
+  text-align: center;
+}
+
+.alarm-full::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--alert);
+  animation: alarm-open 0.35s var(--ease) backwards;
+}
+
+.alarm-text {
+  display: grid;
+  gap: 6px;
+}
+
+.alarm-title {
+  font-size: 2.6rem;
   font-weight: 700;
   line-height: 1;
 }
 
-.lost-reason {
-  font-size: 1.3rem;
+.alarm-reason {
+  max-width: 28ch;
+  font-size: 1.15rem;
+  line-height: 1.35;
+  opacity: 0.95;
 }
 
-.lost button {
+.alarm-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.alarm-icon svg.icon {
+  width: 42px;
+  height: 42px;
+}
+
+/* Ondas alrededor del icono. */
+.alarm-full .alarm-icon::before,
+.alarm-full .alarm-icon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.6);
+  animation: ripple 1.6s ease-out infinite;
+}
+
+.alarm-full .alarm-icon::after {
+  animation-delay: 0.8s;
+}
+
+.alarm-silence {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  margin-top: 18px;
+  padding: 14px 26px;
+  border: 0;
   border-radius: var(--r-pill);
   background: #fff;
   color: var(--alert);
+  font: inherit;
+  font-size: 1.05rem;
   font-weight: 700;
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5);
 }
 
-/* Controles del espectador bajo el vídeo. */
-.comforts {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: var(--r-card);
-  background: var(--surface);
+/* El botón "Toca para ver" dentro de la capa roja: el mismo, en blanco. */
+.alarm .tap-box {
+  position: static;
+  margin-top: 8px;
 }
 
-.meter-title {
-  color: var(--muted);
-  font-size: 0.85rem;
+.alarm .tap {
+  width: auto;
+  height: auto;
+  flex-direction: row;
+  min-height: 52px;
+  padding: 12px 22px;
+  border: 2px solid rgb(255 255 255 / 0.85);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: #fff;
 }
 
-.meter {
-  position: relative;
-  height: 14px;
-  border-radius: 7px;
-  background: var(--surface-2);
-  overflow: hidden;
+.alarm .tap::before {
+  content: none;
 }
 
-.meter-level {
-  height: 100%;
-  width: 0;
-  background: var(--accent);
-  transition: width 0.1s linear;
+.alarm .tap svg.icon {
+  display: block;
+  width: 22px;
+  height: 22px;
 }
 
-/* El pico de los últimos 10 s: una raya fina. */
-.meter-peak {
+.alarm .tap-help {
+  display: block;
+  text-shadow: none;
+}
+
+/* Silenciada: una franja roja sobre el vídeo, que deja verlo. */
+.alarm-banner {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: var(--fg);
-}
-
-.brightness {
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--muted);
+  gap: 10px;
+  padding: 9px 14px 9px 10px;
+  border-radius: 18px;
+  background: var(--alert);
+  box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.8);
+  animation: fade-in 0.3s var(--ease) both;
 }
 
-.brightness input {
-  flex: 1;
+.alarm-banner .alarm-icon {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+}
+
+.alarm-banner .alarm-icon svg.icon {
+  width: 22px;
+  height: 22px;
+}
+
+.alarm-banner .alarm-text {
+  gap: 1px;
   min-width: 0;
-  min-height: 44px;
 }
 
-.night-label {
-  color: var(--muted);
-  font-size: 0.95rem;
+.alarm-banner .alarm-title {
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+
+.alarm-banner .alarm-reason {
+  max-width: none;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.alarm-quiet {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.alarm-quiet svg.icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Pantalla ancha o móvil apaisado: el vídeo a la izquierda y la bandeja a la derecha. */
+@media (min-width: 820px), (orientation: landscape) and (max-height: 540px) {
+  .viewer {
+    --feed-max-h: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    align-items: start;
+    gap: 16px 20px;
+    width: min(100%, 1240px);
+    align-self: center;
+  }
 }
 
 /* ——— Movimiento ——— */
@@ -862,6 +1241,47 @@ canvas.qr {
   50% {
     opacity: 0.35;
     transform: scale(0.8);
+  }
+}
+
+@keyframes night-fade {
+  from {
+    opacity: 0.25;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes tap-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Desde un círculo que ya cubre el texto hasta toda la pantalla. */
+@keyframes alarm-open {
+  from {
+    clip-path: circle(30% at 50% 50%);
+  }
+
+  to {
+    clip-path: circle(80% at 50% 50%);
+  }
+}
+
+@keyframes ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+
+  to {
+    transform: scale(1.9);
+    opacity: 0;
   }
 }
 

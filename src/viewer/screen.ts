@@ -1,8 +1,9 @@
 import { WakeKeeper } from '../wakelock'
-import { describeRoute } from '../diag'
+import { describeRoute, routeBadge, type Route } from '../diag'
 import { joinHouse, type Link } from '../link'
 import { h, type Screen } from '../screen'
 import { T, errorText, fill } from '../texts'
+import { icon } from '../ui/icons'
 import { createAlarm, type Alarm } from './alarm'
 import { createComforts } from './comforts'
 import { SignalMonitor, type SignalState } from './monitor'
@@ -20,26 +21,85 @@ function connectionFor(link: Link, stream: MediaStream): RTCPeerConnection | und
 
 const warn = (what: string) => (err: unknown) => console.warn(what, err)
 
+// La pantalla del espectador (lo que se pinta; lo que se decide está en status.ts y monitor.ts):
+// - la tarjeta del vídeo (`.feed`), con la proporción del vídeo que llega y un halo que sigue el sonido;
+//   encima, volver, la píldora de estado y la de red; en su hueco, los anillos mientras no hay imagen y
+//   el botón redondo "Toca para ver";
+// - avisos en tarjetas bajo el vídeo, y la bandeja (sonido, modo noche, brillo, la línea "Ruta: …");
+// - el aviso rojo: un solo contenedor con dos estados. Sin silenciar ocupa toda la pantalla y va al lado
+//   de la `.screen`, no dentro (su entrada usa `transform`, que haría de la pantalla el bloque contenedor
+//   de la capa fija); silenciado, se recoge en una franja dentro de la tarjeta del vídeo.
 export const mountViewer: Screen = (root, { code, go }) => {
-  const back = h('button', { type: 'button', className: 'secondary', textContent: T['volver'] })
-  const tap = h('button', { type: 'button', textContent: T['ver inicio'] })
-  const silence = h('button', { type: 'button', textContent: T['botón alarma'] })
-  const lostReason = h('p', { className: 'lost-reason' })
-  const lost = h('div', { className: 'lost', hidden: true }, h('p', { className: 'lost-title', textContent: T['ver sin señal'] }), lostReason, silence)
-  const status = h('p', { className: 'status' })
-  const longSearch = h('p', { className: 'warn', textContent: T['búsqueda larga'], hidden: true })
-  const searchInfo = h('p', { className: 'warn', hidden: true }) // la cámara está pero no graba (sin alarma)
-  const linkError = h('p', { className: 'error', hidden: true })
+  const back = h('button', { type: 'button', className: 'round' }, icon('back'))
+  back.setAttribute('aria-label', T['volver'])
+  // La única pieza con el texto de estado (las pruebas la buscan por `.status`).
+  const statusDot = h('span', { className: 'dot' })
+  const statusText = h('span', {})
+  const status = h('p', { className: 'pill status', hidden: true }, statusDot, statusText)
+  const netText = h('span', {})
+  const net = h('button', { type: 'button', className: 'pill net', hidden: true }, icon('shield'), netText)
+  const diag = h('p', { className: 'diag', id: 'viewer-route', hidden: true })
+  net.setAttribute('aria-controls', diag.id)
+  net.setAttribute('aria-expanded', 'false')
+
+  const tap = h('button', { type: 'button', className: 'tap' }, icon('eye'), h('span', { textContent: T['ver inicio'] }))
+  const tapBox = h('div', { className: 'tap-box' }, tap, h('p', { className: 'tap-help', textContent: T['ver inicio ayuda'] }))
+  const rings = h('div', { className: 'feed-wait' }, h('span', { className: 'ring' }), h('span', { className: 'ring' }), h('span', { className: 'ring' }), icon('moon'))
+  rings.setAttribute('aria-hidden', 'true')
+
+  const silence = h('button', { type: 'button', className: 'alarm-silence' }, icon('bell-off'), T['botón alarma'])
+  const lostReason = h('p', { className: 'alarm-reason' })
+  const quiet = h('p', { className: 'alarm-quiet', hidden: true }, icon('bell-off'), T['alarma silenciada'])
+  const alarmIcon = h('div', { className: 'alarm-icon' }, icon('no-signal'))
+  const lost = h(
+    'div',
+    { className: 'alarm', hidden: true },
+    alarmIcon,
+    h('div', { className: 'alarm-text' }, h('h2', { className: 'alarm-title', textContent: T['ver sin señal'] }), lostReason, quiet),
+    silence,
+  )
+  lost.setAttribute('role', 'alert')
+
+  const longSearch = h('p', { className: 'notice notice-warn', textContent: T['búsqueda larga'], hidden: true })
+  const searchInfo = h('p', { className: 'notice notice-warn', hidden: true }) // la cámara está pero no graba (sin alarma)
+  const linkError = h('p', { className: 'notice notice-error', hidden: true })
   // La imagen va sin sonido; el sonido sale por un <audio> aparte con el mismo stream, que iOS deja
   // seguir con la pantalla bloqueada. Solo suena después de un toque.
   const video = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
   const audio = h('audio', { autoplay: true })
   audio.setAttribute('playsinline', '')
-  const comforts = createComforts(video, (on) => link?.sendNight(on), () => performance.now())
+  const feed = h('div', { className: 'feed' }, video, rings, h('div', { className: 'feed-top' }, back, status, net), tapBox)
+  const comforts = createComforts(video, feed, (on) => link?.sendNight(on), () => performance.now())
   comforts.el.hidden = true
-  const diag = h('p', { className: 'diag' })
-  root.append(back, tap, lost, status, longSearch, searchInfo, linkError, video, audio, comforts.el, diag)
+  comforts.el.append(diag)
+  const screen = h(
+    'div',
+    { className: 'screen viewer' },
+    h('div', { className: 'viewer-stage' }, feed, longSearch, searchInfo, linkError),
+    comforts.el,
+    audio,
+  )
+  root.append(screen)
   back.onclick = () => go('setup')
+
+  // La línea "Ruta: …" se enseña al tocar la píldora de red, y sola si la ruta sale de la red local.
+  let route: Route | null = null
+  let routeOpen = false
+  const paintRoute = () => {
+    const key = route?.lanOnly === true ? 'diag lan' : route?.lanOnly === false ? 'diag no lan' : 'diag sin comprobar'
+    diag.textContent = route ? fill(T[key], { local: route.local, remote: route.remote }) : ''
+    diag.classList.toggle('bad', route?.lanOnly === false)
+    diag.hidden = !route || !(routeOpen || route.lanOnly === false)
+    net.hidden = !route
+    const badge = routeBadge(route?.lanOnly ?? null)
+    netText.textContent = T[badge.key]
+    net.className = `pill net pill-${badge.tone}`
+    net.setAttribute('aria-expanded', String(!diag.hidden))
+  }
+  net.onclick = () => {
+    routeOpen = !routeOpen
+    paintRoute()
+  }
 
   let stopped = false
   const listeners = new AbortController()
@@ -103,12 +163,11 @@ export const mountViewer: Screen = (root, { code, go }) => {
   const updateDiag = async () => {
     const s = shown
     const pc = link && s ? connectionFor(link, s) : undefined
-    const route = pc ? await describeRoute(pc) : null
+    const found = pc ? await describeRoute(pc) : null
     if (stopped || s !== shown) return // la cámara cambió mientras tanto
     // "solo red local" solo si se ve; si el navegador oculta las direcciones, "sin comprobar".
-    const key = route?.lanOnly === true ? 'diag lan' : route?.lanOnly === false ? 'diag no lan' : 'diag sin comprobar'
-    diag.textContent = route ? fill(T[key], { local: route.local, remote: route.remote }) : ''
-    diag.classList.toggle('bad', route?.lanOnly === false)
+    route = found
+    paintRoute()
   }
 
   const render = () => {
@@ -129,8 +188,8 @@ export const mountViewer: Screen = (root, { code, go }) => {
       audio.srcObject = want
       if (want) playStream(want)
       else {
-        diag.textContent = ''
-        diag.classList.remove('bad')
+        route = null
+        paintRoute()
       }
     }
     const sounding = !!shown && audible
@@ -152,11 +211,26 @@ export const mountViewer: Screen = (root, { code, go }) => {
     })
     setAlarm(view.alarm ? (view.reason ?? T['ver sin señal']) : null)
     root.classList.toggle('no-signal', view.lost)
+    // Aviso rojo: a pantalla completa hasta que se silencia (detrás, nada se puede pulsar); silenciado,
+    // franja sobre el vídeo. Un motivo nuevo deja de estar silenciado (setAlarm) y vuelve a abrirse.
+    const full = view.lost && !latch.silenced
     lost.hidden = !view.lost
+    lost.classList.toggle('alarm-full', full)
+    lost.classList.toggle('alarm-banner', view.lost && latch.silenced)
+    const lostHome = full ? root : feed
+    if (view.lost && lost.parentElement !== lostHome) lostHome.append(lost)
+    screen.inert = full
     lostReason.textContent = view.reason ?? ''
     silence.hidden = latch.silenced
-    tap.hidden = !view.tap
-    status.textContent = view.status
+    quiet.hidden = !latch.silenced
+    tapBox.hidden = !view.tap
+    // Con la capa roja abierta, el botón va en ella: un toque para volver a oír no espera al silencio.
+    const tapHome = full ? lost : feed
+    if (tapBox.parentElement !== tapHome) tapHome.append(tapBox)
+    rings.hidden = !!shown || view.lost
+    statusText.textContent = view.status
+    status.hidden = !view.status
+    statusDot.className = `dot ${view.status === T['ver directo'] ? 'dot-ok' : view.status === T['ver buscando'] ? 'dot-muted' : 'dot-warn'}`
     longSearch.hidden = !view.longSearch
     searchInfo.textContent = view.info ?? ''
     searchInfo.hidden = view.info === null
@@ -321,6 +395,13 @@ export const mountViewer: Screen = (root, { code, go }) => {
     { signal: listeners.signal },
   )
 
+  // La tarjeta toma la proporción del vídeo que llega (y la cambia si cambia); antes, 3 / 4.
+  const fitFeed = () => {
+    if (video.videoWidth > 0 && video.videoHeight > 0) feed.style.setProperty('--ar', `${video.videoWidth} / ${video.videoHeight}`)
+  }
+  video.addEventListener('loadedmetadata', fitFeed, { signal: listeners.signal })
+  video.addEventListener('resize', fitFeed, { signal: listeners.signal })
+
   silence.onclick = () => {
     latch.silence()
     alarm?.stop()
@@ -328,7 +409,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   }
 
   tap.onclick = () => {
-    tap.hidden = true
+    tapBox.hidden = true
     unlockAudio()
     if (keeper.supported && !keeper.held) void keeper.acquire()
     blocked = false // que el próximo render() no vuelva a enseñar el botón mientras play() decide
