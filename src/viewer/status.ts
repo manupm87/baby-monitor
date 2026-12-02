@@ -18,6 +18,7 @@ export type LiveInput = {
   silentMs: number // cuánto lleva ese stream sin sonar (0 si suena)
   needsTap: boolean // play() fue rechazado: hace falta un toque
   searchingTooLong: boolean
+  cameraStopped: boolean // buscando, y la cámara encontrada dice que no graba
 }
 
 export type LiveView = {
@@ -26,17 +27,22 @@ export type LiveView = {
   reason: string | null // motivo del aviso rojo
   tap: boolean // botón "Toca para ver"
   alarm: boolean
-  longSearch: boolean
+  longSearch: boolean // consejo de wifi tras buscar mucho
+  info: string | null // aviso informativo mientras se busca (sin alarma)
 }
 
 export function liveStatus(i: LiveInput): LiveView {
   const sounding = i.hasStream && i.started && !i.paused
   const tap = i.hasStream && i.needsTap
-  const base = { tap, longSearch: false }
+  const base = { tap, longSearch: false, info: null }
   if (i.state === 'sin-senal')
     return { ...base, status: '', lost: true, reason: i.reason ? T[`motivo ${i.reason}`] : null, alarm: true }
-  if (i.state === 'buscando')
-    return { ...base, status: T['ver buscando'], lost: false, reason: null, alarm: false, longSearch: i.searchingTooLong }
+  if (i.state === 'buscando') {
+    // Si la cámara está y dice que no graba, el problema no es la wifi: se dice eso, sin alarma.
+    const info = i.cameraStopped ? T['motivo camara-parada'] : null
+    const longSearch = i.searchingTooLong && !i.cameraStopped
+    return { ...base, status: T['ver buscando'], lost: false, reason: null, alarm: false, longSearch, info }
+  }
   if (sounding) return { ...base, status: T['ver directo'], lost: false, reason: null, alarm: false }
   if (i.hasStream && i.silentMs >= AUDIO_LOST_MS)
     return { ...base, status: '', lost: true, reason: T['motivo sonido-parado'], alarm: true }

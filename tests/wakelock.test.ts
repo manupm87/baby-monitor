@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { WakeKeeper } from '../src/camera/wakelock'
+import { WakeKeeper } from '../src/wakelock'
 
 type Sentinel = { release(): Promise<void>; released: boolean }
 
@@ -145,4 +145,65 @@ test('held: no tras release()', async () => {
   await keeper.acquire()
   await keeper.release()
   expect(keeper.held).toBe(false)
+})
+
+// Dos acquire() a la vez (al montar y en un toque, o al volver a primer plano): uno falla tarde.
+function gatedLock() {
+  const sentinels: { released: boolean }[] = []
+  const gates: { ok: boolean; open: () => void }[] = []
+  const request = () =>
+    new Promise<{ release(): Promise<void> }>((resolve, reject) => {
+      const gate = {
+        ok: true,
+        open: () => {
+          if (!gate.ok) return reject(new Error('NotAllowedError'))
+          const s = { released: false, release: async () => void (s.released = true) }
+          sentinels.push(s)
+          resolve(s)
+        },
+      }
+      gates.push(gate)
+    })
+  return { request, sentinels, gates }
+}
+
+test('acquire() solapados: el que falla tarde no suelta el bloqueo que consiguió el otro', async () => {
+  const lock = gatedLock()
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  const first = keeper.acquire()
+  const second = keeper.acquire()
+  lock.gates[0].ok = false
+  lock.gates[1].open() // el segundo llega antes y funciona
+  expect(await second).toBe(true)
+  lock.gates[0].open() // el primero falla después
+  expect(await first).toBe(false)
+  expect(keeper.held).toBe(true)
+  expect(lock.sentinels[0].released).toBe(false)
+})
+
+test('acquire() solapados: el que llega tarde y funciona sustituye al anterior y lo suelta', async () => {
+  const lock = gatedLock()
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  const first = keeper.acquire()
+  const second = keeper.acquire()
+  lock.gates[1].open()
+  lock.gates[0].open()
+  expect(await second).toBe(true)
+  expect(await first).toBe(true)
+  expect(keeper.held).toBe(true)
+  expect(lock.sentinels.filter((s) => s.released)).toHaveLength(1)
+})
+
+test('un fallo sí suelta el bloqueo que había al empezar ese intento', async () => {
+  const lock = gatedLock()
+  const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
+  const first = keeper.acquire()
+  lock.gates[0].open()
+  await first
+  const again = keeper.acquire() // al volver a primer plano: el navegador soltó el anterior
+  lock.gates[1].ok = false
+  lock.gates[1].open()
+  expect(await again).toBe(false)
+  expect(keeper.held).toBe(false)
+  expect(lock.sentinels[0].released).toBe(true)
 })

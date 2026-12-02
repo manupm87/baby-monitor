@@ -42,17 +42,17 @@ const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 const toHello = (x: unknown): Hello | null =>
   isObject(x) && (x.role === 'camera' || x.role === 'viewer') ? { role: x.role } : null
 
-// Sin `night` vale (una cámara con la página antigua en caché): rechazar su latido daría una falsa alarma.
+// `night` solo vale true si es true; cualquier otra cosa (o nada) es false, y el latido se queda:
+// rechazarlo por `night` daría una falsa alarma a los 8 s.
 const toBeat = (x: unknown): Beat | null =>
-  isObject(x) &&
-  typeof x.captureOk === 'boolean' &&
-  Number.isInteger(x.viewers) &&
-  (x.viewers as number) >= 0 &&
-  (x.night === undefined || typeof x.night === 'boolean')
+  isObject(x) && typeof x.captureOk === 'boolean' && Number.isInteger(x.viewers) && (x.viewers as number) >= 0
     ? { captureOk: x.captureOk, viewers: x.viewers as number, night: x.night === true }
     : null
 
 const toNight = (x: unknown): Night | null => (isObject(x) && typeof x.on === 'boolean' ? { on: x.on } : null)
+
+// Si el saludo a un par falla, se repite una vez pasado este tiempo (si el par sigue en la sala).
+export const HELLO_RETRY_MS = 3000
 
 export function joinHouse(code: string, role: Role, join: typeof joinRoom = joinRoom): Link {
   // Sin turnConfig: si estuviera, Trystero añadiría sus servidores STUN.
@@ -61,7 +61,20 @@ export function joinHouse(code: string, role: Role, join: typeof joinRoom = join
   const beat = room.makeAction<Beat>('latido')
   const night = room.makeAction<Night>('noche')
 
-  room.onPeerJoin(({ peerId }) => void hello.send({ role }, { target: peerId }).catch(() => {}))
+  // Sin saludo, el otro no sabe nuestro rol y se queda en "Buscando…": un fallo se avisa y se repite una vez.
+  let left = false
+  const retries = new Set<ReturnType<typeof setTimeout>>()
+  const greet = (peerId: string, retry: boolean) =>
+    void hello.send({ role }, { target: peerId }).catch((err: unknown) => {
+      console.warn('No se pudo saludar al par', peerId, err)
+      if (!retry || left) return
+      const timer = setTimeout(() => {
+        retries.delete(timer)
+        if (!left && peerId in room.getPeers()) greet(peerId, false)
+      }, HELLO_RETRY_MS)
+      retries.add(timer)
+    })
+  room.onPeerJoin(({ peerId }) => greet(peerId, true))
 
   return {
     onPeer: (h) =>
@@ -90,6 +103,11 @@ export function joinHouse(code: string, role: Role, join: typeof joinRoom = join
       Object.values(room.getPeers())
         .map((p) => p.connection)
         .filter((c): c is RTCPeerConnection => c !== null),
-    leave: () => room.leave(),
+    leave: () => {
+      left = true
+      retries.forEach(clearTimeout)
+      retries.clear()
+      return room.leave()
+    },
   }
 }

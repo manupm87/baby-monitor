@@ -21,10 +21,19 @@ export class NightView {
     return on
   }
 
-  beat(night: boolean): void {
+  // true si este latido confirma una petición de este espectador (solo la primera vez).
+  beat(night: boolean): boolean {
     this.shown = night
     // Ya se ve lo pedido: deja de esperar (y quita el aviso si había salido).
-    if (this.request && this.request.on === night) this.request = null
+    if (!this.request || this.request.on !== night) return false
+    this.request = null
+    return true
+  }
+
+  // Otra cámara (o ninguna): apagado y sin nada pendiente, hasta su primer latido.
+  reset(): void {
+    this.shown = false
+    this.request = null
   }
 
   // Pasados NIGHT_CONFIRM_MS desde la petición, los latidos aún no muestran lo pedido.

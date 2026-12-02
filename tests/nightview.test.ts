@@ -53,3 +53,26 @@ test('un latido tardío que lo confirma quita el aviso', () => {
   v.beat(true)
   expect(v.unsupported).toBe(false)
 })
+
+test('beat() dice si confirma una petición de este espectador, y solo la primera vez', () => {
+  const v = new NightView(() => 0)
+  expect(v.beat(true)).toBe(false) // lo encendió otro espectador
+  v.beat(false)
+  v.ask()
+  expect(v.beat(false)).toBe(false) // aún no
+  expect(v.beat(true)).toBe(true)
+  expect(v.beat(true)).toBe(false)
+  v.ask() // pedir apagarlo
+  expect(v.beat(false)).toBe(true)
+})
+
+test('reset() lo deja apagado y sin petición pendiente', () => {
+  const v = new NightView(() => 0)
+  v.ask()
+  v.beat(true)
+  v.ask()
+  v.reset()
+  expect(v.on).toBe(false)
+  expect(v.unsupported).toBe(false)
+  expect(v.beat(false)).toBe(false)
+})

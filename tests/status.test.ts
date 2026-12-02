@@ -11,6 +11,7 @@ const live: LiveInput = {
   silentMs: 0,
   needsTap: false,
   searchingTooLong: false,
+  cameraStopped: false,
 }
 const AUDIO_REASON = T['motivo sonido-parado']
 
@@ -20,7 +21,7 @@ test('el texto del motivo nuevo', () => {
 })
 
 test('en directo y sonando: "En directo", sin aviso ni alarma', () => {
-  expect(liveStatus(live)).toEqual({ status: T['ver directo'], lost: false, reason: null, tap: false, alarm: false, longSearch: false })
+  expect(liveStatus(live)).toEqual({ status: T['ver directo'], lost: false, reason: null, tap: false, alarm: false, longSearch: false, info: null })
 })
 
 test('el sistema pausa el audio: 4999 ms aún no es pérdida, y no dice "Buscando…" ni "En directo"', () => {
@@ -40,6 +41,7 @@ test('5000 ms en pausa: pantalla roja con el motivo nuevo y alarma', () => {
     tap: false,
     alarm: true,
     longSearch: false,
+    info: null,
   })
 })
 
@@ -63,7 +65,7 @@ test('el primer play() rechazado (iOS sin toque): botón "Toca para ver", sin "E
 
 test('sin señal gana al motivo del sonido', () => {
   const v = liveStatus({ ...live, state: 'sin-senal', reason: 'sin-latido', paused: true, silentMs: 60_000 })
-  expect(v).toEqual({ status: '', lost: true, reason: T['motivo sin-latido'], tap: false, alarm: true, longSearch: false })
+  expect(v).toEqual({ status: '', lost: true, reason: T['motivo sin-latido'], tap: false, alarm: true, longSearch: false, info: null })
   expect(liveStatus({ ...live, state: 'sin-senal', reason: 'camara-salio', hasStream: false }).reason).toBe(T['motivo camara-salio'])
 })
 
@@ -78,4 +80,19 @@ test('buscando nunca da la alarma, ni con el sonido parado', () => {
 test('el botón "Toca para ver" solo sale con un stream que necesita el toque', () => {
   expect(liveStatus({ ...live, hasStream: false, needsTap: true, state: 'buscando' }).tap).toBe(false)
   expect(liveStatus({ ...live, state: 'sin-senal', reason: 'sin-latido', needsTap: true }).tap).toBe(true)
+})
+
+test('cámara encontrada que no graba, mientras se busca: aviso informativo, sin consejo de wifi ni alarma', () => {
+  const v = liveStatus({ ...live, state: 'buscando', hasStream: false, started: false, searchingTooLong: true, cameraStopped: true })
+  expect(v).toEqual({
+    status: T['ver buscando'],
+    lost: false,
+    reason: null,
+    tap: false,
+    alarm: false,
+    longSearch: false,
+    info: T['motivo camara-parada'],
+  })
+  // En directo o sin señal no se usa: ahí manda el monitor.
+  expect(liveStatus({ ...live, cameraStopped: true }).info).toBeNull()
 })

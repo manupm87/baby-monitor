@@ -1,4 +1,4 @@
-import { WakeKeeper } from '../camera/wakelock'
+import { WakeKeeper } from '../wakelock'
 import { describeRoute } from '../diag'
 import { joinHouse, type Link } from '../link'
 import { h, type Screen } from '../screen'
@@ -28,6 +28,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   const lost = h('div', { className: 'lost', hidden: true }, h('p', { className: 'lost-title', textContent: T['ver sin señal'] }), lostReason, silence)
   const status = h('p', { className: 'status' })
   const longSearch = h('p', { className: 'warn', textContent: T['búsqueda larga'], hidden: true })
+  const searchInfo = h('p', { className: 'warn', hidden: true }) // la cámara está pero no graba (sin alarma)
   const linkError = h('p', { className: 'error', hidden: true })
   // La imagen va sin sonido; el sonido sale por un <audio> aparte con el mismo stream, que iOS deja
   // seguir con la pantalla bloqueada. Solo suena después de un toque.
@@ -37,7 +38,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   const comforts = createComforts(video, (on) => link?.sendNight(on), () => performance.now())
   comforts.el.hidden = true
   const diag = h('p', { className: 'diag' })
-  root.append(back, tap, lost, status, longSearch, linkError, video, audio, comforts.el, diag)
+  root.append(back, tap, lost, status, longSearch, searchInfo, linkError, video, audio, comforts.el, diag)
   back.onclick = () => go('setup')
 
   let stopped = false
@@ -55,6 +56,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   let alarm: Alarm | null = null
   let alarmWanted = false // hay un episodio rojo en curso (sin señal o sin sonido)
   let silenced = false // solo este episodio
+  let nightCamera: string | null = null // la cámara a la que se refiere el modo noche que se enseña
 
   // "En directo" solo cuando de verdad se oye; si el navegador lo impide (iOS sin toque), vuelve el
   // botón para que un toque lo reintente. Una respuesta tardía (tras desmontar o con otro stream ya
@@ -106,6 +108,11 @@ export const mountViewer: Screen = (root, { code, go }) => {
   const render = () => {
     const m = monitor
     if (!m) return
+    if (m.cameraId !== nightCamera) {
+      // Otra cámara (o ninguna): su modo noche lo dirán sus latidos, no los de la anterior.
+      nightCamera = m.cameraId
+      comforts.resetNight()
+    }
     const want = (m.cameraId !== null && streams.get(m.cameraId)) || null
     if (want !== shown) {
       shown = want
@@ -137,6 +144,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
       silentMs: silentSince === null ? 0 : now - silentSince,
       needsTap: blocked,
       searchingTooLong: m.searchingTooLong,
+      cameraStopped: m.cameraStopped,
     })
     setAlarm(view.alarm)
     root.classList.toggle('no-signal', view.lost)
@@ -146,6 +154,8 @@ export const mountViewer: Screen = (root, { code, go }) => {
     tap.hidden = !view.tap
     status.textContent = view.status
     longSearch.hidden = !view.longSearch
+    searchInfo.textContent = view.info ?? ''
+    searchInfo.hidden = view.info === null
     // Un error del enlace solo importa mientras no hay directo.
     linkError.hidden = !linkError.textContent || m.state === 'en-directo'
   }

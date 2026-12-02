@@ -16,6 +16,8 @@ export type Comforts = {
   listen(ctx: AudioContext | null, stream: MediaStream | null): void
   // `night` del último latido de la cámara elegida.
   nightBeat(night: boolean): void
+  // La cámara elegida cambió o se fue: modo noche apagado hasta su primer latido.
+  resetNight(): void
   render(): void
   dispose(): void
 }
@@ -121,12 +123,17 @@ export function createComforts(video: HTMLVideoElement, sendNight: (on: boolean)
       }
     },
     nightBeat(night) {
-      const was = view.on
-      view.beat(night)
-      if (night && !was && brightness() < NIGHT_BRIGHTNESS) {
+      // El brillo sube solo cuando se confirma lo que pidió este espectador, una vez: si lo encendió
+      // otro, o en los latidos siguientes, se respeta lo que haya puesto aquí.
+      const mine = view.beat(night)
+      if (night && mine && brightness() < NIGHT_BRIGHTNESS) {
         slider.value = String(NIGHT_BRIGHTNESS)
         store(NIGHT_BRIGHTNESS)
       }
+      render()
+    },
+    resetNight() {
+      view.reset()
       render()
     },
     render,

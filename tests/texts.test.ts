@@ -15,3 +15,7 @@ test('errorText no devuelve propiedades heredadas de Object', () => {
   for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
     expect(errorText(code)).toBe(T['otro error de conexión'])
 })
+
+test('decrypt-failed tiene su texto', () => {
+  expect(errorText('decrypt-failed')).toBe('El código de casa no coincide. Vuelve a escanear el QR.')
+})

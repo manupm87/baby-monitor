@@ -16,7 +16,7 @@ export const T = {
   'cámara duplicada': 'Ya hay otra cámara en esta casa',
   'botón cambiar cámara': 'Cambiar cámara',
   'qr cerrar': 'Toca para cerrar',
-  'sin wake lock':'Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes.',
+  'sin wake lock': 'Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes.',
   'ver inicio': 'Toca para ver',
   'ver buscando': 'Buscando la cámara…',
   'ver directo': 'En directo',
@@ -36,6 +36,7 @@ export const T = {
   'peer-connect-failed':
     'No puedo conectar directamente con el otro dispositivo. ¿Estáis en la misma wifi? Las redes de invitados no sirven.',
   'relay-failed': 'Sin conexión con los relés. Comprueba internet.',
+  'decrypt-failed': 'El código de casa no coincide. Vuelve a escanear el QR.',
   'otro error de conexión': 'Error de conexión. Comprueba la wifi y vuelve a intentarlo.',
   'diag lan': 'Ruta: {local} → {remote} · solo red local',
   'diag no lan': 'Ruta: {local} → {remote} · ¡NO es solo red local!',
@@ -57,6 +58,7 @@ export function fill(text: string, values: Record<string, string | number>): str
 const LINK_ERRORS: Partial<Record<string, string>> = {
   'peer-connect-failed': T['peer-connect-failed'],
   'relay-failed': T['relay-failed'],
+  'decrypt-failed': T['decrypt-failed'],
 }
 
 // Texto para un código de error del enlace (p. ej. 'relay-failed'); uno genérico si no está en la tabla.

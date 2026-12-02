@@ -312,3 +312,22 @@ test('en sin señal no hay prórroga al reanudar', () => {
   expect(m.state).toBe('sin-senal')
   expect(m.reason).toBe('sin-latido')
 })
+
+test('cameraStopped: la cámara encontrada dice que no graba mientras se busca', () => {
+  const m = new SignalMonitor(now)
+  expect(m.cameraStopped).toBe(false)
+  m.cameraJoined('cam')
+  m.beat('cam', notOk)
+  m.tick()
+  expect(m.state).toBe('buscando')
+  expect(m.cameraStopped).toBe(true)
+  m.beat('cam', ok)
+  expect(m.cameraStopped).toBe(false)
+  // Fuera de "buscando" no cuenta: ahí lo dice el motivo de "sin señal".
+  m.streamArrived('cam')
+  m.beat('cam', notOk)
+  live(m)
+  m.beat('cam', notOk)
+  expect(m.state).toBe('sin-senal')
+  expect(m.cameraStopped).toBe(false)
+})

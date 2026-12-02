@@ -6,12 +6,16 @@ import { T, errorText, fill } from '../texts'
 import { captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
 import { describeControls, frameRateReached, nightConstraints } from './night'
 import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
-import { WakeKeeper } from './wakelock'
+import { WakeKeeper } from '../wakelock'
 
 export const BEAT_INTERVAL_MS = 2000
 export const DIM_AFTER_MS = 10000
 const TICK_MS = 1000
 const DIM_MOVE_MS = 60_000
+// El QR se cierra solo: abierto, la pantalla no se atenúa y podría quedarse encendida toda la noche.
+export const QR_CLOSE_MS = 60_000
+// Si enviar el vídeo a un espectador falla, se intenta otra vez (una) pasado este tiempo.
+export const SEND_RETRY_MS = 3000
 
 const stopTracks = (s: MediaStream) => s.getTracks().forEach((t) => t.stop())
 const warn = (what: string) => (err: unknown) => console.warn(what, err)
@@ -38,6 +42,8 @@ export const mountCamera: Screen = (root, { code, go }) => {
   let trackListeners = new AbortController() // los de las pistas del stream actual
   const timers: ReturnType<typeof setInterval>[] = []
   let dimTimer: ReturnType<typeof setTimeout> | undefined
+  let qrTimer: ReturnType<typeof setTimeout> | undefined
+  const retryTimers = new Set<ReturnType<typeof setTimeout>>() // reintentos de sendStream
 
   let link: Link | null = null
   let watchdog: CaptureWatchdog | null = null // existe desde que hay captura
@@ -140,17 +146,22 @@ export const mountCamera: Screen = (root, { code, go }) => {
     { signal: listeners.signal },
   )
 
-  // QR para añadir dispositivos sin dejar de grabar. Un toque lo cierra.
+  // QR para añadir dispositivos sin dejar de grabar. Un toque lo cierra, y si no, se cierra solo a
+  // los QR_CLOSE_MS (después se atenúa como siempre).
+  const closeQr = () => {
+    clearTimeout(qrTimer)
+    qrOverlay.hidden = true
+    wake()
+  }
   share.onclick = () => {
     drawQr(qrCanvas, shareUrl(location.href, code))
     qrOverlay.hidden = false
     dim.hidden = true
     clearTimeout(dimTimer)
+    clearTimeout(qrTimer)
+    qrTimer = setTimeout(closeQr, QR_CLOSE_MS)
   }
-  qrOverlay.onclick = () => {
-    qrOverlay.hidden = true
-    wake()
-  }
+  qrOverlay.onclick = closeQr
 
   // Modo noche (experimental) sobre la pista de vídeo actual. Si el navegador no puede, se queda
   // apagado y la captura sigue como estaba. Los latidos dicen `night` solo si la pista va de verdad
@@ -159,7 +170,10 @@ export const mountCamera: Screen = (root, { code, go }) => {
     // Ya hay un intento más nuevo (otra petición o una pista nueva): este no hace nada.
     if (stopped || attempt !== nightTry) return
     const track = stream?.getVideoTracks()[0]
-    if (!track || typeof track.applyConstraints !== 'function') return
+    if (!track || typeof track.applyConstraints !== 'function') {
+      nightOn = false // esta pista no puede: los latidos no deben decir que sí
+      return
+    }
     const on = nightWanted
     try {
       const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : undefined
@@ -174,16 +188,21 @@ export const mountCamera: Screen = (root, { code, go }) => {
       if (stopped || attempt !== nightTry) return
       const settings = typeof track.getSettings === 'function' ? track.getSettings() : {}
       if (frameRateReached(settings, wanted)) nightOn = on
-      else console.warn('La cámara no aplicó los fps del modo noche', settings.frameRate, wanted.frameRate)
+      else {
+        nightOn = false
+        console.warn('La cámara no aplicó los fps del modo noche', settings.frameRate, wanted.frameRate)
+      }
     } catch (err) {
+      if (!stopped && attempt === nightTry) nightOn = false
       console.warn('No se pudo aplicar el modo noche', err)
     }
   }
   // Los intentos van de uno en uno: dos applyConstraints a la vez podrían acabar en otro orden.
+  // `nightOn` no cambia mientras se aplica: lo cambia el resultado (tryNight). Así, volver a aplicar lo
+  // mismo (reinicio de la captura, cambio de cámara, una petición repetida) no hace parpadear los latidos.
   let nightChain = Promise.resolve()
   const applyNight = () => {
     const attempt = ++nightTry
-    nightOn = false
     nightChain = nightChain.then(() => tryNight(attempt))
   }
 
@@ -201,10 +220,12 @@ export const mountCamera: Screen = (root, { code, go }) => {
     }
     const video = s.getVideoTracks()[0]
     controls.textContent = describeControls(video && typeof video.getCapabilities === 'function' ? video.getCapabilities() : undefined)
-    // Una pista nueva (reinicio o "Cambiar cámara") empieza sin modo noche: se vuelve a aplicar si se quiere.
-    nightOn = false
+    // Una pista nueva (reinicio o "Cambiar cámara") empieza sin modo noche: se vuelve a aplicar si se
+    // quiere, y mientras tanto los latidos siguen diciendo lo que se quiere (sin parpadeo); si no se
+    // quiere, ya está apagado.
     nightTry++
     if (nightWanted) applyNight()
+    else nightOn = false
   }
 
   // Pasa a `fresh` todas las pistas que se estén enviando. true si todas se cambiaron.
@@ -286,15 +307,11 @@ export const mountCamera: Screen = (root, { code, go }) => {
     render()
     wake()
     const room = (link = joinHouse(code, 'camera'))
-    room.onPeer((peerId, role) => {
-      if (role === 'camera') {
-        cameras.add(peerId)
-        render()
-        return
-      }
-      viewerPeers.add(peerId)
+    // Envía el vídeo a un espectador. Si falla, se reintenta una vez a los SEND_RETRY_MS si el
+    // espectador sigue y la pantalla también (y un saludo posterior siempre puede volver a intentarlo).
+    const sendTo = (peerId: string, retry: boolean) => {
       // Un saludo repetido de quien ya recibe (o está recibiendo) el vídeo no lo vuelve a enviar.
-      if (present.has(peerId) || !stream) return
+      if (stopped || present.has(peerId) || !stream) return
       const visit = {}
       present.set(peerId, visit)
       // Siempre el stream actual: tras reiniciar la captura, el que llega recibe el nuevo.
@@ -303,14 +320,32 @@ export const mountCamera: Screen = (root, { code, go }) => {
           // Si se fue mientras tanto, o la pantalla ya no está, no cuenta.
           if (stopped || present.get(peerId) !== visit) return
           viewers.add(peerId)
+          // Un espectador recibe el vídeo: un error anterior del enlace ya no vale.
+          linkError.textContent = ''
+          linkError.hidden = true
           render()
         },
         (err: unknown) => {
           // Que un saludo posterior lo pueda volver a intentar.
           if (present.get(peerId) === visit) present.delete(peerId)
           console.warn('No se pudo enviar el vídeo al espectador', peerId, err)
+          if (!retry || stopped) return
+          const timer = setTimeout(() => {
+            retryTimers.delete(timer)
+            if (viewerPeers.has(peerId)) sendTo(peerId, false)
+          }, SEND_RETRY_MS)
+          retryTimers.add(timer)
         },
       )
+    }
+    room.onPeer((peerId, role) => {
+      if (role === 'camera') {
+        cameras.add(peerId)
+        render()
+        return
+      }
+      viewerPeers.add(peerId)
+      sendTo(peerId, true)
     })
     room.onPeerGone((peerId) => {
       present.delete(peerId)
@@ -351,6 +386,8 @@ export const mountCamera: Screen = (root, { code, go }) => {
     trackListeners.abort()
     timers.forEach(clearInterval)
     clearTimeout(dimTimer)
+    clearTimeout(qrTimer)
+    retryTimers.forEach(clearTimeout)
     if (stream) stopTracks(stream)
     link?.leave().catch((err: unknown) => console.warn('No se pudo salir de la sala', err))
     void keeper.release()
