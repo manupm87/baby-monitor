@@ -1,6 +1,22 @@
-import { test, expect } from 'vitest'
+import { test, expect, vi, beforeAll, afterAll } from 'vitest'
 import type { joinRoom } from 'trystero'
 import { joinHouse } from '../src/link'
+
+// Node no tiene WebRTC: una RTCPeerConnection mínima, con los accesores que envuelve LanPeerConnection.
+class FakeRTCPeerConnection extends EventTarget {
+  get localDescription() {
+    return null
+  }
+  get currentLocalDescription() {
+    return null
+  }
+  get pendingLocalDescription() {
+    return null
+  }
+  set onicecandidate(_h: unknown) {}
+}
+beforeAll(() => vi.stubGlobal('RTCPeerConnection', FakeRTCPeerConnection))
+afterAll(() => vi.unstubAllGlobals())
 
 type Handler = (...args: any[]) => void
 type Sent = { ns: string; data: unknown; target: unknown }
@@ -47,6 +63,20 @@ test('se une sin servidores ICE', () => {
   expect(f.seen.roomId).toBe(CODE)
   expect(config.rtcConfig).toEqual({ iceServers: [] })
   expect('turnConfig' in config).toBe(false)
+})
+
+test('Trystero crea las conexiones con la clase que solo usa la red local', () => {
+  const f = fakeRoom()
+  joinHouse(CODE, 'viewer', f.join)
+  const Rtc = f.seen.config!.rtcPolyfill as typeof RTCPeerConnection
+  expect(typeof Rtc).toBe('function')
+  expect(Rtc).not.toBe(FakeRTCPeerConnection)
+  const pc = new Rtc({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })
+  expect(pc).toBeInstanceOf(FakeRTCPeerConnection)
+  // La misma clase en cada unión.
+  const g = fakeRoom()
+  joinHouse(CODE, 'camera', g.join)
+  expect(g.seen.config!.rtcPolyfill).toBe(Rtc)
 })
 
 test('saluda con su rol a cada par que entra', () => {

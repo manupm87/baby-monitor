@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { STALL_MS } from '../src/camera/watchdog'
 import { generateCode } from '../src/house'
+import { isLanCandidate } from '../src/lan'
 import { T, fill } from '../src/texts'
 
 // = DIM_AFTER_MS de src/camera/screen.ts (ese módulo carga Trystero y el DOM; aquí no se importa).
@@ -71,25 +72,55 @@ async function expectVideo({ viewer, failure }: Pages) {
   }
 }
 
-test('un espectador ve a la cámara', async ({ browser }) => {
-  await withHouse(browser, async (p) => {
-    await expectVideo(p)
-    try {
-      await expect(p.viewer.locator('.diag')).toContainText('solo red local', { timeout: 15_000 })
-      await expect(p.viewer.locator('.diag')).not.toContainText('NO es solo red local')
-    } catch {
-      throw await p.failure('La línea de diagnóstico de B no dice "solo red local".')
+// En B, los candidatos que llegan de verdad a la RTCPeerConnection del navegador (ya filtrados).
+const recordRemoteCandidates = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const w = window as unknown as { remoteCandidates: string[] }
+    w.remoteCandidates = []
+    const P = RTCPeerConnection.prototype
+    const add = P.addIceCandidate as (c?: unknown) => Promise<void>
+    P.addIceCandidate = function (this: RTCPeerConnection, c?: RTCIceCandidateInit | null) {
+      if (c?.candidate) w.remoteCandidates.push(c.candidate)
+      return add.call(this, c)
+    } as typeof P.addIceCandidate
+    const setRemote = P.setRemoteDescription as (d: RTCSessionDescriptionInit) => Promise<void>
+    P.setRemoteDescription = function (this: RTCPeerConnection, d: RTCSessionDescriptionInit) {
+      for (const line of (d.sdp ?? '').split(/\r?\n/)) if (line.startsWith('a=candidate:')) w.remoteCandidates.push(line)
+      return setRemote.call(this, d)
     }
-    // La barra de ruido recoge el pitido del micro falso de Chromium. El pitido es corto: se mira la
-    // marca del pico (máximo de los últimos 10 s), no el nivel de este instante.
-    await expect(p.viewer.getByRole('meter', { name: T['nivel de ruido'] })).toBeVisible()
-    const peakLeft = () => p.viewer.locator('.meter-peak').evaluate((el) => parseFloat((el as HTMLElement).style.left) || 0)
-    await expect.poll(peakLeft, { timeout: 10_000 }).toBeGreaterThan(0)
-    // El brillo se aplica al vídeo y se recuerda.
-    await p.viewer.getByLabel(T['brillo']).fill('250')
-    expect(await p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)).toBe('brightness(2.5)')
-    expect(await p.viewer.evaluate(() => localStorage.getItem('bm.brillo'))).toBe('250')
   })
+
+test('un espectador ve a la cámara', async ({ browser }, testInfo) => {
+  await withHouse(
+    browser,
+    async (p) => {
+      await expectVideo(p)
+      // Con direcciones IP visibles, la ruta se comprueba; con nombres mDNS (".local") el navegador las
+      // oculta en las estadísticas y la línea dice "sin comprobar".
+      const verdict = testInfo.project.name === 'chromium-mdns' ? 'sin comprobar' : 'solo red local'
+      try {
+        await expect(p.viewer.locator('.diag')).toContainText(verdict, { timeout: 15_000 })
+        await expect(p.viewer.locator('.diag')).not.toContainText('NO es solo red local')
+      } catch {
+        throw await p.failure(`La línea de diagnóstico de B no dice "${verdict}".`)
+      }
+      // A solo ofreció, y B solo aceptó, candidatos host de la red local.
+      const remote = await p.viewer.evaluate(() => (window as unknown as { remoteCandidates: string[] }).remoteCandidates)
+      expect(remote.length).toBeGreaterThan(0)
+      expect(remote.filter((c) => !isLanCandidate(c))).toEqual([])
+      testInfo.annotations.push({ type: 'candidatos de A en B', description: [...new Set(remote)].join(' | ') })
+      // La barra de ruido recoge el pitido del micro falso de Chromium. El pitido es corto: se mira la
+      // marca del pico (máximo de los últimos 10 s), no el nivel de este instante.
+      await expect(p.viewer.getByRole('meter', { name: T['nivel de ruido'] })).toBeVisible()
+      const peakLeft = () => p.viewer.locator('.meter-peak').evaluate((el) => parseFloat((el as HTMLElement).style.left) || 0)
+      await expect.poll(peakLeft, { timeout: 10_000 }).toBeGreaterThan(0)
+      // El brillo se aplica al vídeo y se recuerda.
+      await p.viewer.getByLabel(T['brillo']).fill('250')
+      expect(await p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)).toBe('brightness(2.5)')
+      expect(await p.viewer.evaluate(() => localStorage.getItem('bm.brillo'))).toBe('250')
+    },
+    recordRemoteCandidates,
+  )
 })
 
 test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browser }) => {

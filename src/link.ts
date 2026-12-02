@@ -1,11 +1,21 @@
 import { joinRoom } from 'trystero'
+import { lanPeerConnection } from './lan-connection'
 
 export type Role = 'camera' | 'viewer'
 // night: la cámara tiene aplicado el modo noche (lo último que pidió un espectador y salió bien).
 export type Beat = { captureOk: boolean; viewers: number; night: boolean }
 export const APP_ID = 'bm-casa-v1'
-// Sin STUN ni TURN: el vídeo solo puede ir por la red local.
+// Sin STUN ni TURN. Además, la conexión es LanPeerConnection (src/lan-connection.ts): solo ofrece y
+// acepta direcciones de la red local, y cierra una ruta que se ve que no lo es.
 export const RTC_CONFIG: RTCConfiguration = { iceServers: [] }
+
+let lanClass: { base: typeof RTCPeerConnection; lan: typeof RTCPeerConnection } | null = null
+// Se crea al unirse (no al cargar el módulo): así las pruebas sin WebRTC pueden importar este archivo.
+function lanRtc(): typeof RTCPeerConnection {
+  const base = globalThis.RTCPeerConnection
+  if (lanClass?.base !== base) lanClass = { base, lan: lanPeerConnection(base) }
+  return lanClass.lan
+}
 
 export interface Link {
   onPeer(h: (peerId: string, role: Role) => void): void
@@ -44,7 +54,7 @@ const toNight = (x: unknown): Night | null => (isObject(x) && typeof x.on === 'b
 
 export function joinHouse(code: string, role: Role, join: typeof joinRoom = joinRoom): Link {
   // Sin turnConfig: si estuviera, Trystero añadiría sus servidores STUN.
-  const room = join({ appId: APP_ID, password: code, rtcConfig: RTC_CONFIG }, code)
+  const room = join({ appId: APP_ID, password: code, rtcConfig: RTC_CONFIG, rtcPolyfill: lanRtc() }, code)
   const hello = room.makeAction<Hello>('hola')
   const beat = room.makeAction<Beat>('latido')
   const night = room.makeAction<Night>('noche')

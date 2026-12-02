@@ -37,6 +37,7 @@ export const T = {
   'otro error de conexión': 'Error de conexión. Comprueba la wifi y vuelve a intentarlo.',
   'diag lan': 'Ruta: {local} → {remote} · solo red local',
   'diag no lan': 'Ruta: {local} → {remote} · ¡NO es solo red local!',
+  'diag sin comprobar': 'Ruta: {local} → {remote} · sin comprobar',
   'nivel de ruido': 'Nivel de ruido',
   brillo: 'Brillo',
   'botón noche': 'Modo noche',

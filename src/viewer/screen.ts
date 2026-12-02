@@ -80,7 +80,9 @@ export const mountViewer: Screen = (root, { code, go }) => {
     const pc = link && s ? connectionFor(link, s) : undefined
     const route = pc ? await describeRoute(pc) : null
     if (stopped || s !== shown) return // la cámara cambió mientras tanto
-    diag.textContent = route ? fill(T[route.lanOnly ? 'diag lan' : 'diag no lan'], { local: route.local, remote: route.remote }) : ''
+    // "solo red local" solo si se ve; si el navegador oculta las direcciones, "sin comprobar".
+    const key = route?.lanOnly === true ? 'diag lan' : route?.lanOnly === false ? 'diag no lan' : 'diag sin comprobar'
+    diag.textContent = route ? fill(T[key], { local: route.local, remote: route.remote }) : ''
     diag.classList.toggle('bad', route?.lanOnly === false)
   }
 
