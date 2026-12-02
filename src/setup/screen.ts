@@ -56,11 +56,6 @@ function createLinkSheet(link: (code: string) => void): Sheet {
   const sheet = createSheet({
     title: T['vincular título'],
     content: [h('p', { className: 'sheet-text', textContent: T['inicio sin vincular'] }), form],
-    onClose: () => {
-      field.value = ''
-      error.hidden = true
-      field.removeAttribute('aria-invalid')
-    },
   })
   field.addEventListener('input', () => {
     error.hidden = true
@@ -78,7 +73,22 @@ function createLinkSheet(link: (code: string) => void): Sheet {
     link(code)
   })
   close.onclick = () => sheet.close()
-  return sheet
+  return {
+    el: sheet.el,
+    // Cada vez, limpia (al abrir y no al cerrar: mientras baja, se ve como estaba).
+    open() {
+      if (!sheet.isOpen) {
+        field.value = ''
+        error.hidden = true
+        field.removeAttribute('aria-invalid')
+      }
+      sheet.open()
+    },
+    close: sheet.close,
+    get isOpen() {
+      return sheet.isOpen
+    },
+  }
 }
 
 // Inicio: "Ver" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Ver"

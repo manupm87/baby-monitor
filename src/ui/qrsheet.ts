@@ -33,7 +33,7 @@ export function createQrSheet({ url, onClose }: { url: () => string; onClose?: (
       h('div', { className: 'sheet-actions sheet-actions-row' }, copy, close),
     ],
     onClose: () => {
-      reset()
+      clearTimeout(timer)
       onClose?.()
     },
   })
@@ -65,6 +65,8 @@ export function createQrSheet({ url, onClose }: { url: () => string; onClose?: (
   return {
     el: sheet.el,
     open() {
+      // Limpia al abrir y no al cerrar: mientras baja, se ve como estaba.
+      if (!sheet.isOpen) reset()
       drawQr(canvas, url())
       sheet.open()
     },

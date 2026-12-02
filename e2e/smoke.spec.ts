@@ -34,7 +34,12 @@ async function openTech(page: Page) {
   await expect(tech).toHaveAttribute('open', '')
 }
 
-const noSideScrollOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+// Ni el documento ni #app (lo que se desplaza) tienen nada más ancho que la pantalla.
+const noSideScrollOf = (page: Page) =>
+  page.evaluate(() => {
+    const app = document.getElementById('app')!
+    return document.documentElement.scrollWidth <= window.innerWidth && app.scrollWidth <= app.clientWidth && app.clientWidth <= window.innerWidth
+  })
 // Botones y píldoras visibles cuyo texto no cabe (recortado o desbordado).
 const clippedLabels = (page: Page) =>
   page.evaluate(() =>
@@ -371,6 +376,168 @@ test('en el inicio, "Añadir otro móvil" abre el QR en una hoja; tocar fuera la
   await expect(button(page, T['ver inicio'])).toHaveCount(0)
   await expect(page.locator('video')).toHaveCount(0)
   await expect(button(page, T['botón ver'])).toBeVisible()
+})
+
+// Al cerrar, una hoja deja de estar abierta al momento (nada inerte, los toques pasan) y solo la pintura
+// espera: la capa lleva `closing` y se oculta al acabar la salida.
+test('al cerrar una hoja, lo de detrás funciona al momento y la capa se oculta al acabar la salida', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  const sheet = qrSheet(page)
+  const layer = page.locator('.sheet-layer').filter({ has: page.locator('.sheet-title', { hasText: T['qr título'] }) })
+  const under = (await button(page, T['botón ver']).boundingBox())!
+  await button(page, T['botón qr']).click()
+  await expect(sheet).toBeVisible()
+  // En el mismo instante del toque en "Cerrar".
+  const right = await page.evaluate(
+    ({ x, y, close }) => {
+      const layer = document.querySelector<HTMLElement>('.sheet-layer:not([hidden])')!
+      ;[...layer.querySelectorAll('button')].find((b) => b.textContent === close)!.click()
+      const hit = document.elementFromPoint(x, y)
+      return {
+        hidden: layer.hidden,
+        closing: layer.classList.contains('closing'),
+        inert: [...document.querySelectorAll('[inert]')].filter((e) => e !== layer).length,
+        hitsVer: hit?.closest('button')?.getAttribute('aria-labelledby') === 'setup-viewer-title',
+      }
+    },
+    { x: under.x + under.width / 2, y: under.y + under.height / 2, close: T['cerrar'] },
+  )
+  expect(right).toEqual({ hidden: false, closing: true, inert: 0, hitsVer: true })
+  await expect(layer).toBeHidden()
+  await expect(layer).not.toHaveClass(/closing/)
+  // Al abrirla otra vez entra como siempre.
+  await button(page, T['botón qr']).click()
+  await expect(sheet).toBeVisible()
+  await expect(layer).not.toHaveClass(/closing/)
+  // "Cerrar" y, sin esperar a que acabe la salida, lo de detrás: "Desvincular" del pie abre su hoja.
+  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await button(page, T['botón desvincular']).click({ timeout: 150 })
+  await expect(page.getByRole('dialog', { name: T['desvincular título'] })).toBeVisible()
+  await expect(layer).toBeHidden()
+})
+
+test('abrir una hoja durante su salida la deja abierta', async ({ page }) => {
+  await page.goto(`/#casa=${generateCode()}`)
+  const sheet = qrSheet(page)
+  await button(page, T['botón qr']).click()
+  await expect(sheet).toBeVisible()
+  const state = await page.evaluate(
+    ({ close, share }) => {
+      const layer = document.querySelector<HTMLElement>('.sheet-layer:not([hidden])')!
+      ;[...layer.querySelectorAll('button')].find((b) => b.textContent === close)!.click()
+      ;[...document.querySelectorAll('button')].find((b) => b.textContent === share)!.click()
+      return { hidden: layer.hidden, closing: layer.classList.contains('closing'), screenInert: document.querySelector('.screen')!.hasAttribute('inert') }
+    },
+    { close: T['cerrar'], share: T['botón qr'] },
+  )
+  expect(state).toEqual({ hidden: false, closing: false, screenInert: true })
+  await page.waitForTimeout(800) // pasada la salida y su plan B
+  await expect(sheet).toBeVisible()
+  expect(await page.locator('.screen').evaluate((el) => el.hasAttribute('inert'))).toBe(true)
+})
+
+test('sin movimiento, una hoja se oculta al momento de cerrarla', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(`/#casa=${generateCode()}`)
+  await button(page, T['botón qr']).click()
+  await expect(qrSheet(page)).toBeVisible()
+  const hidden = await page.evaluate((close) => {
+    const layer = document.querySelector<HTMLElement>('.sheet-layer:not([hidden])')!
+    ;[...layer.querySelectorAll('button')].find((b) => b.textContent === close)!.click()
+    return layer.hidden && !layer.classList.contains('closing')
+  }, T['cerrar'])
+  expect(hidden).toBe(true)
+})
+
+// Toques de verdad (CDP): el dedo baja desde (x, y0) pasando por `points` (px hacia abajo; negativos,
+// hacia arriba), con `pauseMs` entre movimientos (corto = gesto rápido).
+async function swipe(page: Page, x: number, y0: number, points: number[], pauseMs: number) {
+  const cdp = await page.context().newCDPSession(page)
+  const at = (dy: number) => [{ x, y: y0 + dy, id: 1 }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+  for (const dy of points) {
+    await page.waitForTimeout(pauseMs)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(dy) })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+}
+
+// Cada movimiento de un toque: si alguien (el arrastre de la hoja) se lo quedó, sin desplazar ni recargar.
+const recordTouchMoves = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { moves: boolean[] }
+    w.moves = []
+    document.addEventListener('touchmove', (e) => w.moves.push(e.defaultPrevented))
+  })
+const touchMoves = (page: Page) => page.evaluate(() => (window as unknown as { moves: boolean[] }).moves.splice(0))
+
+test('la hoja se cierra arrastrándola hacia abajo; un arrastre corto la deja y no pulsa nada', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  try {
+    const page = await context.newPage()
+    await page.goto(`/#casa=${generateCode()}`)
+    const sheet = qrSheet(page)
+    await recordTouchMoves(page)
+
+    // Corto (40 px) y despacio, empezando sobre "Cerrar": vuelve a su sitio y "Cerrar" no se pulsa.
+    await button(page, T['botón qr']).click()
+    await expect(sheet).toBeVisible()
+    await page.waitForTimeout(700) // pasada la entrada
+    const close = (await sheet.getByRole('button', { name: T['cerrar'], exact: true }).boundingBox())!
+    await swipe(page, close.x + close.width / 2, close.y + close.height / 2, [10, 20, 30, 40], 60)
+    await page.waitForTimeout(600)
+    await expect(sheet).toBeVisible()
+    expect(await sheet.evaluate((el) => getComputedStyle(el).transform)).toBe('none')
+    expect(await touchMoves(page)).toContain(true)
+
+    // Largo (150 px) y despacio, desde el asa: se cierra, sin que el navegador vea el arrastre y sin
+    // pulsar lo que había debajo.
+    const top = (await sheet.boundingBox())!
+    await swipe(page, top.x + top.width / 2, top.y + 10, [30, 60, 90, 120, 150], 60)
+    await expect(sheet).toBeHidden()
+    const moves = await touchMoves(page)
+    expect(moves.slice(1)).not.toContain(false) // el primero, dentro del margen, aún no es de nadie
+    await page.waitForTimeout(300)
+    await expect(button(page, T['ver inicio'])).toHaveCount(0)
+    await expect(button(page, T['botón qr'])).toBeVisible()
+
+    // Un gesto rápido hacia abajo, aunque no llegue a 90 px, también la cierra.
+    await button(page, T['botón qr']).click()
+    await expect(sheet).toBeVisible()
+    await page.waitForTimeout(700)
+    const again = (await sheet.boundingBox())!
+    await swipe(page, again.x + again.width / 2, again.y + 10, [40, 80], 0)
+    await expect(sheet).toBeHidden()
+  } finally {
+    await context.close()
+  }
+})
+
+test('una hoja más alta que la pantalla se desplaza con el dedo y no se cierra mientras no está arriba', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 844, height: 390 } })
+  try {
+    const page = await context.newPage()
+    await page.goto(`/#casa=${generateCode()}`)
+    const sheet = qrSheet(page)
+    await button(page, T['botón qr']).click()
+    await expect(sheet).toBeVisible()
+    await page.waitForTimeout(700)
+    expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    const box = (await sheet.boundingBox())!
+    // Hacia arriba: desplaza el contenido.
+    await swipe(page, box.x + box.width / 2, box.y + box.height - 40, [-30, -60, -90, -120, -150], 30)
+    await expect.poll(() => sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await page.waitForTimeout(500)
+    await expect(sheet).toBeVisible()
+    // Con el contenido desplazado, bajar el dedo lo devuelve arriba y no cierra la hoja.
+    await swipe(page, box.x + box.width / 2, box.y + 40, [30, 60, 90, 120, 150], 30)
+    await page.waitForTimeout(500)
+    await expect(sheet).toBeVisible()
+    expect(await sheet.evaluate((el) => getComputedStyle(el).transform)).toBe('none')
+  } finally {
+    await context.close()
+  }
 })
 
 test('la hoja del QR deja copiar el enlace; si el navegador no deja, lo enseña para copiarlo a mano', async ({ page, context }) => {
@@ -1263,10 +1430,24 @@ test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async (
     await openTech(page)
     expect(await noSideScrollOf(page)).toBe(true)
     expect(await clippedLabels(page)).toEqual([])
+    // Lo que no cabe se desplaza dentro de #app; el documento no se desplaza nunca.
+    const scrolls = () =>
+      page.evaluate(() => {
+        const app = document.getElementById('app')!
+        app.scrollTop = app.scrollHeight
+        return { document: document.documentElement.scrollHeight > window.innerHeight, app: app.scrollTop > 0 }
+      })
+    expect(await scrolls()).toEqual({ document: false, app: true })
     await button(page, T['botón qr']).click()
     await expect(qrSheet(page)).toBeVisible()
     expect(await noSideScrollOf(page)).toBe(true)
     expect(await clippedLabels(page)).toEqual([])
+    // Con #app desplazado, la capa de la hoja cubre toda la pantalla.
+    const layerBox = await page.locator('.sheet-layer:not([hidden])').evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return [r.x, r.y, r.width, r.height]
+    })
+    expect(layerBox).toEqual([0, 0, 320, 568])
     await qrSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
     await expect(qrSheet(page)).toBeHidden()
 
