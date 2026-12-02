@@ -46,11 +46,12 @@ Se usa de noche, medio dormido y a oscuras. Eso manda sobre todo lo demás.
 3. **C · Luna.** Cielo azul con una luna como personaje. Más infantil.
 
 Cómo se construye (decisión de Claude): CSS propio con variables, sin framework ni
-librería de animación. Las transiciones entre pantallas usan la View Transitions API
-del navegador, con cambio instantáneo donde no exista. Los muelles se hacen con
-curvas de CSS. Motivo: cero dependencias nuevas en ejecución y nada que cargar de
-fuera. Las fuentes van empaquetadas (paquetes `@fontsource-variable/*`), no desde
-un CDN.
+librería de animación. Al cambiar de pantalla, la nueva se monta al momento, dentro
+del mismo toque, y entra con una animación de CSS; no se usa la View Transitions API
+porque aplaza el montaje y en iOS el toque que da permiso al sonido no puede
+esperar. Los muelles se hacen con curvas de CSS. Motivo: cero dependencias nuevas
+en ejecución y nada que cargar de fuera. Las fuentes van empaquetadas (paquetes
+`@fontsource-variable/*`), no desde un CDN.
 
 ## Identidad
 
@@ -158,7 +159,7 @@ cambia) y se limita al alto disponible. Nunca `object-fit: cover`.
 
 | Dónde | Qué |
 |---|---|
-| Cambio de pantalla | La que sale se encoge un poco y se desvanece; la que entra sube y aparece (≈ 350 ms). |
+| Cambio de pantalla | La que entra sube y aparece (≈ 350 ms). La que sale se quita al momento. |
 | Inicio | Marca, tarjetas y pie entran escalonados. |
 | Cualquier botón | Se hunde al pulsarlo (escala 0,97). |
 | Punto de estado | Late. |
@@ -182,7 +183,8 @@ Con `prefers-reduced-motion`, todo cambia sin animación.
 - La lógica que decide (monitor de señal, alarma, estado en directo, vigilante,
   modo noche) no se toca; solo cambia lo que se pinta con sus resultados.
 - Compatible con Safari de iOS 16.4 en adelante: lo que un Safari antiguo no tenga
-  (View Transitions, curvas `linear()`) se queda sin animación, sin romper nada.
+  (curvas `linear()`, `@starting-style`) cae a una curva normal o se queda sin
+  animación, sin romper nada.
 - Las pruebas unitarias y de extremo a extremo actuales siguen comprobando lo
   mismo; se adaptan sus selectores, no se quitan casos.
 
