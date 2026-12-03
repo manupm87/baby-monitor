@@ -106,8 +106,12 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
   const isWaiting = (peerId: string) => peers.get(peerId)?.waiting === true
 
   // Sin turnConfig: si estuviera, Trystero añadiría sus servidores STUN.
+  // identity 'none': sin la clave de usuario que Trystero guarda por defecto en IndexedDB
+  // (`trystero_identity_v1`, la misma cada noche). Va en memoria, nueva en cada página; no la usamos
+  // (el mismo dispositivo se reconoce por el id del saludo).
   const configFor = (name: RouteName) => ({
     appId: APP_ID,
+    identity: 'none' as const,
     password: code,
     rtcConfig: RTC_CONFIG,
     rtcPolyfill: lanRtc(),

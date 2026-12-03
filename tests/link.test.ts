@@ -560,3 +560,11 @@ test('que se vaya un par que no es la cámara no retrasa el cambio de vía del e
     vi.useRealTimers()
   }
 })
+
+test('sin identidad persistente de Trystero (nada en IndexedDB), por las dos vías', () => {
+  const f = fakeRoom()
+  const g = fakeRoom()
+  joinHouse(CODE, 'camera', f.join, g.join)
+  expect(f.seen.config!.identity).toBe('none')
+  expect(g.seen.config!.identity).toBe('none')
+})
