@@ -37,7 +37,7 @@ function modeCard(id: string, label: string, description: string, glyph: IconNam
   return card
 }
 
-// La hoja de "Ver" en un dispositivo sin vincular: explica cómo vincularlo y deja pegar el enlace del QR
+// La hoja de "Espectador" en un dispositivo sin vincular: explica cómo vincularlo y deja pegar el enlace del QR
 // (por si se lo han enviado). Con un enlace válido llama a `link` con su código; si no, avisa y se queda.
 function createLinkSheet(link: (code: string) => void): Sheet {
   const field = h('input', { type: 'text', className: 'link-input', id: 'link-input', autocomplete: 'off', spellcheck: false })
@@ -129,10 +129,10 @@ function createHelpSheet(): Sheet {
   return sheet
 }
 
-// Inicio: "Ver" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Ver"
+// Inicio: "Espectador" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Espectador"
 // abre una hoja que explica cómo vincular este dispositivo y deja pegar el enlace, y encima de las tarjetas
 // van los tres pasos. Al pie, siempre "¿Cómo funciona?"; con código, entre el QR y "Desvincular".
-// La tarjeta de acento es la que toca usar: "Ver" si el dispositivo está vinculado, "Cámara" si no.
+// La tarjeta de acento es la que toca usar: "Espectador" si el dispositivo está vinculado, "Cámara" si no.
 export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstViewer, forget }: SetupDeps): () => void {
   const mark = h('div', { className: 'mark' })
   mark.setAttribute('aria-hidden', 'true')
@@ -174,12 +174,14 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
   if (code) {
     const qrSheet = createQrSheet({ url: () => shareUrl(location.href, code) })
 
-    const confirmUnlink = h('button', { type: 'button', className: 'btn btn-danger', textContent: T['botón desvincular'] })
+    const confirmUnlink = h('button', { type: 'button', className: 'btn btn-danger', textContent: T['desvincular botón'] })
     const cancelUnlink = h('button', { type: 'button', className: 'btn', textContent: T['cancelar'] })
+    // Qué pasa al desvincular: solo este dispositivo olvida el código; los demás siguen con el suyo.
     const unlinkSheet = createSheet({
       title: T['desvincular título'],
       content: [
         h('p', { className: 'sheet-text', textContent: T['desvincular confirmar'] }),
+        h('p', { className: 'sheet-text sheet-note', textContent: T['desvincular nota'] }),
         h('div', { className: 'sheet-actions' }, confirmUnlink, cancelUnlink),
       ],
     })

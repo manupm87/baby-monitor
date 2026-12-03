@@ -51,7 +51,7 @@ test('sin latidos durante 8 s', () => {
   expect(m.reason).toBe('sin-latido')
 })
 
-test('la cámara avisa de que no graba', () => {
+test('la cámara avisa de que no emite', () => {
   const m = new SignalMonitor(now)
   live(m)
   m.beat('cam', notOk)
@@ -313,7 +313,7 @@ test('en sin señal no hay prórroga al reanudar', () => {
   expect(m.reason).toBe('sin-latido')
 })
 
-test('cameraStopped: la cámara encontrada dice que no graba mientras se busca', () => {
+test('cameraStopped: la cámara encontrada dice que no emite mientras se busca', () => {
   const m = new SignalMonitor(now)
   expect(m.cameraStopped).toBe(false)
   m.cameraJoined('cam')

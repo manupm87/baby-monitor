@@ -35,7 +35,7 @@ const action = (glyph: IconName, short: string, name: string) => {
 
 // La pantalla de la cámara (lo que se pinta; lo que decide es la captura, el vigilante y el modo noche):
 // - la tarjeta de la vista previa (`.feed`), con la proporción del vídeo; encima, volver, la píldora
-//   "Grabando"/"Parada" y la de los espectadores;
+//   "Emitiendo"/"Detenida" y la de los espectadores;
 // - avisos en tarjetas bajo la vista previa, y la bandeja (girar, noche, añadir; la línea del modo noche,
 //   el aviso del atenuado y "Detalles técnicos");
 // - la capa negra del atenuado y la hoja del QR van al lado de la `.screen`, no dentro (su entrada usa
@@ -44,13 +44,13 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const back = h('button', { type: 'button', className: 'round' }, icon('back'))
   back.setAttribute('aria-label', T['volver'])
   back.onclick = () => go('setup')
-  // "Abriendo la cámara…" hasta que se resuelve el primer intento; luego "Grabando" o "Parada".
+  // "Iniciando la cámara…" hasta que se resuelve el primer intento; luego "Emitiendo" o "Detenida".
   const recDot = h('span', { className: 'dot dot-muted' })
   const recText = h('span', { textContent: T['cámara iniciando'] })
   const status = h('p', { className: 'pill status pill-muted' }, recDot, recText)
   const viewersText = h('span', {})
   const viewersPill = h('p', { className: 'pill viewers', hidden: true }, icon('eye'), viewersText)
-  const captureNotice = h('p', { className: 'notice notice-error', hidden: true }) // por qué no graba
+  const captureNotice = h('p', { className: 'notice notice-error', hidden: true }) // por qué no emite
   const duplicate = h('p', { className: 'notice notice-warn', textContent: T['cámara duplicada'], hidden: true })
   const linkError = h('p', { className: 'notice notice-error', hidden: true })
   const wakeWarning = h('p', { className: 'notice notice-warn', textContent: T['sin wake lock'], hidden: true })
@@ -95,13 +95,13 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     if (preview.videoWidth > 0 && preview.videoHeight > 0) feed.style.setProperty('--ar', `${preview.videoWidth} / ${preview.videoHeight}`)
   }
 
-  // La primera píldora y su aviso: `null` mientras se abre la cámara; luego graba o no, con su motivo.
+  // La primera píldora y su aviso: `null` mientras se abre la cámara; luego emite o no, con su motivo.
   const showRecording = (state: null | { ok: true } | { ok: false; reason: string }) => {
     const tone = !state ? 'muted' : state.ok ? 'rec' : 'alert'
     status.className = `pill status pill-${tone}`
     recDot.className = `dot ${tone === 'muted' ? 'dot-muted' : 'dot-alert'}`
     recDot.hidden = tone === 'alert'
-    recText.textContent = !state ? T['cámara iniciando'] : state.ok ? T['cámara grabando'] : T['cámara parada']
+    recText.textContent = !state ? T['cámara iniciando'] : state.ok ? T['cámara emitiendo'] : T['cámara parada']
     captureNotice.textContent = state && !state.ok ? state.reason : ''
     captureNotice.hidden = !state || state.ok
     // Parada sin haber tenido nunca imagen: la tarjeta vacía se queda baja, para que el aviso y la bandeja
@@ -251,7 +251,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     { capture: true, signal: listeners.signal },
   )
   // La capa no se quita en pointerdown: iOS lanza el click donde acaba el toque, y si la capa
-  // ya no estuviera, pulsaría el botón de debajo (p. ej. "Volver", que para la grabación).
+  // ya no estuviera, pulsaría el botón de debajo (p. ej. "Volver", que para la emisión).
   dim.addEventListener(
     'click',
     (e) => {
@@ -263,7 +263,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     { signal: listeners.signal },
   )
 
-  // QR para añadir dispositivos sin dejar de grabar, en una hoja. "Cerrar" o un toque fuera la cierran,
+  // QR para añadir dispositivos sin dejar de emitir, en una hoja. "Cerrar" o un toque fuera la cierran,
   // y si no, se cierra sola a los QR_CLOSE_MS (después se atenúa como siempre). La primera vez (código
   // recién creado) se abre sola en cuanto hay captura. Toda forma de cerrarla pasa por qrClosed().
   const closeQr = () => qrSheet.close()

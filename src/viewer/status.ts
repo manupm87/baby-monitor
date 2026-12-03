@@ -59,7 +59,7 @@ export type LiveInput = {
   silentMs: number // AudioWatch.silentMs()
   needsTap: boolean // play() fue rechazado: hace falta un toque
   searchingTooLong: boolean
-  cameraStopped: boolean // buscando, y la cámara encontrada dice que no graba
+  cameraStopped: boolean // buscando, y la cámara encontrada dice que no emite
 }
 
 export type LiveView = {
@@ -80,7 +80,7 @@ export function liveStatus(i: LiveInput): LiveView {
   if (i.state === 'sin-senal')
     return { ...base, status: '', lost: true, reason: i.reason ? T[`motivo ${i.reason}`] : null, alarm: true }
   if (i.state === 'buscando') {
-    // Si la cámara está y dice que no graba, el problema no es la wifi: se dice eso, sin alarma.
+    // Si la cámara está y dice que no emite, el problema no es la wifi: se dice eso, sin alarma.
     const info = i.cameraStopped ? T['motivo camara-parada'] : null
     const longSearch = i.searchingTooLong && !i.cameraStopped
     return { ...base, status: T['ver buscando'], lost: false, reason: null, alarm: false, longSearch, info }

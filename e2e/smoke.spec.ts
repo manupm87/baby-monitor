@@ -13,15 +13,15 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 
 const storedCode = (page: Page) => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
 
-// La cámara graba: la píldora "Grabando" y la de los espectadores (antes, una sola línea "Grabando · n viendo").
+// La cámara emite: la píldora "Emitiendo" y la de los espectadores (antes, una sola línea "Emitiendo · Espectadores: n").
 async function expectRecording(page: Page, n: number) {
-  await expect(page.locator('.status')).toHaveText(T['cámara grabando'])
+  await expect(page.locator('.status')).toHaveText(T['cámara emitiendo'])
   await expect(page.locator('.viewers')).toHaveText(fill(T['cámara viendo'], { n }))
 }
 
 // La hoja del QR de la cámara (la misma que la del inicio).
 const qrSheet = (page: Page) => page.getByRole('dialog', { name: T['qr título'] })
-// La hoja de "Ver" en un dispositivo sin vincular.
+// La hoja de "Espectador" en un dispositivo sin vincular.
 const linkSheet = (page: Page) => page.getByRole('dialog', { name: T['vincular título'] })
 
 // Abre "Detalles técnicos" en la cámara. Un toque primero: si la pantalla ya se atenuó, solo la despierta
@@ -49,12 +49,12 @@ const clippedLabels = (page: Page) =>
       .map((b) => b.textContent),
   )
 
-test('un dispositivo nuevo enseña "Cámara" y "Ver" y no habla de "casa"', async ({ page }) => {
+test('un dispositivo nuevo enseña "Cámara" y "Espectador" y no habla de "casa"', async ({ page }) => {
   await page.goto('/')
   await expect(button(page, T['botón cámara'])).toBeVisible()
   await expect(button(page, T['botón ver'])).toBeVisible()
   await expect(page.locator('#app')).not.toContainText(/casa/i)
-  // "Ver" va primero: es lo que se abre cada noche.
+  // "Espectador" va primero: es lo que se abre cada noche.
   const top = async (name: string) => (await button(page, name).boundingBox())!.y
   expect(await top(T['botón ver'])).toBeLessThan(await top(T['botón cámara']))
   // Sin código, nada que compartir ni que desvincular.
@@ -62,7 +62,7 @@ test('un dispositivo nuevo enseña "Cámara" y "Ver" y no habla de "casa"', asyn
   await expect(button(page, T['botón desvincular'])).toHaveCount(0)
 })
 
-test('un dispositivo nuevo que pulsa "Ver" no abre el espectador: una hoja explica cómo vincularlo', async ({ page }) => {
+test('un dispositivo nuevo que pulsa "Espectador" no abre el espectador: una hoja explica cómo vincularlo', async ({ page }) => {
   await page.goto('/')
   await button(page, T['botón ver']).click()
   const sheet = linkSheet(page)
@@ -86,7 +86,7 @@ test('un dispositivo nuevo que pulsa "Ver" no abre el espectador: una hoja expli
   expect(await storedCode(page)).toBeNull()
 })
 
-test('"Ver" dice qué hace falta solo mientras el dispositivo no está vinculado', async ({ page }) => {
+test('"Espectador" dice qué hace falta solo mientras el dispositivo no está vinculado', async ({ page }) => {
   await page.goto('/')
   await expect(button(page, T['botón ver'])).toHaveAccessibleDescription(T['ver descripción sin vincular'])
   await expect(page.getByText(T['ver descripción sin vincular'])).toBeVisible()
@@ -100,7 +100,7 @@ test('"Ver" dice qué hace falta solo mientras el dispositivo no está vinculado
 const steps = (page: Page) => page.getByRole('list', { name: T['pasos nombre'] })
 const helpSheet = (page: Page) => page.getByRole('dialog', { name: T['ayuda título'] })
 
-test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin "Añadir otro móvil" ni "Desvincular"', async ({ page }) => {
+test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin "Añadir espectador" ni "Desvincular"', async ({ page }) => {
   await page.goto('/')
   await expect(steps(page)).toBeVisible()
   await expect(steps(page).getByRole('listitem')).toContainText([T['paso 1'], T['paso 2'], T['paso 3']])
@@ -113,7 +113,7 @@ test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin 
   expect(await top(steps(page))).toBeLessThan(await top(button(page, T['botón ver'])))
 })
 
-test('vinculado, el inicio no enseña los pasos; el pie tiene "Añadir otro móvil", "¿Cómo funciona?" y "Desvincular"', async ({ page }) => {
+test('vinculado, el inicio no enseña los pasos; el pie tiene "Añadir espectador", "¿Cómo funciona?" y "Desvincular"', async ({ page }) => {
   await page.goto(`/#casa=${generateCode()}`)
   await expect(button(page, T['botón ver'])).toBeVisible()
   await expect(steps(page)).toHaveCount(0)
@@ -169,7 +169,7 @@ test('en un móvil estrecho (320×568), la hoja de "¿Cómo funciona?" se despla
   }
 })
 
-test('pegar en "Ver" el enlace de una cámara que graba vincula el dispositivo y llega a "En directo"', async ({ browser }) => {
+test('pegar en "Espectador" el enlace de una cámara que emite vincula el dispositivo y llega a "En directo"', async ({ browser }) => {
   const cameraContext = await browser.newContext()
   const viewerContext = await browser.newContext()
   try {
@@ -231,7 +231,7 @@ test('pegar algo que no es un enlace del QR avisa, no guarda nada y la hoja se q
   await expect(error).toBeHidden()
 })
 
-test('sin localStorage, pegar el enlace en "Ver" funciona con el código en memoria', async ({ browser }) => {
+test('sin localStorage, pegar el enlace en "Espectador" funciona con el código en memoria', async ({ browser }) => {
   const context = await browser.newContext()
   try {
     await context.addInitScript(() => {
@@ -252,7 +252,7 @@ test('sin localStorage, pegar el enlace en "Ver" funciona con el código en memo
   }
 })
 
-test('un dispositivo nuevo que pulsa "Cámara" graba, guarda un código y enseña el QR', async ({ page }) => {
+test('un dispositivo nuevo que pulsa "Cámara" emite, guarda un código y enseña el QR', async ({ page }) => {
   await page.goto('/')
   await button(page, T['botón ver']).click()
   await linkSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
@@ -266,7 +266,7 @@ test('un dispositivo nuevo que pulsa "Cámara" graba, guarda un código y enseñ
   expect(isValidCode(code)).toBe(true)
   // El QR lleva el enlace que abre el espectador con ese código.
   expect(await sheet.locator('canvas').getAttribute('data-url')).toBe(shareUrl(page.url(), code!))
-  // "Cerrar" lo cierra y la grabación sigue.
+  // "Cerrar" lo cierra y la emisión sigue.
   await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
   await expect(sheet).toBeHidden()
   await expectRecording(page, 0)
@@ -289,7 +289,7 @@ test('si se niega el permiso de cámara, sale el error y el QR no se abre', asyn
     const page = await context.newPage()
     await page.goto('/')
     await button(page, T['botón cámara']).click()
-    // La píldora dice "Parada" y el motivo sale en una tarjeta de aviso.
+    // La píldora dice "Detenida" y el motivo sale en una tarjeta de aviso.
     await expect(page.locator('.status')).toHaveText(T['cámara parada'])
     await expect(page.locator('.notice').getByText(T['NotAllowedError'], { exact: true })).toBeVisible()
     await page.waitForTimeout(500)
@@ -303,7 +303,7 @@ test('si se niega el permiso de cámara, sale el error y el QR no se abre', asyn
   }
 })
 
-test('mientras la cámara se abre, la píldora no dice "Parada"', async ({ browser }) => {
+test('mientras la cámara se abre, la píldora no dice "Detenida"', async ({ browser }) => {
   const context = await browser.newContext()
   try {
     // getUserMedia que no termina nunca: el primer intento de captura no se resuelve.
@@ -398,7 +398,7 @@ test('modo=ver con un código inválido o sin código deja en el inicio', async 
   expect(await storedCode(page)).toBeNull()
 })
 
-test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código y "Desvincular" lo borra', async ({ page }) => {
+test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código y "Desvincular" lo borra; explica qué olvida este dispositivo', async ({ page }) => {
   const code = generateCode()
   await page.goto(`/#casa=${code}`)
   // Ya no hay confirm() del navegador: si saliera, la prueba falla.
@@ -411,6 +411,8 @@ test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código
   await expect(sheet).toBeVisible()
   await expect(sheet).toContainText(T['desvincular título'])
   await expect(sheet).toContainText(T['desvincular confirmar'])
+  await expect(sheet).toContainText(T['desvincular nota'])
+  await expect(sheet.locator('.sheet-note')).toHaveText(T['desvincular nota'])
   await sheet.getByRole('button', { name: T['cancelar'], exact: true }).click()
   await expect(sheet).toBeHidden()
   expect(await storedCode(page)).toBe(code)
@@ -418,7 +420,7 @@ test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código
 
   await button(page, T['botón desvincular']).click()
   await expect(sheet).toBeVisible()
-  await sheet.getByRole('button', { name: T['botón desvincular'], exact: true }).click()
+  await sheet.getByRole('button', { name: T['desvincular botón'], exact: true }).click()
   await expect(button(page, T['botón desvincular'])).toHaveCount(0)
   await expect(button(page, T['botón qr'])).toHaveCount(0)
   expect(await storedCode(page)).toBeNull()
@@ -426,12 +428,12 @@ test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código
   await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
 })
 
-test('en el inicio, "Añadir otro móvil" abre el QR en una hoja; tocar fuera la cierra sin pulsar lo de debajo', async ({ page }) => {
+test('en el inicio, "Añadir espectador" abre el QR en una hoja; tocar fuera la cierra sin pulsar lo de debajo', async ({ page }) => {
   const code = generateCode()
   await page.goto(`/#casa=${code}`)
   const sheet = page.getByRole('dialog', { name: T['qr título'] })
   await expect(sheet).toHaveCount(0)
-  // Dónde está "Ver": la hoja abierta lo tapa con el fondo oscurecido.
+  // Dónde está "Espectador": la hoja abierta lo tapa con el fondo oscurecido.
   const under = (await button(page, T['botón ver']).boundingBox())!
   await button(page, T['botón qr']).click()
   await expect(sheet).toBeVisible()
@@ -440,7 +442,7 @@ test('en el inicio, "Añadir otro móvil" abre el QR en una hoja; tocar fuera la
   // "Cerrar" la cierra.
   await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
   await expect(sheet).toBeHidden()
-  // Un toque fuera de la hoja, justo encima de "Ver", la cierra y no abre el espectador.
+  // Un toque fuera de la hoja, justo encima de "Espectador", la cierra y no abre el espectador.
   await button(page, T['botón qr']).click()
   await expect(sheet).toBeVisible()
   await page.mouse.click(under.x + under.width / 2, under.y + under.height / 2)
@@ -708,7 +710,7 @@ test('con el enlace del QR, un dispositivo nuevo ve a otro recién estrenado com
 
 type Pages = { code: string; camera: Page; viewer: Page; failure(what: string): Promise<Error> }
 
-// A pulsa "Cámara" y B pulsa "Ver" y "Toca para ver", con el mismo código de emparejamiento (enlace antiguo, sin `modo`).
+// A pulsa "Cámara" y B pulsa "Espectador" y "Toca para ver", con el mismo código de emparejamiento (enlace antiguo, sin `modo`).
 // `prepareViewer` corre antes de que B cargue la página.
 async function withHouse(browser: Browser, body: (p: Pages) => Promise<void>, prepareViewer?: (b: BrowserContext) => Promise<unknown>) {
   // Un código nuevo en cada ejecución, para no coincidir con otra sala en los relés públicos.
@@ -1592,13 +1594,13 @@ const framesArrive = (page: Page) =>
       }),
   )
 
-test('la cámara enseña el QR sin dejar de grabar, cambia de cámara y se atenúa', async ({ page }) => {
+test('la cámara enseña el QR sin dejar de emitir, cambia de cámara y se atenúa', async ({ page }) => {
   await page.goto(`/#casa=${generateCode()}`)
   await button(page, T['botón cámara']).click()
   const recording = fill(T['cámara estado'], { n: 0 })
   await expectRecording(page, 0)
 
-  // Con el QR abierto no se atenúa, y la grabación sigue.
+  // Con el QR abierto no se atenúa, y la emisión sigue.
   await button(page, T['botón qr']).click()
   const sheet = qrSheet(page)
   await expect(sheet.locator('canvas')).toBeVisible()

@@ -574,7 +574,7 @@ input[type='range'] {
   color: var(--accent-fg);
 }
 
-/* Vincular pegando el enlace (hoja de "Ver" sin vincular). */
+/* Vincular pegando el enlace (hoja de "Espectador" sin vincular). */
 .link-form {
   display: grid;
   gap: 8px;
@@ -1297,6 +1297,12 @@ input[type='range'] {
   box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5);
 }
 
+/* Si la capa roja no cabe y se desplaza, un botón que se trae a la vista (con el foco o al desplazar hasta
+   él) queda entero y con aire debajo, no a ras del borde. */
+.alarm-full button {
+  scroll-margin-block: 16px;
+}
+
 /* El botón "Toca para ver" dentro de la capa roja: el mismo, en blanco. */
 .alarm .tap-box {
   position: static;
@@ -1433,7 +1439,7 @@ input[type='range'] {
   min-width: 0;
 }
 
-/* "Grabando": el punto rojo que late, como el de una cámara. */
+/* "Emitiendo": el punto rojo que late, como el de una cámara. */
 .pill-rec {
   color: #fff;
 }

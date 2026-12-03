@@ -17,7 +17,7 @@ const AUDIO_REASON = T['motivo sonido-parado']
 
 test('el texto del motivo nuevo', () => {
   expect(AUDIO_LOST_MS).toBe(5000)
-  expect(AUDIO_REASON).toBe('El sonido se ha parado en este móvil')
+  expect(AUDIO_REASON).toBe('El sonido se ha detenido en este dispositivo')
 })
 
 test('en directo y sonando: "En directo", sin aviso ni alarma', () => {
@@ -82,7 +82,7 @@ test('el botón "Toca para ver" solo sale con un stream que necesita el toque', 
   expect(liveStatus({ ...live, state: 'sin-senal', reason: 'sin-latido', needsTap: true, audible: false }).tap).toBe(true)
 })
 
-test('cámara encontrada que no graba, mientras se busca: aviso informativo, sin consejo de wifi ni alarma', () => {
+test('cámara encontrada que no emite, mientras se busca: aviso informativo, sin consejo de wifi ni alarma', () => {
   const v = liveStatus({ ...live, state: 'buscando', hasStream: false, started: false, searchingTooLong: true, cameraStopped: true })
   expect(v).toEqual({
     status: T['ver buscando'],

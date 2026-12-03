@@ -55,7 +55,7 @@ export class SignalMonitor {
     return this._searchingTooLong
   }
 
-  // Mientras se busca: la cámara elegida ya ha dicho en su último latido que no graba.
+  // Mientras se busca: la cámara elegida ya ha dicho en su último latido que no emite.
   get cameraStopped(): boolean {
     return this._state === 'buscando' && this.lastBeat !== null && !this.lastBeat.captureOk
   }

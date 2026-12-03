@@ -70,7 +70,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   lost.setAttribute('role', 'alert')
 
   const longSearch = h('p', { className: 'notice notice-warn', textContent: T['búsqueda larga'], hidden: true })
-  const searchInfo = h('p', { className: 'notice notice-warn', hidden: true }) // la cámara está pero no graba (sin alarma)
+  const searchInfo = h('p', { className: 'notice notice-warn', hidden: true }) // la cámara está pero no emite (sin alarma)
   const linkError = h('p', { className: 'notice notice-error', hidden: true })
   // La imagen va sin sonido; el sonido sale por un <audio> aparte con el mismo stream, que iOS deja
   // seguir con la pantalla bloqueada. Solo suena después de un toque.
