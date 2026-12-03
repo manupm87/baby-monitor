@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // E2E_PORT permite pasar las pruebas a la vez desde dos copias del repositorio sin que choquen.
-const PORT = Number(process.env.E2E_PORT ?? 4173)
+// (Sin los tipos de Node en el proyecto: se lee el entorno a través de globalThis.)
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
+const PORT = Number(env.E2E_PORT ?? 4173)
 
 export default defineConfig({
   testDir: 'e2e',
