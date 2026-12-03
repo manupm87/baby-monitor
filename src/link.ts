@@ -1,5 +1,6 @@
 import { joinRoom } from 'trystero'
 import { lanPeerConnection } from './lan-connection'
+import { RELAYS } from './relays'
 
 export type Role = 'camera' | 'viewer'
 // night: la cámara tiene aplicado el modo noche (lo último que pidió un espectador y salió bien).
@@ -55,8 +56,11 @@ const toNight = (x: unknown): Night | null => (isObject(x) && typeof x.on === 'b
 export const HELLO_RETRY_MS = 3000
 
 export function joinHouse(code: string, role: Role, join: typeof joinRoom = joinRoom): Link {
-  // Sin turnConfig: si estuviera, Trystero añadiría sus servidores STUN.
-  const room = join({ appId: APP_ID, password: code, rtcConfig: RTC_CONFIG, rtcPolyfill: lanRtc() }, code)
+  // Sin turnConfig: si estuviera, Trystero añadiría sus servidores STUN. Relés: los nuestros (src/relays.ts).
+  const room = join(
+    { appId: APP_ID, password: code, rtcConfig: RTC_CONFIG, rtcPolyfill: lanRtc(), relayConfig: { urls: [...RELAYS] } },
+    code,
+  )
   const hello = room.makeAction<Hello>('hola')
   const beat = room.makeAction<Beat>('latido')
   const night = room.makeAction<Night>('noche')

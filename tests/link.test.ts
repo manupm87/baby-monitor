@@ -1,6 +1,7 @@
 import { test, expect, vi, beforeAll, afterAll } from 'vitest'
 import type { joinRoom } from 'trystero'
 import { HELLO_RETRY_MS, joinHouse } from '../src/link'
+import { MIN_HEALTHY, RELAYS } from '../src/relays'
 
 // Node no tiene WebRTC: una RTCPeerConnection mínima, con los accesores que envuelve LanPeerConnection.
 class FakeRTCPeerConnection extends EventTarget {
@@ -68,6 +69,17 @@ test('se une sin servidores ICE', () => {
   expect(config.appId).toBe('bm-casa-v2')
   expect(config.password).toBe(CODE)
   expect(f.seen.roomId).toBe(CODE)
+  expect(config.rtcConfig).toEqual({ iceServers: [] })
+  expect('turnConfig' in config).toBe(false)
+})
+
+test('se une con nuestra lista de relés, entera, y sigue sin servidores ICE', () => {
+  const f = fakeRoom()
+  joinHouse(CODE, 'viewer', f.join)
+  const config = f.seen.config!
+  expect(config.relayConfig).toEqual({ urls: [...RELAYS] })
+  expect(RELAYS.length).toBeGreaterThanOrEqual(MIN_HEALTHY)
+  for (const url of RELAYS) expect(url).toMatch(/^wss:\/\//)
   expect(config.rtcConfig).toEqual({ iceServers: [] })
   expect('turnConfig' in config).toBe(false)
 })

@@ -93,6 +93,7 @@ El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de
 ## Qué viaja por internet y qué no
 
 Los dispositivos se encuentran a través de relés públicos de Nostr (con la librería Trystero).
+La lista de relés es nuestra (`src/relays.ts`): cinco a la vez, y basta con que uno funcione.
 Por ahí solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de emparejamiento.
 
 El vídeo y el audio van directos de un dispositivo a otro, sin servidores en medio.
@@ -149,7 +150,12 @@ npm install
 npm run dev        # servidor local
 npm test           # pruebas de unidad (Vitest)
 npm run test:e2e   # prueba de humo (Playwright); usa relés públicos, no corre en CI
+npm run relays:check              # ¿sirve cada relé de src/relays.ts para emparejar?
+npm run relays:check -- --todos   # también los de la librería, para renovar la lista
 ```
+
+`relays:check` abre dos navegadores aislados (Chromium de Playwright) que se emparejan usando un solo relé, uno por uno.
+Sale con error si los relés sanos de la lista bajan de `MIN_HEALTHY` (3 de 5): aún se empareja, pero toca renovar la lista.
 
 `npm run build` deja la web en `dist/`.
 Cada push a `main` la publica en GitHub Pages con `.github/workflows/pages.yml`.
