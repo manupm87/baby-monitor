@@ -17,7 +17,7 @@ import type { TextKey } from './es'
 
 export const en: Record<TextKey, string> = {
   'título': 'Baby monitor',
-  'inicio lema': 'Live video and sound. Never recorded, and they never leave your Wi-Fi.',
+  'inicio lema': 'Live video and sound. Never recorded, never off your Wi-Fi.',
   'botón cámara': 'Camera',
   'botón ver': 'Viewer',
   'ver descripción': 'Watch and listen live',
@@ -33,7 +33,7 @@ export const en: Record<TextKey, string> = {
   'ayuda título': 'How it works',
   'ayuda cámara':
     'The camera is the device that stays with the baby: plugged in, with this page open. The screen dims by itself and streaming continues; don’t lock it or switch apps.',
-  'ayuda ver': 'Viewers watch and listen live. To add one, scan the QR code from “Add viewer” or send it the link.',
+  'ayuda ver': 'Viewers watch and listen live. To add one, scan the QR code from “Add viewer” or share the link.',
   'ayuda alarma': 'If the signal or the sound is lost, the viewer turns red and an alert sounds. Keep its page open too.',
   'ayuda red':
     'Video and sound are never recorded or stored: they travel encrypted, directly between your devices over your Wi-Fi. The internet is only used for them to find each other.',
