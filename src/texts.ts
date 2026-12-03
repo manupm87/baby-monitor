@@ -18,7 +18,7 @@ export const T = {
   'botón ver': 'Espectador',
   'ver descripción': 'Mira y escucha en directo',
   'ver descripción sin vincular': 'Primero, escanea el QR de la cámara',
-  'cámara descripción': 'Este dispositivo se queda con el bebé',
+  'cámara descripción': 'Se queda con el bebé y emite',
   'botón qr': 'Añadir espectador',
   'botón desvincular': 'Desvincular este dispositivo',
   'pasos nombre': 'Cómo empezar',
