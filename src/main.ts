@@ -8,7 +8,12 @@ import { mountCamera } from './camera/screen'
 import { codeFromHash, modeFromHash, resolveCode } from './house'
 import type { ScreenName } from './screen'
 import { mountSetup } from './setup/screen'
+import { LANG, T } from './texts'
 import { mountViewer } from './viewer/screen'
+
+// El idioma elegido al cargar (texts.ts), también para el documento: lectores de pantalla y título de la pestaña.
+document.documentElement.lang = LANG
+document.title = T['título']
 
 // localStorage puede lanzar (Safari privado, almacenamiento bloqueado): entonces vale el
 // código del fragmento, si lo hay, y vive solo en memoria durante esta sesión.

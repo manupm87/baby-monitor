@@ -12,6 +12,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // La aplicación elige el idioma del navegador: las pruebas, en español salvo las que piden inglés.
+    locale: 'es-ES',
   },
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,

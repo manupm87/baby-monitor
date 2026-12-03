@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     // e2e/ es de Playwright: Vitest solo ejecuta las pruebas de unidad.
     include: ['tests/**/*.test.ts'],
+    // Las pruebas de unidad, en español aunque la máquina esté en otro idioma.
+    setupFiles: ['tests/setup.ts'],
   },
 })

@@ -3,7 +3,10 @@ import { STALL_MS } from '../src/camera/watchdog'
 import { routeBadge } from '../src/diag'
 import { STORAGE_KEY, generateCode, isValidCode, shareUrl } from '../src/house'
 import { isLanCandidate } from '../src/lan'
-import { T, fill } from '../src/texts'
+import { fill } from '../src/texts'
+// Estas pruebas van en español: el navegador, con `locale: 'es-ES'` (playwright.config.ts); los textos
+// esperados, del diccionario español (no de `T`, que en Node sigue el idioma de la máquina).
+import { es as T } from '../src/texts/es'
 
 // = DIM_AFTER_MS y QR_CLOSE_MS de src/camera/screen.ts (ese módulo carga Trystero y el DOM; aquí no se importa).
 const DIM_AFTER_MS = 10_000
