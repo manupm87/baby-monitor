@@ -113,13 +113,91 @@ test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin 
   expect(await top(steps(page))).toBeLessThan(await top(button(page, T['botón ver'])))
 })
 
-test('vinculado, el inicio no enseña los pasos; el pie tiene "Añadir espectador", "¿Cómo funciona?" y "Desvincular"', async ({ page }) => {
+test('vinculado, el inicio no enseña los pasos; el pie tiene "Añadir espectador" y "Desvincular", y debajo "¿Cómo funciona?" y "Privacidad"', async ({ page }) => {
   await page.goto(`/#casa=${generateCode()}`)
   await expect(button(page, T['botón ver'])).toBeVisible()
   await expect(steps(page)).toHaveCount(0)
-  for (const name of [T['botón qr'], T['ayuda enlace'], T['botón desvincular']]) await expect(button(page, name)).toBeVisible()
-  const foot = page.locator('.setup-foot button')
-  await expect(foot).toHaveText([T['botón qr'], T['ayuda enlace'], T['botón desvincular']])
+  const foot = [T['botón qr'], T['botón desvincular'], T['ayuda enlace'], T['privacidad enlace']]
+  for (const name of foot) await expect(button(page, name)).toBeVisible()
+  await expect(page.locator('.setup-foot button')).toHaveText(foot)
+  // Las acciones de este dispositivo, en una fila; las de información, en otra debajo. Se mide con la
+  // entrada escalonada ya acabada (mientras sube, cada pieza está en otro sitio).
+  await expect(page.locator('.foot-row').nth(0).getByRole('button')).toHaveText([T['botón qr'], T['botón desvincular']])
+  await expect(page.locator('.foot-row').nth(1).getByRole('button')).toHaveText([T['ayuda enlace'], T['privacidad enlace']])
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)))
+  const top = async (name: string) => (await button(page, name).boundingBox())!.y
+  expect(await top(T['ayuda enlace'])).toBeGreaterThan(await top(T['botón desvincular']))
+  expect(await top(T['ayuda enlace'])).toBe(await top(T['privacidad enlace']))
+})
+
+// El aviso de que es un apoyo, antes de usar la aplicación: la última línea del inicio, o en el cuadro del
+// toque del espectador. En la pantalla, no en la hoja de ayuda (que también lo lleva).
+const supportNote = (page: Page) => page.locator('.screen').getByText(T['aviso apoyo'], { exact: true })
+
+test('el aviso de que es un apoyo es la última línea del inicio, sin vincular y vinculado', async ({ page }) => {
+  for (const hash of ['', `#casa=${generateCode()}`]) {
+    await page.goto('about:blank')
+    await page.goto(`/${hash}`)
+    await expect(button(page, T['botón ver'])).toBeVisible()
+    await supportNote(page).scrollIntoViewIfNeeded()
+    await expect(supportNote(page)).toBeVisible()
+    const last = await page.locator('.screen.setup > :last-child').textContent()
+    expect(last).toBe(T['aviso apoyo'])
+  }
+})
+
+const privacySheet = (page: Page) => page.getByRole('dialog', { name: T['privacidad título'] })
+const PRIVACY_ROWS = ['privacidad nada', 'privacidad dispositivo', 'privacidad red', 'privacidad servidores'] as const
+
+test('"Privacidad" abre una hoja con cuatro filas; "Cerrar" y Escape la cierran (sin vincular y vinculado)', async ({ page }) => {
+  for (const hash of ['', `#casa=${generateCode()}`]) {
+    await page.goto('about:blank')
+    await page.goto(`/${hash}`)
+    const sheet = privacySheet(page)
+    await expect(sheet).toHaveCount(0)
+    await button(page, T['privacidad enlace']).click()
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByRole('listitem')).toHaveCount(4)
+    for (const key of PRIVACY_ROWS) await expect(sheet.getByText(T[key], { exact: true })).toBeVisible()
+    await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+    await expect(sheet).toBeHidden()
+    await button(page, T['privacidad enlace']).click()
+    await expect(sheet).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await expect(button(page, T['botón cámara'])).toBeVisible()
+  }
+})
+
+test('en un móvil estrecho (320×568), el pie, el aviso y la hoja de "Privacidad" caben y "Cerrar" se alcanza', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
+  try {
+    const page = await context.newPage()
+    for (const hash of ['', `#casa=${generateCode()}`]) {
+      await page.goto('about:blank')
+      await page.goto(`/${hash}`)
+      await expect(button(page, T['botón ver'])).toBeVisible()
+      expect(await noSideScrollOf(page)).toBe(true)
+      expect(await clippedLabels(page)).toEqual([])
+      const links = hash ? [T['botón qr'], T['botón desvincular'], T['ayuda enlace'], T['privacidad enlace']] : [T['ayuda enlace'], T['privacidad enlace']]
+      for (const target of [...links.map((name) => button(page, name)), supportNote(page)]) {
+        await target.scrollIntoViewIfNeeded()
+        await expect(target).toBeInViewport({ ratio: 1 })
+      }
+      await button(page, T['privacidad enlace']).click()
+      const sheet = privacySheet(page)
+      await expect(sheet).toBeVisible()
+      expect(await noSideScrollOf(page)).toBe(true)
+      expect(await clippedLabels(page)).toEqual([])
+      const close = sheet.getByRole('button', { name: T['cerrar'], exact: true })
+      await close.scrollIntoViewIfNeeded()
+      await expect(close).toBeInViewport({ ratio: 1 })
+      await close.click()
+      await expect(sheet).toBeHidden()
+    }
+  } finally {
+    await context.close()
+  }
 })
 
 test('"¿Cómo funciona?" abre una hoja que lo explica; "Cerrar" y Escape la cierran', async ({ page }) => {
@@ -128,7 +206,7 @@ test('"¿Cómo funciona?" abre una hoja que lo explica; "Cerrar" y Escape la cie
   await expect(sheet).toHaveCount(0)
   await button(page, T['ayuda enlace']).click()
   await expect(sheet).toBeVisible()
-  for (const key of ['ayuda cámara', 'ayuda ver', 'ayuda alarma', 'ayuda red', 'ayuda aviso'] as const)
+  for (const key of ['ayuda cámara', 'ayuda ver', 'ayuda alarma', 'ayuda red', 'aviso apoyo'] as const)
     await expect(sheet.getByText(T[key], { exact: true })).toBeVisible()
   await expect(sheet.getByRole('listitem')).toHaveCount(4)
   // "Cerrar" la cierra y, sin esperar a que acabe la salida, las tarjetas de detrás funcionan.
@@ -668,8 +746,8 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
     await expect(button(page, T['botón desvincular'])).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
-    // El pie (tres enlaces) puede partirse en dos líneas, pero no salirse.
-    for (const name of [T['botón qr'], T['ayuda enlace'], T['botón desvincular']]) {
+    // El pie (cuatro enlaces en dos filas) puede partirse en más líneas, pero no salirse.
+    for (const name of [T['botón qr'], T['botón desvincular'], T['ayuda enlace'], T['privacidad enlace']]) {
       await button(page, name).scrollIntoViewIfNeeded()
       await expect(button(page, name)).toBeInViewport({ ratio: 1 })
     }
@@ -829,16 +907,53 @@ test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browse
   })
 })
 
-test('antes del primer "Toca para ver", una línea avisa de que este móvil suena si se pierde la señal', async ({ page }) => {
+test('antes del primer "Toca para ver", una línea dice que el toque activa el sonido y la alarma, y otra que es un apoyo', async ({ page }) => {
   await page.goto(`/#casa=${generateCode()}`)
   await button(page, T['botón ver']).click()
   const tap = button(page, T['ver inicio'])
   await expect(tap).toBeVisible()
-  await expect(page.getByText(T['ver inicio ayuda'], { exact: true })).toBeVisible()
+  // La ayuda del navegador va dentro de la primera línea: sola, solo si luego hace falta otro toque.
+  await expect(page.getByText(T['ver inicio ayuda'], { exact: true })).toBeHidden()
   await expect(page.getByText(T['ver inicio aviso'], { exact: true })).toBeVisible()
+  await expect(supportNote(page)).toBeVisible()
   await tap.click()
   await expect(tap).toBeHidden()
   await expect(page.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
+  await expect(supportNote(page)).toHaveCount(0)
+})
+
+// Quien llega por el QR no ve el inicio: el aviso de apoyo, en el cuadro del toque, también en un móvil
+// estrecho y apaisado (sin vídeo aún: la tarjeta vacía, a 3 / 4).
+test('por el enlace del QR, antes del toque, el aviso de apoyo cabe en 320×568 y en 844×390', async ({ browser }) => {
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
+  ]) {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 2 })
+    try {
+      const page = await context.newPage()
+      await page.goto(`/#casa=${generateCode()}&modo=ver`)
+      const tap = button(page, T['ver inicio'])
+      await expect(tap).toBeVisible()
+      expect(await noSideScrollOf(page)).toBe(true)
+      expect(await clippedLabels(page)).toEqual([])
+      // El botón y las líneas, dentro de la tarjeta y sin pisarse.
+      const feed = (await page.locator('.feed').boundingBox())!
+      const parts = [tap, page.getByText(T['ver inicio aviso'], { exact: true }), supportNote(page)]
+      const boxes = []
+      for (const part of parts) {
+        await expect(part).toBeVisible()
+        boxes.push((await part.boundingBox())!)
+      }
+      for (const b of boxes) {
+        expect(b.y).toBeGreaterThanOrEqual(feed.y)
+        expect(b.y + b.height).toBeLessThanOrEqual(feed.y + feed.height + 0.5)
+      }
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 0.5)
+    } finally {
+      await context.close()
+    }
+  }
 })
 
 test('el vídeo no se recorta y el espectador cabe en un móvil estrecho y apaisado', async ({ browser }) => {
@@ -929,6 +1044,9 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
       }
       await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
       await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
+      await expect(p.viewer.getByText(T['aviso apoyo'], { exact: true })).toHaveCount(0)
+      // Ahora sí, la ayuda del navegador, sola.
+      await expect(p.viewer.getByText(T['ver inicio ayuda'], { exact: true })).toBeVisible()
       await button(p.viewer, T['ver inicio']).click()
       await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
       await expect(button(p.viewer, T['ver inicio'])).toBeHidden()

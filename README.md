@@ -76,7 +76,7 @@ Al tocarla sale la línea de diagnóstico, por ejemplo "Ruta: host → host · s
 Si la oculta, dice "sin comprobar".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
-El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de inicio, abajo del todo, "¿Cómo funciona?" lo explica en una hoja y "Desvincular este dispositivo" pide confirmación y borra el código de emparejamiento solo de ese dispositivo: los demás siguen vinculados entre sí. Para volver a ver en él, hay que escanear de nuevo el QR de la cámara; si en él se pulsa "Cámara", se crea un emparejamiento nuevo y hay que volver a añadir los espectadores.
+El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de inicio, abajo del todo, "¿Cómo funciona?" lo explica en una hoja, "Privacidad" dice qué se guarda y qué pasa por internet, y la última línea avisa de que es un apoyo y no un producto sanitario (el espectador lo dice también antes del primer toque). "Desvincular este dispositivo" pide confirmación y borra el código de emparejamiento solo de ese dispositivo: los demás siguen vinculados entre sí. Para volver a ver en él, hay que escanear de nuevo el QR de la cámara; si en él se pulsa "Cámara", se crea un emparejamiento nuevo y hay que volver a añadir los espectadores.
 
 ## Requisitos
 
@@ -101,7 +101,9 @@ Si el navegador oculta la dirección del otro dispositivo, la web no puede ver l
 
 El código de emparejamiento se crea solo en la cámara la primera vez que se pulsa "Cámara" y se comparte con el QR.
 Viaja solo en el fragmento de la URL (la parte tras `#`), que el navegador no envía al servidor.
-Cada dispositivo lo guarda para la próxima vez.
+Cada dispositivo lo guarda para la próxima vez (en `localStorage`, `bm.casa`; "Desvincular este dispositivo" lo borra).
+Además, el espectador recuerda el brillo (`bm.brillo`), y Trystero guarda en IndexedDB (`trystero_identity_v1`) una clave anónima de conexión con la que cada dispositivo se identifica ante los otros. Desvincular no la borra: para borrarlo todo, hay que borrar los datos de la web en el navegador.
+Sin cuentas, sin cookies, sin analítica y sin publicidad. Los relés y el alojamiento de la web ven la dirección IP, como con cualquier web.
 
 ## Prueba con dos iPhones
 

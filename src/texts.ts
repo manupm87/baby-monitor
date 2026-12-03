@@ -33,9 +33,23 @@ export const T = {
     'Los espectadores ven y escuchan en directo. Para añadir uno, escanea el QR de «Añadir espectador» o envíale el enlace.',
   'ayuda alarma':
     'Si se pierde la señal o el sonido, el espectador se pone en rojo y suena un aviso. Mantén también su página abierta.',
+  // Sin "Nada se guarda": el dispositivo sí guarda el código de emparejamiento (ver 'privacidad dispositivo').
   'ayuda red':
-    'Nada se graba ni se guarda. El vídeo y el sonido viajan cifrados, directamente entre tus dispositivos y por tu wifi; internet solo se usa para que se encuentren.',
-  'ayuda aviso': 'Es un apoyo: no sustituye la supervisión de un adulto.',
+    'El vídeo y el sonido no se graban ni se guardan: viajan cifrados, directamente entre tus dispositivos y por tu wifi. Internet solo se usa para que se encuentren.',
+  // Antes de usar la aplicación (inicio y espectador antes del toque) y en la hoja de ayuda.
+  'aviso apoyo': 'Es un apoyo, no un producto sanitario: no sustituye la supervisión de un adulto.',
+  'privacidad enlace': 'Privacidad',
+  'privacidad título': 'Privacidad',
+  // Cada fila es una promesa pública: comprobada contra el código (src/house.ts, src/viewer/comforts.ts,
+  // src/lan-connection.ts, src/link.ts y lo que guarda Trystero 0.27.0 en IndexedDB). Si el código
+  // cambia, cambia también esto.
+  'privacidad nada': 'El vídeo y el sonido no se graban ni se guardan. Sin cuentas, sin cookies, sin analítica y sin publicidad.',
+  'privacidad dispositivo':
+    'Este dispositivo solo guarda el código de emparejamiento, el brillo y una clave anónima de conexión. «Desvincular este dispositivo» borra el código. Para borrarlo todo, borra los datos de esta página en el navegador.',
+  'privacidad red':
+    'El vídeo y el sonido viajan cifrados, directamente entre tus dispositivos y por tu wifi. La aplicación rechaza cualquier ruta que salga de la red local.',
+  'privacidad servidores':
+    'Para que los dispositivos se encuentren, mensajes de emparejamiento cifrados pasan por servidores públicos de terceros. Esos servidores, y el alojamiento de esta página, ven tu dirección IP, como cualquier web. No reciben vídeo ni sonido.',
   'inicio sin vincular':
     'Este dispositivo aún no está vinculado. Pulsa «Cámara» en el dispositivo que se queda con el bebé y escanea su código QR con este.',
   'vincular título': 'Vincular este dispositivo',
@@ -74,7 +88,8 @@ export const T = {
   'sin wake lock': 'Este navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en Ajustes.',
   'ver inicio': 'Toca para ver',
   'ver inicio ayuda': 'El navegador necesita un toque para activar el sonido.',
-  'ver inicio aviso': 'Si se pierde la señal, este dispositivo avisa con sonido y se pone en rojo.',
+  // Antes del primer toque, en lugar de 'ver inicio ayuda' (con 'aviso apoyo', tres líneas no caben).
+  'ver inicio aviso': 'Un toque activa el sonido y la alarma si se pierde la señal.',
   'ver buscando': 'Buscando la cámara…',
   'ver directo': 'En directo',
   'ver sin señal': 'Sin señal',

@@ -106,14 +106,8 @@ function stepsList(): HTMLElement {
   return list
 }
 
-// "¿Cómo funciona?": cada pieza con su icono (decoración), el aviso de que es un apoyo y "Cerrar".
-function createHelpSheet(): Sheet {
-  const rows: [IconName, keyof typeof T][] = [
-    ['camera', 'ayuda cámara'],
-    ['eye', 'ayuda ver'],
-    ['no-signal', 'ayuda alarma'],
-    ['shield', 'ayuda red'],
-  ]
+// Hoja de información: filas de icono (decoración) y texto, una nota opcional al pie y "Cerrar".
+function createInfoSheet(title: string, rows: [IconName, keyof typeof T][], note?: string): Sheet {
   const list = h(
     'ul',
     { className: 'help-list' },
@@ -122,16 +116,40 @@ function createHelpSheet(): Sheet {
   list.setAttribute('role', 'list')
   const close = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
   const sheet = createSheet({
-    title: T['ayuda título'],
-    content: [list, h('p', { className: 'sheet-text sheet-note', textContent: T['ayuda aviso'] }), h('div', { className: 'sheet-actions' }, close)],
+    title,
+    content: [list, ...(note ? [h('p', { className: 'sheet-text sheet-note', textContent: note })] : []), h('div', { className: 'sheet-actions' }, close)],
   })
   close.onclick = () => sheet.close()
   return sheet
 }
 
+// "¿Cómo funciona?": cada pieza con su icono y, al pie, el aviso de que es un apoyo.
+const createHelpSheet = (): Sheet =>
+  createInfoSheet(
+    T['ayuda título'],
+    [
+      ['camera', 'ayuda cámara'],
+      ['eye', 'ayuda ver'],
+      ['no-signal', 'ayuda alarma'],
+      ['shield', 'ayuda red'],
+    ],
+    T['aviso apoyo'],
+  )
+
+// "Privacidad": qué se graba (nada), qué guarda este dispositivo, por dónde va el vídeo y qué pasa por fuera.
+const createPrivacySheet = (): Sheet =>
+  createInfoSheet(T['privacidad título'], [
+    ['no-record', 'privacidad nada'],
+    ['key', 'privacidad dispositivo'],
+    ['wifi', 'privacidad red'],
+    ['globe', 'privacidad servidores'],
+  ])
+
 // Inicio: "Espectador" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Espectador"
 // abre una hoja que explica cómo vincular este dispositivo y deja pegar el enlace, y encima de las tarjetas
-// van los tres pasos. Al pie, siempre "¿Cómo funciona?"; con código, entre el QR y "Desvincular".
+// van los tres pasos. El pie va en dos filas: con código, arriba las acciones de este dispositivo ("Añadir
+// espectador" y "Desvincular"); siempre, debajo, las de información ("¿Cómo funciona?" y "Privacidad"). Lo
+// último de la pantalla es el aviso de que es un apoyo, para que se lea antes de usarla.
 // La tarjeta de acento es la que toca usar: "Espectador" si el dispositivo está vinculado, "Cámara" si no.
 export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstViewer, forget }: SetupDeps): () => void {
   const mark = h('div', { className: 'mark' })
@@ -159,7 +177,12 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
   const helpSheet = createHelpSheet()
   const help = h('button', { type: 'button', className: 'link', textContent: T['ayuda enlace'] })
   help.onclick = () => helpSheet.open()
-  const sheets: Sheet[] = [helpSheet]
+  const privacySheet = createPrivacySheet()
+  const privacy = h('button', { type: 'button', className: 'link', textContent: T['privacidad enlace'] })
+  privacy.onclick = () => privacySheet.open()
+  const info = h('div', { className: 'foot-row' }, help, privacy)
+  const note = h('p', { className: 'setup-note', textContent: T['aviso apoyo'] })
+  const sheets: Sheet[] = [helpSheet, privacySheet]
 
   if (code) viewer.onclick = () => go('viewer')
   else {
@@ -196,9 +219,9 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
     const unlink = h('button', { type: 'button', className: 'link', textContent: T['botón desvincular'] })
     share.onclick = () => qrSheet.open()
     unlink.onclick = () => unlinkSheet.open()
-    screen.append(h('footer', { className: 'setup-foot' }, share, help, unlink))
+    screen.append(h('footer', { className: 'setup-foot' }, h('div', { className: 'foot-row' }, share, unlink), info), note)
     sheets.push(qrSheet, unlinkSheet)
-  } else screen.append(h('footer', { className: 'setup-foot' }, help))
+  } else screen.append(h('footer', { className: 'setup-foot' }, info), note)
 
   // Orden de entrada escalonada.
   ;[...screen.children].forEach((child, i) => (child as HTMLElement).style.setProperty('--i', String(i)))

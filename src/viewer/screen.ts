@@ -49,10 +49,18 @@ export const mountViewer: Screen = (root, { code, go }) => {
   net.setAttribute('aria-expanded', 'false')
 
   const tap = h('button', { type: 'button', className: 'tap' }, icon('eye'), h('span', { textContent: T['ver inicio'] }))
-  // El aviso de la alarma, solo hasta el primer toque: se quita para siempre al pulsar (no vuelve con el
-  // botón, ni en la capa roja).
-  const tapNote = h('p', { className: 'tap-help tap-note', textContent: T['ver inicio aviso'] })
-  const tapBox = h('div', { className: 'tap-box' }, tap, h('p', { className: 'tap-help', textContent: T['ver inicio ayuda'] }), tapNote)
+  // Hasta el primer toque, dos líneas: qué activa el toque (el sonido y la alarma) y el aviso de que es un
+  // apoyo (quien llega por el QR no ve el inicio). Se quitan para siempre al pulsar (no vuelven con el
+  // botón, ni en la capa roja); si después hace falta otro toque, sale la ayuda del navegador, sola. Tres
+  // líneas no caben bien en la tarjeta de un móvil estrecho o apaisado.
+  const tapHelp = h('p', { className: 'tap-help', textContent: T['ver inicio ayuda'], hidden: true })
+  const tapNote = h(
+    'div',
+    { className: 'tap-notes' },
+    h('p', { className: 'tap-help', textContent: T['ver inicio aviso'] }),
+    h('p', { className: 'tap-help tap-note', textContent: T['aviso apoyo'] }),
+  )
+  const tapBox = h('div', { className: 'tap-box' }, tap, tapHelp, tapNote)
   const rings = h('div', { className: 'feed-wait' }, h('span', { className: 'ring' }), h('span', { className: 'ring' }), h('span', { className: 'ring' }), icon('moon'))
   rings.setAttribute('aria-hidden', 'true')
 
@@ -517,6 +525,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   tap.onclick = () => {
     tapBox.hidden = true
     tapNote.remove()
+    tapHelp.hidden = false
     unlockAudio()
     if (keeper.supported && !keeper.held) void keeper.acquire()
     blocked = false // que el próximo render() no vuelva a enseñar el botón mientras play() decide

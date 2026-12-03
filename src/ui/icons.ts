@@ -16,6 +16,10 @@ export type IconName =
   | 'no-signal'
   | 'expand'
   | 'collapse'
+  | 'no-record'
+  | 'key'
+  | 'wifi'
+  | 'globe'
 
 type Shape = ['path', string] | ['circle', number, number, number] | ['rect', number, number, number, number, number]
 
@@ -50,6 +54,24 @@ const SHAPES: Record<IconName, Shape[]> = {
   // Cuatro esquinas hacia fuera; y hacia dentro.
   expand: [['path', 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5']],
   collapse: [['path', 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5']],
+  // La hoja de privacidad: nada se graba (un círculo tachado), lo que guarda el dispositivo (una llave),
+  // la wifi y los servidores de fuera (un globo).
+  'no-record': [
+    ['circle', 12, 12, 8.5],
+    ['path', 'M6 6l12 12'],
+  ],
+  key: [
+    ['circle', 8, 15.5, 4],
+    ['path', 'M11 12.5l8.5-8.5M16 7.5l2.5 2.5M13.5 10l2 2'],
+  ],
+  wifi: [
+    ['path', 'M2.5 9.5a14 14 0 0 1 19 0M5.8 13a9.2 9.2 0 0 1 12.4 0M9 16.4a4.6 4.6 0 0 1 6 0'],
+    ['circle', 12, 19.5, 0.9],
+  ],
+  globe: [
+    ['circle', 12, 12, 9],
+    ['path', 'M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9s1.2-6.4 3.8-9z'],
+  ],
 }
 
 const NS = 'http://www.w3.org/2000/svg'
