@@ -21,3 +21,13 @@ export const RELAYS: readonly string[] = [
 // Por debajo de este número de relés sanos, la comprobación falla: aún quedan otros para emparejar,
 // pero ya es hora de publicar una lista nueva, antes de quedarse sin ninguno.
 export const MIN_HEALTHY = 3
+
+// Rastreadores públicos de WebTorrent de la vía de reserva (src/link.ts): solo se usan si por Nostr no
+// aparece la cámara. Son los tres que Trystero 0.27.0 usa por defecto; los otros dos de su lista no
+// emparejaban en la comprobación de hoy. Que la reserva no sirva no impide emparejar por Nostr: la
+// comprobación los enseña, pero no falla por ellos.
+export const TRACKERS: readonly string[] = [
+  'wss://tracker.openwebtorrent.com',
+  'wss://tracker.webtorrent.dev',
+  'wss://open.ftorrent.com',
+]

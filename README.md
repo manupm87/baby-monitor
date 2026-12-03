@@ -94,7 +94,9 @@ El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de
 
 Los dispositivos se encuentran a través de relés públicos de Nostr (con la librería Trystero).
 La lista de relés es nuestra (`src/relays.ts`): cinco a la vez, y basta con que uno funcione.
-Por ahí solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de emparejamiento.
+Si por ahí no aparece la cámara, hay una vía de reserva: rastreadores públicos de WebTorrent (también en `src/relays.ts`).
+La cámara está siempre en las dos (en la de reserva solo escucha); el espectador prueba la de reserva si en 10 segundos no encuentra la cámara por Nostr, y va alternando hasta encontrarla.
+Por cualquiera de las dos solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de emparejamiento.
 
 El vídeo y el audio van directos de un dispositivo a otro, sin servidores en medio.
 La web no configura servidores ICE, STUN ni TURN. Además, solo ofrece y solo acepta direcciones de la red local (las privadas de casa y los nombres ".local"), rechaza cualquier otra ruta y cierra una conexión si ve que el otro dispositivo no está en la red local.
@@ -154,8 +156,8 @@ npm run relays:check              # ¿sirve cada relé de src/relays.ts para emp
 npm run relays:check -- --todos   # también los de la librería, para renovar la lista
 ```
 
-`relays:check` abre dos navegadores aislados (Chromium de Playwright) que se emparejan usando un solo relé, uno por uno.
-Sale con error si los relés sanos de la lista bajan de `MIN_HEALTHY` (3 de 5): aún se empareja, pero toca renovar la lista.
+`relays:check` abre dos navegadores aislados (Chromium de Playwright) que se emparejan usando un solo relé (o rastreador de la reserva), uno por uno.
+Sale con error si los relés Nostr sanos de la lista bajan de `MIN_HEALTHY` (3 de 5): aún se empareja, pero toca renovar la lista. Los rastreadores se enseñan, pero no cuentan para el error.
 
 `npm run build` deja la web en `dist/`.
 Cada push a `main` la publica en GitHub Pages con `.github/workflows/pages.yml`.

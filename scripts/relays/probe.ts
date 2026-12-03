@@ -1,12 +1,14 @@
 // Página de la comprobación de relés (scripts/relays/check.mjs la abre en dos navegadores aislados).
 // Cada lado se une con el mismo código que usa la web (joinHouse: misma contraseña, mismo saludo, misma
-// conexión solo de red local), pero con un único relé y sin vía de reserva. El relé sirve si los dos
-// lados reciben el saludo del otro: eso solo pasa si la señalización por ese relé ha funcionado y la
+// conexión solo de red local), pero por un único relé (o rastreador) y sin la otra vía. Sirve si los dos
+// lados reciben el saludo del otro: eso solo pasa si la señalización por ahí ha funcionado y la
 // conexión directa entre los dos se ha abierto.
 import { joinRoom } from 'trystero'
-import { joinHouse, type Role } from '../../src/link'
+import { joinRoom as joinTorrent } from '@trystero-p2p/torrent'
+import { joinHouse, type Join, type Role } from '../../src/link'
 
-type Probe = (url: string, code: string, role: Role, timeoutMs: number) => Promise<number>
+type Kind = 'nostr' | 'torrent'
+type Probe = (kind: Kind, url: string, code: string, role: Role, timeoutMs: number) => Promise<number>
 
 declare global {
   interface Window {
@@ -14,12 +16,15 @@ declare global {
   }
 }
 
-window.probe = (url, code, role, timeoutMs) =>
+window.probe = (kind, url, code, role, timeoutMs) =>
   new Promise((resolve, reject) => {
     const t0 = performance.now()
-    const only: typeof joinRoom = (config, roomId) =>
-      joinRoom({ ...config, relayConfig: { urls: [url], warnOnRelayFailure: false } }, roomId)
-    const link = joinHouse(code, role, only)
+    // Como en la web: por los rastreadores, la cámara es pasiva (solo responde) y el espectador la busca.
+    const only: Join = (config, roomId) =>
+      kind === 'nostr'
+        ? joinRoom({ ...config, relayConfig: { urls: [url], warnOnRelayFailure: false } }, roomId)
+        : joinTorrent({ ...config, relayConfig: { urls: [url], warnOnRelayFailure: false }, passive: role === 'camera' }, roomId)
+    const link = joinHouse(code, role, only, null)
     const finish = (fn: () => void) => {
       clearTimeout(timer)
       // Se espera un poco antes de salir: así el otro lado también recibe nuestro saludo.

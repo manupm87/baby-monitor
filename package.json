@@ -12,6 +12,7 @@
     "relays:check": "node scripts/relays/check.mjs"
   },
   "dependencies": {
+    "@trystero-p2p/torrent": "0.27.0",
     "qrcode-generator": "^2.0.4",
     "trystero": "0.27.0"
   },
