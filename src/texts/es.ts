@@ -46,7 +46,7 @@ export const es = {
   // cambia, cambia también esto.
   'privacidad nada': 'El vídeo y el sonido no se graban ni se guardan. Sin cuentas, sin cookies, sin analítica y sin publicidad.',
   'privacidad dispositivo':
-    'Este dispositivo solo guarda el código de emparejamiento, el brillo y una clave anónima de conexión. «Desvincular este dispositivo» borra el código. Para borrarlo todo, borra los datos de esta página en el navegador.',
+    'Este dispositivo solo guarda el código de emparejamiento y el ajuste de brillo. «Desvincular este dispositivo» borra el código.',
   'privacidad red':
     'El vídeo y el sonido viajan cifrados, directamente entre tus dispositivos y por tu wifi. La aplicación rechaza cualquier ruta que salga de la red local.',
   'privacidad servidores':

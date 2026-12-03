@@ -95,7 +95,7 @@ El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de
 Los dispositivos se encuentran a través de relés públicos de Nostr (con la librería Trystero).
 La lista de relés es nuestra (`src/relays.ts`): cinco a la vez, y basta con que uno funcione.
 Si por ahí no aparece la cámara, hay una vía de reserva: rastreadores públicos de WebTorrent (también en `src/relays.ts`).
-La cámara está siempre en las dos (en la de reserva solo escucha); el espectador prueba la de reserva si en 10 segundos no encuentra la cámara por Nostr, y va alternando hasta encontrarla.
+La cámara está siempre en las dos (en la de reserva solo escucha); el espectador prueba la de reserva si en 20 segundos no encuentra la cámara por Nostr, y va alternando hasta encontrarla.
 Por cualquiera de las dos solo pasa el saludo para conectarse: unos pocos KB, cifrados con el código de emparejamiento.
 
 El vídeo y el audio van directos de un dispositivo a otro, sin servidores en medio.
@@ -105,7 +105,7 @@ Si el navegador oculta la dirección del otro dispositivo, la web no puede ver l
 El código de emparejamiento se crea solo en la cámara la primera vez que se pulsa "Cámara" y se comparte con el QR.
 Viaja solo en el fragmento de la URL (la parte tras `#`), que el navegador no envía al servidor.
 Cada dispositivo lo guarda para la próxima vez (en `localStorage`, `bm.casa`; "Desvincular este dispositivo" lo borra).
-Además, el espectador recuerda el brillo (`bm.brillo`), y Trystero guarda en IndexedDB (`trystero_identity_v1`) una clave anónima de conexión con la que cada dispositivo se identifica ante los otros. Desvincular no la borra: para borrarlo todo, hay que borrar los datos de la web en el navegador.
+Además, el espectador recuerda el brillo (`bm.brillo`). Nada más: Trystero va sin identidad persistente, así que no queda nada en IndexedDB.
 Sin cuentas, sin cookies, sin analítica y sin publicidad. Los relés y el alojamiento de la web ven la dirección IP, como con cualquier web.
 
 ## Prueba con dos iPhones

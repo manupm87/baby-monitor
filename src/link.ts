@@ -62,8 +62,9 @@ const pageId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b
 // Si el saludo a un par falla, se repite una vez pasado este tiempo (si el par sigue en la sala).
 export const HELLO_RETRY_MS = 3000
 // El espectador: si en este tiempo no aparece la cámara por la vía en la que está, prueba la otra.
-// Por Nostr, la cámara aparece en 0,3–2,5 s (comprobación de relés); 10 s deja margen de sobra.
-export const SWITCH_AFTER_MS = 10_000
+// Por Nostr, la cámara aparece en 0,3–2,5 s en un ordenador (comprobación de relés). En un móvil no está
+// medido: 20 s, para que cambiar de vía no corte un emparejamiento lento que iba a salir bien.
+export const SWITCH_AFTER_MS = 20_000
 
 export type Join = typeof joinRoom
 type RouteName = 'principal' | 'reserva'

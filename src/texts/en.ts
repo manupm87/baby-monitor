@@ -42,7 +42,7 @@ export const en: Record<TextKey, string> = {
   'privacidad título': 'Privacy',
   'privacidad nada': 'Video and sound are never recorded or stored. No accounts, no cookies, no analytics and no ads.',
   'privacidad dispositivo':
-    'This device only keeps the pairing code, the brightness and an anonymous connection key. “Unpair this device” deletes the code. To delete everything, clear this page’s data in your browser.',
+    'This device only keeps the pairing code and the brightness setting. “Unpair this device” deletes the code.',
   'privacidad red':
     'Video and sound travel encrypted, directly between your devices over your Wi-Fi. The app rejects any route that leaves the local network.',
   'privacidad servidores':
