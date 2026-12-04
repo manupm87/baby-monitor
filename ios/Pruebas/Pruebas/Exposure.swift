@@ -30,20 +30,22 @@ enum Exposure {
         })
     }
 
-    // fps fijos y, si se piden, duración e ISO fijos (nil = automático).
-    static func apply(device: AVCaptureDevice, fps: Int, duration: CMTime?, iso: Float?) {
+    // fps fijos y, si se piden, duración e ISO fijos (nil = automático). Con
+    // freeMaxFrameDuration (refuerzo de poca luz) solo se fija el máximo de fps: el sistema puede
+    // bajar de fps para alargar la exposición.
+    static func apply(device: AVCaptureDevice, fps: Int, duration: CMTime?, iso: Float?, freeMaxFrameDuration: Bool = false) {
         let format = device.activeFormat
         let ranges = format.videoSupportedFrameRateRanges
         let minFps = Int((ranges.map(\.minFrameRate).min() ?? 1).rounded(.up))
         let maxFps = Int((ranges.map(\.maxFrameRate).max() ?? 30).rounded(.down))
         let usedFps = max(minFps, min(maxFps, fps))
         let frame = CMTimeMake(value: 1, timescale: Int32(usedFps))
-        var requested = "pedido: \(fps) fps (\(usedFps) dentro del formato), duración \(duration.map { seconds($0) } ?? "auto"), ISO \(iso.map { String(format: "%.0f", $0) } ?? "auto")"
+        var requested = "pedido: \(fps) fps (\(usedFps) dentro del formato), duración \(duration.map { seconds($0) } ?? "auto"), ISO \(iso.map { String(format: "%.0f", $0) } ?? "auto")\(freeMaxFrameDuration ? ", máximo de duración de fotograma libre" : "")"
         do {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
             device.activeVideoMinFrameDuration = frame
-            device.activeVideoMaxFrameDuration = frame
+            device.activeVideoMaxFrameDuration = freeMaxFrameDuration ? .invalid : frame
             if duration == nil && iso == nil {
                 if device.isExposureModeSupported(.continuousAutoExposure) {
                     device.exposureMode = .continuousAutoExposure

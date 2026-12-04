@@ -45,3 +45,13 @@ xcrun devicectl device install app --device <id> .build/Build/Products/Debug-iph
 ```
 
 Si la sintaxis de `devicectl` ha cambiado: `xcrun devicectl help`.
+
+## Durante las pruebas
+
+- La cámara escucha en el puerto TCP 48612 (si está ocupado, en otro que enseña en pantalla). La
+  dirección para escribir a mano en el espectador sale en la pantalla de la cámara.
+- Prueba 3.2: hacerla dos veces, con "Micrófono abierto sin espectadores" encendido y apagado.
+- Si la app se cierra con la pantalla de la cámara en negro, el brillo se queda a 0: subirlo desde
+  el Centro de control.
+- Antes de pegar trozos del registro en el documento de resultados (que es público), quitar el
+  nombre del iPhone, los nombres `.local` y el nombre de la wifi si aparecen.

@@ -4,7 +4,7 @@ import SwiftUI
 import WebRTC
 
 // Papel de espectador: busca la cámara (o va a una dirección escrita a mano), recibe vídeo y
-// sonido, vigila los latidos y hace sonar la alarma a los 8 s sin latido.
+// sonido, vigila los latidos y hace sonar la alarma a los 8 s sin latido o al perder la cámara.
 final class ViewerModel: ObservableObject {
     @Published var status = "Empezando"
     @Published var track: RTCVideoTrack?
@@ -13,20 +13,24 @@ final class ViewerModel: ObservableObject {
 
     private var rtc: Rtc?
     private let browser = CameraBrowser()
+    private let frames = FrameWatcher()
     private var link: LineConnection?
     private var peer: ViewerPeer?
     private var manualEndpoint: NWEndpoint?
     private var lastBeat: Date?
+    // Se ha recibido algún latido alguna vez: a partir de ahí, perder la cámara es alarma.
+    private var everHadBeat = false
     private var alarmAt: Date?
     private var enteredAt = Date()
     private var firstImageSeen = false
     private var started = false
-    private var watchdog: Timer?
+    private var timers: [Timer] = []
 
     func start() {
         guard !started else { return }
         started = true
         enteredAt = Date()
+        // El micrófono no se pide: solo se apunta lo que haga el sistema por su cuenta.
         Log.shared.add("Espectador: entra; micrófono \(AudioSetup.micPermission())")
         AudioSetup.viewer()
         rtc = Rtc()
@@ -37,16 +41,23 @@ final class ViewerModel: ObservableObject {
             self.connect(endpoint)
         }
         search()
-        watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        timers.append(commonTimer(1) { [weak self] in
             self?.checkBeats()
-        }
+        })
+        timers.append(commonTimer(0.5) { [weak self] in
+            self?.frames.check()
+        })
+        timers.append(commonTimer(10) { [weak self] in
+            self?.peer?.logInboundStats()
+        })
     }
 
     private func search() {
+        guard link == nil else { return }
         if let manualEndpoint {
             connect(manualEndpoint)
         } else {
-            status = "Buscando la cámara en la wifi"
+            status = alarming ? "Sin señal · buscando la cámara" : "Buscando la cámara en la wifi"
             browser.start()
         }
     }
@@ -71,7 +82,7 @@ final class ViewerModel: ObservableObject {
     private func connect(_ endpoint: NWEndpoint) {
         guard link == nil, let rtc else { return }
         browser.stop()
-        status = "Conectando"
+        if !alarming { status = "Conectando" }
         Log.shared.add("Conectando a \(endpoint)")
         let link = LineConnection(NWConnection(to: endpoint, using: .tcp), name: "cámara")
         self.link = link
@@ -80,7 +91,7 @@ final class ViewerModel: ObservableObject {
             self.peer?.closePeer("oferta nueva")
             let peer = ViewerPeer(tag: "cámara")
             self.peer = peer
-            peer.onVideoTrack = { [weak self] track in self?.track = track }
+            peer.onVideoTrack = { [weak self] track in self?.attach(track) }
             peer.onBeat = { [weak self] in self?.beat() }
             peer.answer(offer: message.sdp, rtc: rtc) { [weak self] sdp in
                 self?.link?.send(SignalMessage(type: "answer", sdp: sdp))
@@ -88,14 +99,25 @@ final class ViewerModel: ObservableObject {
         }
         link.onClose = { [weak self] why in
             guard let self else { return }
-            Log.shared.add("Espectador: se pierde la conexión con la cámara (\(why)); se vuelve a buscar en 3 s")
+            // Perder la cámara después de haberla tenido es alarma, y suena antes de cerrar nada.
+            if self.everHadBeat && !self.alarming {
+                self.raiseAlarm("se pierde la conexión con la cámara (\(why))")
+            }
+            Log.shared.add("Espectador: conexión con la cámara terminada (\(why)); se vuelve a buscar en 3 s")
             self.teardown("TCP cerrada")
+            self.afterTeardown()
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                guard let self, self.link == nil else { return }
-                self.search()
+                self?.search()
             }
         }
         link.start()
+    }
+
+    private func attach(_ track: RTCVideoTrack) {
+        self.track?.remove(frames)
+        self.track = track
+        frames.reset()
+        track.add(frames)
     }
 
     private func teardown(_ why: String) {
@@ -103,8 +125,27 @@ final class ViewerModel: ObservableObject {
         peer = nil
         link?.close()
         link = nil
+        track?.remove(frames)
         track = nil
+        frames.reset()
         lastBeat = nil
+    }
+
+    // Tras cerrar la conexión WebRTC, la alarma tiene que seguir sonando: es lo que mantiene viva
+    // la app en segundo plano mientras vuelve a buscar.
+    private func afterTeardown() {
+        guard alarming else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            Alarm.ensurePlaying()
+        }
+    }
+
+    private func raiseAlarm(_ why: String) {
+        alarming = true
+        alarmAt = Date()
+        status = "Sin señal"
+        Log.shared.add("Alarma por: \(why)")
+        Alarm.start()
     }
 
     private func beat() {
@@ -113,9 +154,10 @@ final class ViewerModel: ObservableObject {
             let gap = now.timeIntervalSince(lastBeat)
             if gap > 3 { Log.shared.add("Latido tarde: \(String(format: "%.1f", gap)) s desde el anterior") }
         } else {
-            Log.shared.add("Primer latido, \(String(format: "%.1f", now.timeIntervalSince(enteredAt))) s desde entrar; micrófono \(AudioSetup.micPermission()); \(AudioSetup.route())")
+            Log.shared.add("Primer latido de esta conexión, \(String(format: "%.1f", now.timeIntervalSince(enteredAt))) s desde entrar; micrófono \(AudioSetup.micPermission()); \(AudioSetup.route())")
         }
         lastBeat = now
+        everHadBeat = true
         status = "En directo"
         if alarming {
             alarming = false
@@ -129,13 +171,10 @@ final class ViewerModel: ObservableObject {
         guard let lastBeat, !alarming else { return }
         let gap = Date().timeIntervalSince(lastBeat)
         guard gap > 8 else { return }
-        Log.shared.add("8 s sin latido (último hace \(String(format: "%.1f", gap)) s): alarma, se cierra y se vuelve a buscar")
-        alarming = true
-        alarmAt = Date()
-        status = "Sin señal"
         // La alarma suena antes de cerrar la conexión.
-        Alarm.start()
+        raiseAlarm("8 s sin latido (último hace \(String(format: "%.1f", gap)) s)")
         teardown("sin latido")
+        afterTeardown()
         search()
     }
 
@@ -150,6 +189,53 @@ final class ViewerModel: ObservableObject {
         } else {
             Log.shared.add("Tamaño de vídeo: \(Int(size.width))x\(Int(size.height))")
         }
+    }
+}
+
+// Cuenta los fotogramas que llegan de la pista remota: apunta "vídeo parado" a los 2 s sin
+// fotogramas y "vídeo vuelve tras X s" con el siguiente.
+final class FrameWatcher: NSObject, RTCVideoRenderer {
+    private let lock = NSLock()
+    private var lastFrame: Date?
+    private var stoppedSince: Date?
+
+    func setSize(_ size: CGSize) {}
+
+    func renderFrame(_ frame: RTCVideoFrame?) {
+        guard frame != nil else { return }
+        let now = Date()
+        lock.lock()
+        let stopped = stoppedSince
+        stoppedSince = nil
+        lastFrame = now
+        lock.unlock()
+        if let stopped {
+            let seconds = now.timeIntervalSince(stopped)
+            DispatchQueue.main.async {
+                Log.shared.add("Vídeo vuelve tras \(String(format: "%.1f", seconds)) s")
+            }
+        }
+    }
+
+    // Cada medio segundo desde el hilo principal.
+    func check() {
+        lock.lock()
+        var since: Date?
+        if let lastFrame, stoppedSince == nil, Date().timeIntervalSince(lastFrame) > 2 {
+            stoppedSince = lastFrame
+            since = lastFrame
+        }
+        lock.unlock()
+        if let since {
+            Log.shared.add("Vídeo parado (último fotograma hace \(String(format: "%.1f", Date().timeIntervalSince(since))) s)")
+        }
+    }
+
+    func reset() {
+        lock.lock()
+        lastFrame = nil
+        stoppedSince = nil
+        lock.unlock()
     }
 }
 

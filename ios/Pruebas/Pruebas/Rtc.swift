@@ -6,6 +6,7 @@ import WebRTC
 final class Rtc {
     static let noConstraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
     private static var sslReady = false
+    private static var logger: RTCCallbackLogger?
 
     let factory: RTCPeerConnectionFactory
 
@@ -14,6 +15,17 @@ final class Rtc {
         if !Rtc.sslReady {
             RTCInitializeSSL()
             Rtc.sslReady = true
+        }
+        // Avisos y errores de la propia libwebrtc, al registro.
+        if Rtc.logger == nil {
+            RTCSetMinDebugLogLevel(.warning)
+            let logger = RTCCallbackLogger()
+            logger.severity = .warning
+            logger.start { message in
+                let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+                DispatchQueue.main.async { Log.shared.add("WebRTC: \(text)") }
+            }
+            Rtc.logger = logger
         }
         factory = RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(),
                                            decoderFactory: RTCDefaultVideoDecoderFactory())
@@ -383,7 +395,7 @@ final class CameraPeer: Peer, RTCDataChannelDelegate {
     // Latido cada 2 s por el canal "control".
     private func startBeats() {
         beatTimer?.invalidate()
-        beatTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        beatTimer = commonTimer(2) { [weak self] in
             guard let channel = self?.channel, channel.readyState == .open else { return }
             let data = Data("{\"t\":\"latido\"}".utf8)
             channel.sendData(RTCDataBuffer(data: data, isBinary: false))
@@ -397,8 +409,14 @@ final class CameraPeer: Peer, RTCDataChannelDelegate {
         beatTimer = nil
         log("sale: \(why)")
         closePeer(why)
+        // Rompe los ciclos enlace ↔ espectador para que no quede vivo.
+        link.onReady = nil
+        link.onMessage = nil
         link.close()
-        onGone?()
+        onIceState = nil
+        let gone = onGone
+        onGone = nil
+        gone?()
     }
 
     func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {
@@ -468,10 +486,170 @@ final class ViewerPeer: Peer, RTCDataChannelDelegate {
         DispatchQueue.main.async { self.log("canal control: \(channelName(dataChannel.readyState))") }
     }
 
+    // Lo que llega de verdad: muestras de sonido (y ocultadas) y fotogramas decodificados.
+    func logInboundStats() {
+        guard let pc else { return }
+        pc.statistics { [weak self] report in
+            var parts: [String] = []
+            for stat in report.statistics.values where stat.type == "inbound-rtp" {
+                let v = stat.values
+                let kind = (v["kind"] as? String) ?? (v["mediaType"] as? String) ?? "?"
+                if kind == "audio" {
+                    parts.append("sonido muestras=\(statText(v["totalSamplesReceived"])) ocultadas=\(statText(v["concealedSamples"])) nivel=\(statText(v["audioLevel"]))")
+                } else if kind == "video" {
+                    parts.append("vídeo decodificados=\(statText(v["framesDecoded"])) fps=\(statText(v["framesPerSecond"]))")
+                }
+            }
+            let line = parts.isEmpty ? "sin inbound-rtp" : parts.joined(separator: "; ")
+            DispatchQueue.main.async { self?.log("recibido: \(line)") }
+        }
+    }
+
     func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
         let text = String(decoding: buffer.data, as: UTF8.self)
         DispatchQueue.main.async {
             if text.contains("latido") { self.onBeat?() } else { self.log("mensaje: \(text)") }
+        }
+    }
+}
+
+func statText(_ value: NSObject?) -> String {
+    guard let value else { return "?" }
+    return "\(value)"
+}
+
+// Micrófono abierto sin espectadores (prueba 3.2): un par de RTCPeerConnection dentro de la propia
+// app, con la oferta y la respuesta aplicadas aquí mismo (sin señalización por la red), que lleva
+// la pista de sonido local. Así el módulo de sonido de WebRTC sigue grabando aunque no haya nadie
+// mirando, sin un segundo cliente de sonido que se pelee por la sesión. En el lado que recibe la
+// pista está desactivada y su volumen a 0: libwebrtc pone a 0 el volumen de salida de un receptor
+// de sonido cuya pista está desactivada, así que no suena por el altavoz.
+final class MicKeeper {
+    private let rtc: Rtc
+    private let media: CameraMedia
+    private var sender: Peer?
+    private var receiver: Peer?
+    private var active = false
+    private var generation = 0
+
+    init(rtc: Rtc, media: CameraMedia) {
+        self.rtc = rtc
+        self.media = media
+    }
+
+    var status: String {
+        guard active else { return "apagado" }
+        guard let pc = sender?.pc else { return "sin par" }
+        return "ICE \(iceName(pc.iceConnectionState))"
+    }
+
+    func start() {
+        guard !active else { return }
+        active = true
+        Log.shared.add("Micrófono sin espectadores: se abre el par interno")
+        build()
+    }
+
+    func stop() {
+        guard active else { return }
+        active = false
+        Log.shared.add("Micrófono sin espectadores: se cierra el par interno")
+        teardownPair()
+    }
+
+    private func teardownPair() {
+        generation += 1
+        sender?.onIceState = nil
+        receiver?.onIceState = nil
+        sender?.pc?.close()
+        receiver?.pc?.close()
+        sender = nil
+        receiver = nil
+    }
+
+    private func build() {
+        let gen = generation
+        let sender = Peer(tag: "micrófono envía")
+        let receiver = Peer(tag: "micrófono recibe")
+        guard let spc = rtc.makePeerConnection(delegate: sender),
+              let rpc = rtc.makePeerConnection(delegate: receiver) else {
+            Log.shared.add("Micrófono sin espectadores: no se pudo crear el par")
+            return
+        }
+        sender.pc = spc
+        receiver.pc = rpc
+        self.sender = sender
+        self.receiver = receiver
+
+        let audioInit = RTCRtpTransceiverInit()
+        audioInit.direction = .sendOnly
+        audioInit.streamIds = ["microfono"]
+        _ = spc.addTransceiver(with: media.audioTrack, init: audioInit)
+
+        // Si el par se cae, se rehace a los 3 s.
+        let onIce: (RTCIceConnectionState) -> Void = { [weak self] state in
+            guard let self, self.active, gen == self.generation,
+                  state == .failed || state == .closed else { return }
+            Log.shared.add("Micrófono sin espectadores: el par se cae (ICE \(iceName(state))); se rehace en 3 s")
+            self.teardownPair()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self, self.active else { return }
+                self.build()
+            }
+        }
+        sender.onIceState = onIce
+        receiver.onIceState = onIce
+
+        func fail(_ text: String) {
+            DispatchQueue.main.async { Log.shared.add("Micrófono sin espectadores: \(text)") }
+        }
+
+        spc.offer(for: Rtc.noConstraints) { offer, error in
+            guard let offer else { return fail("error en la oferta: \(String(describing: error))") }
+            spc.setLocalDescription(offer) { error in
+                if let error { return fail("error al aplicar la oferta: \(error)") }
+                DispatchQueue.main.async {
+                    sender.whenGathered {
+                        guard gen == self.generation else { return }
+                        let offerSdp = spc.localDescription?.sdp ?? offer.sdp
+                        sender.logCandidates("oferta interna", offerSdp)
+                        rpc.setRemoteDescription(RTCSessionDescription(type: .offer, sdp: offerSdp)) { error in
+                            if let error { return fail("error con la oferta interna: \(error)") }
+                            DispatchQueue.main.async { self.silence(rpc, receiver) }
+                            rpc.answer(for: Rtc.noConstraints) { answer, error in
+                                guard let answer else { return fail("error en la respuesta: \(String(describing: error))") }
+                                rpc.setLocalDescription(answer) { error in
+                                    if let error { return fail("error al aplicar la respuesta: \(error)") }
+                                    DispatchQueue.main.async {
+                                        receiver.whenGathered {
+                                            guard gen == self.generation else { return }
+                                            let answerSdp = rpc.localDescription?.sdp ?? answer.sdp
+                                            receiver.logCandidates("respuesta interna", answerSdp)
+                                            spc.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answerSdp)) { error in
+                                                if let error { return fail("error con la respuesta interna: \(error)") }
+                                                fail("par interno negociado")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // El lado que recibe no debe sonar nunca: pista desactivada y volumen 0.
+    private func silence(_ pc: RTCPeerConnection, _ peer: Peer) {
+        for transceiver in pc.transceivers where transceiver.mediaType == .audio {
+            if let track = transceiver.receiver.track as? RTCAudioTrack {
+                track.isEnabled = false
+                track.source.volume = 0
+                peer.log("pista recibida silenciada: activa=\(track.isEnabled) volumen=\(track.source.volume)")
+            } else {
+                peer.log("sin pista de sonido que silenciar")
+            }
         }
     }
 }

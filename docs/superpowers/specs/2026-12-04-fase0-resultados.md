@@ -53,7 +53,10 @@ Pendiente.
 
 ### Sin comprobar
 
-Pendiente.
+Pendiente. Además: la cámara usa la sesión de sonido `.playAndRecord` en modo `.videoChat`, con
+procesado de voz (cancelación de eco, supresión de ruido, control de ganancia), que puede apagar el
+llanto; y con `.allowBluetooth` unos auriculares Bluetooth conectados a la cámara se quedarían con
+el micrófono.
 
 ## 4. Espectador bloqueado
 
@@ -71,7 +74,10 @@ Pendiente.
 
 ### Sin comprobar
 
-Pendiente.
+Pendiente. Además: la cámara usa la sesión de sonido `.playAndRecord` en modo `.videoChat`, con
+procesado de voz (cancelación de eco, supresión de ruido, control de ganancia), que puede apagar el
+llanto; y con `.allowBluetooth` unos auriculares Bluetooth conectados a la cámara se quedarían con
+el micrófono.
 
 ## 5. Noche entera
 

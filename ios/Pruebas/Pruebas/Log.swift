@@ -75,6 +75,14 @@ final class Log: ObservableObject {
     }
 }
 
+// Temporizador en el bucle principal en modo .common: sigue latiendo mientras se desplaza una lista.
+@discardableResult
+func commonTimer(_ interval: TimeInterval, _ block: @escaping () -> Void) -> Timer {
+    let timer = Timer(timeInterval: interval, repeats: true) { _ in block() }
+    RunLoop.main.add(timer, forMode: .common)
+    return timer
+}
+
 func thermalName(_ state: ProcessInfo.ThermalState) -> String {
     switch state {
     case .nominal: return "nominal"

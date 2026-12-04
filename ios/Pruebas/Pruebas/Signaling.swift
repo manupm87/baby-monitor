@@ -20,6 +20,8 @@ final class LineConnection {
     var onClose: ((String) -> Void)?
     private var buffer = Data()
     private var closed = false
+    private var ready = false
+    private var waitingSince: Date?
 
     init(_ connection: NWConnection, name: String) {
         self.connection = connection
@@ -30,8 +32,10 @@ final class LineConnection {
         connection.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
             Log.shared.add("[\(self.name)] NWConnection: \(state)")
+            if case .waiting = state {} else { self.waitingSince = nil }
             switch state {
             case .ready:
+                self.ready = true
                 if let path = self.connection.currentPath {
                     Log.shared.add("[\(self.name)] ruta: local \(String(describing: path.localEndpoint)) remota \(String(describing: path.remoteEndpoint)) interfaces \(path.availableInterfaces.map { "\($0.name)(\($0.type))" })")
                 }
@@ -40,6 +44,15 @@ final class LineConnection {
                 self.finish("falló: \(error) / \(error.debugDescription)")
             case .waiting(let error):
                 Log.shared.add("[\(self.name)] esperando: \(error.debugDescription)")
+                // Más de 5 s esperando cuenta como fallo, para que se vuelva a buscar.
+                if self.waitingSince == nil {
+                    let since = Date()
+                    self.waitingSince = since
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                        guard let self, self.waitingSince == since else { return }
+                        self.finish("más de 5 s esperando: \(error.debugDescription)")
+                    }
+                }
             case .cancelled:
                 self.finish("cancelada")
             default:
@@ -48,6 +61,11 @@ final class LineConnection {
         }
         connection.start(queue: .main)
         receive()
+        // Sin estar lista en 10 s, también es un fallo.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, !self.ready else { return }
+            self.finish("no está lista a los 10 s")
+        }
     }
 
     private func receive() {
@@ -109,10 +127,19 @@ final class CameraListener {
     var onConnection: ((NWConnection) -> Void)?
     var onPort: ((UInt16) -> Void)?
     private var listener: NWListener?
+    // Puerto fijo, para que la dirección escrita a mano siga valiendo tras reiniciar la cámara.
+    static let fixedPort: UInt16 = 48612
+    private var useFixedPort = true
 
     func start() {
         do {
-            let listener = try NWListener(using: .tcp)
+            let listener: NWListener
+            if useFixedPort, let port = NWEndpoint.Port(rawValue: CameraListener.fixedPort) {
+                listener = try NWListener(using: .tcp, on: port)
+            } else {
+                Log.shared.add("NWListener: se usa un puerto que elija el sistema")
+                listener = try NWListener(using: .tcp)
+            }
             // Nombre fijo: con nil se anunciaría el nombre del iPhone, y acabaría en los registros.
             listener.service = NWListener.Service(name: "camara-pruebas", type: serviceType)
             listener.stateUpdateHandler = { [weak self, weak listener] state in
@@ -121,6 +148,10 @@ final class CameraListener {
                 case .ready:
                     if let port = listener?.port { self?.onPort?(port.rawValue) }
                 case .failed(let error):
+                    if case .posix(let code) = error, code == .EADDRINUSE, self?.useFixedPort == true {
+                        Log.shared.add("NWListener: el puerto \(CameraListener.fixedPort) está ocupado")
+                        self?.useFixedPort = false
+                    }
                     Log.shared.add("NWListener falló: \(error.debugDescription); se vuelve a abrir en 2 s")
                     listener?.cancel()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self?.start() }
@@ -139,6 +170,10 @@ final class CameraListener {
             self.listener = listener
         } catch {
             Log.shared.add("NWListener no se pudo crear: \(error)")
+            if useFixedPort {
+                useFixedPort = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.start() }
+            }
         }
     }
 }

@@ -5,6 +5,8 @@ import UserNotifications
 // Alarma del espectador: un tono en bucle y un aviso local "Sin señal".
 enum Alarm {
     private static var player: AVAudioPlayer?
+    // Debe sonar: entre start() y stop() (o "Silenciar alarma").
+    private static var wanted = false
     private static let presenter = NotificationPresenter()
 
     // Pide permiso de avisos (al entrar al espectador).
@@ -17,6 +19,7 @@ enum Alarm {
     }
 
     static func start() {
+        wanted = true
         if player == nil {
             do {
                 let player = try AVAudioPlayer(data: tone())
@@ -40,7 +43,25 @@ enum Alarm {
         }
     }
 
+    // Tras cerrar WebRTC (que puede desactivar la sesión de sonido): reactiva la sesión y, si el
+    // tono se ha parado, lo vuelve a poner. Lo apunta todo.
+    static func ensurePlaying() {
+        guard wanted, let player else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            Log.shared.add("Alarma: no se pudo reactivar la sesión de sonido: \(error)")
+        }
+        if player.isPlaying {
+            Log.shared.add("Alarma: sigue sonando tras cerrar la conexión; \(AudioSetup.route())")
+        } else {
+            let playing = player.play()
+            Log.shared.add("Alarma: se había parado al cerrar la conexión; vuelve a sonar=\(playing)")
+        }
+    }
+
     static func stop() {
+        wanted = false
         guard let player, player.isPlaying else { return }
         player.stop()
         player.currentTime = 0

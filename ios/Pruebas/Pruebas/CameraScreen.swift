@@ -20,6 +20,13 @@ final class CameraModel: ObservableObject {
     @Published var durationIndex = 0 { didSet { applyExposure() } }
     @Published var isoIndex = 0 { didSet { applyExposure() } }
     @Published var lowLight = false { didSet { applyLowLight() } }
+    // Prueba 3.2: mantener el micrófono grabando aunque no haya espectadores.
+    @Published var micWithoutViewers = true {
+        didSet {
+            Log.shared.add("Micrófono abierto sin espectadores: \(micWithoutViewers ? "sí" : "no")")
+            updateMic()
+        }
+    }
 
     static let fpsOptions = [15, 10, 5, 3]
     static let durationOptions: [Int?] = [nil, 30, 15, 8, 5, 3] // denominador: 1/30 s…; nil = auto
@@ -27,6 +34,7 @@ final class CameraModel: ObservableObject {
 
     private var rtc: Rtc?
     private var media: CameraMedia?
+    private var mic: MicKeeper?
     private let listener = CameraListener()
     private var peers: [ObjectIdentifier: CameraPeer] = [:]
     private var nextViewer = 1
@@ -49,6 +57,7 @@ final class CameraModel: ObservableObject {
         let media = CameraMedia(rtc: rtc)
         self.rtc = rtc
         self.media = media
+        mic = MicKeeper(rtc: rtc, media: media)
 
         lenses = Exposure.rearLenses()
         lensNames = lenses.map { $0.localizedName }
@@ -60,8 +69,13 @@ final class CameraModel: ObservableObject {
             return
         }
         lens = lenses.firstIndex(of: first) ?? 0
-        media.start(device: first, fps: fps) { [weak self] in
-            self?.applyExposure()
+        // Permisos de cámara y micrófono pedidos a propósito, con la respuesta en el registro.
+        requestPermissions { [weak self] in
+            guard let self else { return }
+            media.start(device: first, fps: self.fps) { [weak self] in
+                self?.applyExposure()
+                self?.updateMic()
+            }
         }
 
         listener.onPort = { [weak self] port in
@@ -82,13 +96,38 @@ final class CameraModel: ObservableObject {
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.undim()
         })
+        observers.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.logExposure("vuelta a primer plano")
+        })
 
-        timers.append(Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        timers.append(commonTimer(1) { [weak self] in
             self?.everySecond()
         })
-        timers.append(Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        timers.append(commonTimer(60) { [weak self] in
             self?.everyMinute()
         })
+    }
+
+    private func requestPermissions(_ done: @escaping () -> Void) {
+        Log.shared.add("Permiso de cámara: se pide (estado \(AVCaptureDevice.authorizationStatus(for: .video).rawValue))")
+        AVCaptureDevice.requestAccess(for: .video) { video in
+            Log.shared.add("Permiso de cámara: \(video ? "concedido" : "denegado")")
+            Log.shared.add("Permiso de micrófono: se pide (\(AudioSetup.micPermission()))")
+            AVAudioSession.sharedInstance().requestRecordPermission { audio in
+                Log.shared.add("Permiso de micrófono: \(audio ? "concedido" : "denegado")")
+                DispatchQueue.main.async(execute: done)
+            }
+        }
+    }
+
+    private func updateMic() {
+        guard let mic, media?.device != nil else { return }
+        if micWithoutViewers { mic.start() } else { mic.stop() }
+    }
+
+    private func logExposure(_ why: String) {
+        guard let device = media?.device else { return }
+        Log.shared.add("Exposición real (\(why)): \(Exposure.current(device))")
     }
 
     private func accept(_ connection: NWConnection) {
@@ -107,11 +146,11 @@ final class CameraModel: ObservableObject {
             self.viewers = self.peers.count
             Log.shared.add("Espectador \(number) sale; espectadores: \(self.peers.count)")
         }
-        link.onReady = {
-            peer.start(rtc: rtc, media: media)
+        link.onReady = { [weak peer] in
+            peer?.start(rtc: rtc, media: media)
         }
-        link.onClose = { why in
-            peer.leave("TCP antes de empezar: \(why)")
+        link.onClose = { [weak peer] why in
+            peer?.leave("TCP antes de empezar: \(why)")
         }
         link.start()
     }
@@ -124,7 +163,7 @@ final class CameraModel: ObservableObject {
         Log.shared.add("Lente pedida: \(device.localizedName)")
         media.start(device: device, fps: fps) { [weak self] in
             Log.shared.add("Lente en uso: \(Exposure.describe(device: device))")
-            self?.applyExposure()
+            // applyLowLight también vuelve a aplicar la exposición.
             self?.applyLowLight()
         }
         touched()
@@ -135,7 +174,8 @@ final class CameraModel: ObservableObject {
         let duration = Self.durationOptions[durationIndex].map { CMTimeMake(value: 1, timescale: Int32($0)) }
         let format = device.activeFormat
         let iso = Self.isoOptions[isoIndex].map { format.minISO + $0 * (format.maxISO - format.minISO) }
-        Exposure.apply(device: device, fps: fps, duration: duration, iso: iso)
+        // Con el refuerzo de poca luz, la duración máxima de fotograma queda libre.
+        Exposure.apply(device: device, fps: fps, duration: duration, iso: iso, freeMaxFrameDuration: lowLight)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let self else { return }
             Log.shared.add("Exposición: fps reales medidos \(String(format: "%.1f", self.measuredFps))")
@@ -145,6 +185,7 @@ final class CameraModel: ObservableObject {
 
     private func applyLowLight() {
         guard let device = media?.device else { return }
+        applyExposure()
         Exposure.setLowLightBoost(device: device, on: lowLight)
         touched()
     }
@@ -161,8 +202,10 @@ final class CameraModel: ObservableObject {
             }
             Log.shared.add("Captura interrumpida: \(reason)")
         })
-        observers.append(center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: .main) { _ in
+        observers.append(center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: .main) { [weak self] _ in
             Log.shared.add("Captura: termina la interrupción")
+            // Por si el capturador ha vuelto a configurar el dispositivo.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.logExposure("tras la interrupción") }
         })
         observers.append(center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { note in
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? NSError
@@ -195,7 +238,7 @@ final class CameraModel: ObservableObject {
         minuteFrames = total
         let device = UIDevice.current
         let level = device.batteryLevel < 0 ? "?" : "\(Int((device.batteryLevel * 100).rounded())) %"
-        Log.shared.add("Noche: temperatura \(thermalName(ProcessInfo.processInfo.thermalState)), batería \(level) \(batteryName(device.batteryState)), fps reales \(String(format: "%.1f", fpsMinute)), espectadores \(peers.count)")
+        Log.shared.add("Noche: temperatura \(thermalName(ProcessInfo.processInfo.thermalState)), batería \(level) \(batteryName(device.batteryState)), fps reales \(String(format: "%.1f", fpsMinute)), espectadores \(peers.count), micrófono sin espectadores \(mic?.status ?? "?"); exposición \(media.device.map { Exposure.current($0) } ?? "?")")
     }
 
     func touched() {
@@ -267,7 +310,9 @@ struct CameraScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Cámara").font(.headline)
                         Text("Puerto: \(model.port.map { String($0) } ?? "…")")
-                        ForEach(model.addresses, id: \.self) { Text($0) }
+                        ForEach(model.addresses, id: \.self) { address in
+                            Text("\(address):\(model.port.map { String($0) } ?? "…")")
+                        }
                         Text("Espectadores: \(model.viewers)")
                         Text("fps reales: \(String(format: "%.0f", model.measuredFps))")
                     }
@@ -313,6 +358,8 @@ struct CameraScreen: View {
             }
             .pickerStyle(.segmented)
             Toggle("Refuerzo de poca luz", isOn: $model.lowLight)
+                .font(.footnote)
+            Toggle("Micrófono abierto sin espectadores", isOn: $model.micWithoutViewers)
                 .font(.footnote)
         }
     }
