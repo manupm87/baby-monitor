@@ -93,6 +93,14 @@
       "hint": null
     },
     {
+      "text": "casa=abcdefghjkmnpqrstuvw&v=1&en=192.168.1.20:48612",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": {
+        "host": "192.168.1.20",
+        "port": 48612
+      }
+    },
+    {
       "text": "abcdefghjkmnpqrstuvw",
       "code": "abcdefghjkmnpqrstuvw",
       "hint": null
@@ -160,10 +168,6 @@
     },
     {
       "text": "https://example.invalid/app",
-      "error": "invalid"
-    },
-    {
-      "text": "casa=abcdefghjkmnpqrstuvw&v=1&en=192.168.1.20:48612",
       "error": "invalid"
     },
     {

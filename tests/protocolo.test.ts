@@ -65,10 +65,10 @@ test('parseLink: enlace, fragmento o código solo; versión y pista', () => {
   expect(parseLink(`#casa=${CODE}&v=2`)).toEqual({ error: 'newerVersion' })
   expect(parseLink(`https://example.invalid/app?casa=${CODE}`)).toEqual({ error: 'invalid' })
   expect(parseLink(`#casa=${CODE}&en=8.8.8.8:1`)).toEqual({ code: CODE, hint: null })
-  // Sin "#", el texto solo vale como fragmento si no parece una dirección (sin "?", "/" ni ":").
+  // Sin "#", el texto solo vale como fragmento si no parece una dirección (sin "?" ni "/").
   expect(parseLink(`https://example.invalid/app?modo=ver&casa=${CODE}`)).toEqual({ error: 'invalid' })
   expect(parseLink('https://example.invalid/app')).toEqual({ error: 'invalid' })
-  expect(parseLink(`casa=${CODE}&en=192.168.1.20:48612`)).toEqual({ error: 'invalid' })
+  expect(parseLink(`casa=${CODE}&en=192.168.1.20:48612`)).toEqual({ code: CODE, hint: { host: '192.168.1.20', port: 48612 } })
   // `v`: de 1 a 9 cifras decimales.
   expect(parseLink(`#casa=${CODE}&v=999999999`)).toEqual({ error: 'newerVersion' })
   expect(parseLink(`#casa=${CODE}&v=1000000000`)).toEqual({ error: 'invalid' })

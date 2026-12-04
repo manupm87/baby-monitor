@@ -105,10 +105,9 @@ El espectador acepta lo que el usuario escanee o pegue. Reglas, en este orden:
    de Unicode: espacios, tabuladores, saltos de línea…).
 2. Si lo que queda no tiene `#` y es un código válido, es el código solo: vale, sin pista.
 3. Si hay `#`, el fragmento es lo que va tras el primer `#`. Si no hay `#`, el texto entero se toma
-   como fragmento solo si no contiene ninguno de `?`, `/` ni `:` (así vale pegar solo
-   `casa=…&v=1`); si contiene alguno, es una dirección sin fragmento y el enlace es **inválido**.
-   Consecuencia: un fragmento pegado sin `#` que lleve la pista `en=…:…` también es inválido;
-   con `#` delante vale.
+   como fragmento solo si no contiene ni `?` ni `/` (así vale pegar solo `casa=…&v=1`, también
+   con la pista `en=…:…`); si contiene alguno, es una dirección sin fragmento y el enlace es
+   **inválido**.
 4. El fragmento se parte por `&` en parámetros `nombre=valor` (por el primer `=`). Los valores no
    se decodifican (no hace falta: ni el código ni la pista llevan caracteres especiales). Si un
    nombre se repite, vale el primero. Los parámetros desconocidos se ignoran (por ejemplo el

@@ -85,7 +85,7 @@ export async function open(key: Uint8Array, counter: bigint, sealed: Uint8Array)
 
 // Enlace del QR: `<base>#casa=<código>&v=1&en=<IPv4>:<puerto>`. También el fragmento solo (con o sin
 // "#") o el código solo; espacio en blanco alrededor ignorado. Nunca de la consulta (`?casa=`): sin
-// "#", el texto entero solo vale como fragmento si no lleva "?", "/" ni ":".
+// "#", el texto entero solo vale como fragmento si no lleva "?" ni "/".
 export type AddressHint = { host: string; port: number }
 export type LinkResult = { code: string; hint: AddressHint | null } | { error: 'invalid' | 'newerVersion' }
 
@@ -93,7 +93,7 @@ export function parseLink(text: string): LinkResult {
   const trimmed = text.trim()
   const hashAt = trimmed.indexOf('#')
   if (hashAt < 0 && isValidCode(trimmed)) return { code: trimmed, hint: null }
-  if (hashAt < 0 && /[?/:]/.test(trimmed)) return { error: 'invalid' }
+  if (hashAt < 0 && /[?/]/.test(trimmed)) return { error: 'invalid' }
   const fragment = hashAt >= 0 ? trimmed.slice(hashAt + 1) : trimmed
   // Parámetros sin decodificar; si uno se repite, vale el primero.
   const params = new Map<string, string>()

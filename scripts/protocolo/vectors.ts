@@ -84,6 +84,7 @@ export async function buildVectors(): Promise<Vectors> {
     `  ${BASE}#casa=${code}&v=1&en=10.0.0.7:50123\n`, // espacios alrededor
     `#casa=${code}&v=1`, // solo el fragmento, con "#"
     `casa=${code}&v=1`, // solo el fragmento, sin "#"
+    `casa=${code}&v=1&en=192.168.1.20:48612`, // solo el fragmento, sin "#", con la pista
     code, // el código solo
     `${BASE}#casa=${code}`, // sin v: vale como 1
     `${BASE}#v=1&en=172.16.4.2:48612&casa=${code}`, // los parámetros en cualquier orden
@@ -100,7 +101,6 @@ export async function buildVectors(): Promise<Vectors> {
     `${BASE}?casa=${code}`, // el código en la consulta, no en el fragmento
     `${BASE}?modo=ver&casa=${code}`, // también con otro parámetro delante
     BASE, // sin fragmento
-    `casa=${code}&v=1&en=192.168.1.20:48612`, // fragmento sin "#" con ":": no se acepta
     `${BASE}#casa=${code.slice(0, 19)}&v=1`, // 19 caracteres
     `${BASE}#casa=${code}a&v=1`, // 21 caracteres
     `${BASE}#casa=abcdefghjkmnpqrstuv0&v=1`, // carácter prohibido (0)
