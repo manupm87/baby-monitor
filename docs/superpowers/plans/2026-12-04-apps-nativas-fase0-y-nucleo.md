@@ -22,6 +22,35 @@ empezar: este plan lo da por leído.
 Va en un segundo plan que se escribe con los resultados de la fase 0, porque de ellos dependen los
 valores del modo noche, si existe "Solo sonido" y cómo se configura el sonido del espectador.
 
+## Estado a 4 de diciembre de 2026
+
+Hecho desde una máquina sin Mac, revisado y subido a `construccion`:
+
+- **Tarea 6, completa.** `docs/protocolo-apps.md`, la referencia en `scripts/protocolo/`, los
+  vectores y sus pruebas (`npm test`: 298 en verde).
+- **Código de las tareas 1 a 5, escrito en su estado final** en `ios/Pruebas/` (léase
+  `ios/Pruebas/LEEME.md`). Compila en GitHub Actions (`.github/workflows/ios.yml`, sin firma) y
+  **no se ha ejecutado en ningún dispositivo**. En el Mac no hay que volver a escribirlo: se
+  genera el proyecto, se instala y se hacen los pasos **[Manu]** de cada tarea, corrigiendo lo que
+  falle. `docs/superpowers/specs/2026-12-04-fase0-resultados.md` es un esqueleto con todo
+  "Pendiente".
+- Añadidos que no estaban en las tareas: interruptor "Micrófono abierto sin espectadores" en la
+  cámara (la prueba 3 se hace con él puesto y quitado; **antes de dejar la cámara en la
+  habitación, comprobar de oído que por su altavoz no sale nada**), puerto fijo 48612, avisos de
+  WebRTC en el registro, y en el espectador estadísticas de sonido y vídeo cada 10 s y las líneas
+  "Vídeo parado" / "Vídeo vuelve tras X s".
+
+Pendiente menor, anotado en las revisiones:
+
+- App de pruebas: solo `EADDRINUSE` debería contar para los 5 intentos del puerto fijo; el filtro
+  de avisos repetidos de WebRTC solo quita los idénticos seguidos; si en la primera instalación se
+  tarda en contestar al aviso de red local, la conexión se corta una vez a los 15 s y reintenta
+  (se ve en el registro e infla los segundos de la prueba 1.2).
+- Protocolo: en la tabla de errores, la fila de versión distinta mezcla el saludo en claro con el
+  `hola`; no dice qué pasa si `v` del `hola` no es un número; `trim()` de JavaScript quita U+FEFF y
+  `whitespacesAndNewlines` de Swift no (resolverlo en la tarea 7, con un vector); las listas de
+  valores de `motivo` y `lente` del latido se cierran en el segundo plan.
+
 ## Restricciones globales
 
 - Sin servidores y sin red fuera de la wifi: ni la app de pruebas ni el núcleo contactan con nada
@@ -314,7 +343,7 @@ No necesita Mac: se puede hacer en cualquier máquina con Node.
   Al menos 3 códigos, 2 juegos de claves, 4 marcos (contadores 0, 1, 2 y 4 294 967 296) y el
   saludo completo de un espectador con una cámara.
 
-- [ ] **Paso 1: prueba que falla.** `tests/protocolo.test.ts`:
+- [x] **Paso 1: prueba que falla.** `tests/protocolo.test.ts`:
   - `houseKey('abcdefghjkmnpqrstuvw')` es el valor de comprobación de arriba;
   - `sessionKeys` con los azares `00…1f` y `20…3f` da `c2s` y `s2c` de arriba;
   - `frame(seal(c2s, 0n, texto))` mide 94 bytes, empieza por `0000005a9039beda` y
@@ -322,19 +351,19 @@ No necesita Mac: se puede hacer en cualquier máquina con Node.
   - `open` con contador 1, con la clave `s2c` o con un byte cambiado, rechaza;
   - el JSON importado de `docs/protocolo-apps-vectores.json` es igual a `await buildVectors()`
     (si alguien cambia la referencia sin regenerar, falla).
-- [ ] **Paso 2:** `npm test -- protocolo`. Esperado: falla, no existe `reference.ts`.
-- [ ] **Paso 3: escribir `reference.ts`, `vectors.ts` y `write.mjs`**, y generar el JSON con
+- [x] **Paso 2:** `npm test -- protocolo`. Esperado: falla, no existe `reference.ts`.
+- [x] **Paso 3: escribir `reference.ts`, `vectors.ts` y `write.mjs`**, y generar el JSON con
   `npm run protocolo:vectores`.
-- [ ] **Paso 4:** `npm test` y `npm run build`. Esperado: todo en verde (las 290 de antes más las
+- [x] **Paso 4:** `npm test` y `npm run build`. Esperado: todo en verde (las 290 de antes más las
   nuevas).
-- [ ] **Paso 5: escribir `docs/protocolo-apps.md`**, en español, para quien haga la app de Android
+- [x] **Paso 5: escribir `docs/protocolo-apps.md`**, en español, para quien haga la app de Android
   sin ver la de iPhone: la tabla de valores, el orden del saludo, cada mensaje con sus campos y
   quién lo manda, las reglas de red local (las de `src/lan.ts`), la regla de las dos cámaras, el
   formato del enlace, qué hacer ante cada error (versión distinta, no auténtico, marco demasiado
   grande, plazo) y cómo usar los vectores. Debe decir que el orden de los campos y los espacios
   del JSON son libres: quien recibe analiza JSON, no compara bytes. Nada de este plan ni del
   diseño se da por sabido.
-- [ ] **Paso 6: commit** (`App protocol v1: spec, reference implementation and test vectors`) y push.
+- [x] **Paso 6: commit** (`App protocol v1: spec, reference implementation and test vectors`) y push.
 
 ### Tarea 7: paquete `MonitorCore`, código y enlace
 
