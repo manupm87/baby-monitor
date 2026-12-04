@@ -161,3 +161,13 @@ Sale con error si los relés Nostr sanos de la lista bajan de `MIN_HEALTHY` (3 d
 
 `npm run build` deja la web en `dist/`.
 Cada push a `main` la publica en GitHub Pages con `.github/workflows/pages.yml`.
+`.github/workflows/relays.yml` pasa `relays:check -- --todos` cada lunes y a mano desde la pestaña Actions; si falla, GitHub avisa por correo.
+
+## Licencia
+
+El código es público para que cualquiera pueda leerlo y comprobar lo que hace.
+Se ofrece con la licencia [PolyForm Noncommercial 1.0.0](LICENSE.md): se puede usar, modificar y compartir para cualquier fin no comercial, conservando el aviso de la licencia.
+El uso comercial necesita permiso de Dobra Tech Labs SL.
+No es una licencia de código abierto en el sentido de la OSI: el código está disponible, pero no se puede vender ni explotar comercialmente.
+
+Copyright 2026 Dobra Tech Labs SL.
