@@ -2,3 +2,9 @@ node_modules
 dist
 test-results
 playwright-report
+
+# App de iPhone: compilaciones, proyecto generado por XcodeGen y datos privados de firma
+ios/**/.build/
+ios/**/DerivedData/
+ios/**/*.xcodeproj
+ios/**/Local.xcconfig

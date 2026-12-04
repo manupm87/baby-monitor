@@ -1,0 +1,28 @@
+name: Compilar la app de pruebas de iPhone
+
+# Compila ios/Pruebas sin firmar para un iPhone genérico: así se llega al Mac con algo que
+# compila. No instala nada ni lo prueba; eso se hace a mano con los iPhones.
+on:
+  push:
+    branches: [construccion, main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios/Pruebas
+    steps:
+      - uses: actions/checkout@v7
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodebuild -version
+      # En CI no hay equipo de Apple: el ejemplo basta para compilar sin firmar.
+      - run: cp Local.xcconfig.ejemplo Local.xcconfig
+      - run: xcodegen
+      - run: xcodebuild -scheme Pruebas -destination 'generic/platform=iOS' -derivedDataPath .build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
