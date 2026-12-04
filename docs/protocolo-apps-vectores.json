@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "houseKey": [
+    {
+      "code": "abcdefghjkmnpqrstuvw",
+      "key": "9c7a840c21ea123cbde2027ce3cb4db8be0a65257f7a30a1935d7bb7db0abb07"
+    },
+    {
+      "code": "23456789abcdefghjkmn",
+      "key": "50febd5755d358a8bbc297f83b3318d2bad3f0ba29539e4753631f215a7305a5"
+    },
+    {
+      "code": "zyxwvutsrqpnmkjhgfed",
+      "key": "04870407bccf5d15f0535028b4cd2cc11b85acf34b00da6d7e6c335dda35aa8e"
+    }
+  ],
+  "sessionKeys": [
+    {
+      "houseKey": "9c7a840c21ea123cbde2027ce3cb4db8be0a65257f7a30a1935d7bb7db0abb07",
+      "clientNonce": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "serverNonce": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+      "c2s": "c5e6d0b2091654678623d7289bc0eeaf3529838b572a417c05ed3fa22b34cffd",
+      "s2c": "ac14b914632cbd941e6de6f875dd2434301903c5398d644ac4f86a1b4873a2df"
+    },
+    {
+      "houseKey": "50febd5755d358a8bbc297f83b3318d2bad3f0ba29539e4753631f215a7305a5",
+      "clientNonce": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "serverNonce": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "c2s": "91b0109c79563af262d86437f1a312918412d9933a0a6f45b62ec3fe99621112",
+      "s2c": "31ae004aa4ff39853f699ff569571cadd770fb090a55f0a56f7e1ec837face31"
+    }
+  ],
+  "frames": [
+    {
+      "key": "c5e6d0b2091654678623d7289bc0eeaf3529838b572a417c05ed3fa22b34cffd",
+      "counter": 0,
+      "plaintext": "7b2274223a22686f6c61222c22706170656c223a2265737065637461646f72222c226964223a2230313233343536373839616263646566222c2276223a312c22736f223a22696f73227d",
+      "frame": "0000005a9039beda2dbb66e1f802a9da9b314cf38e4b7b9d6c934f5831025a7ee1be4a4205a114e1850568f4672e4f34b11ccc01c3412fad6dace2f6f1c544b4b127a004e03628d8d936849d19f6b778f50d97d003d041c11fa5e23dcf09"
+    },
+    {
+      "key": "ac14b914632cbd941e6de6f875dd2434301903c5398d644ac4f86a1b4873a2df",
+      "counter": 1,
+      "plaintext": "7b2274223a226f6665727461222c22736470223a22763d305c725c6e733d2d5c725c6e227d",
+      "frame": "00000035fed424c8dc4fb5950c2a5d9995748726554d27021623085a7b782ce44886af75af533de8bb2b0b1325f4fd3c36a09620a1f77806fa"
+    },
+    {
+      "key": "c5e6d0b2091654678623d7289bc0eeaf3529838b572a417c05ed3fa22b34cffd",
+      "counter": 2,
+      "plaintext": "7b2274223a22726573707565737461222c22736470223a22763d305c725c6e733d63c3a16d6172615c725c6e227d",
+      "frame": "0000003e3538fbed50743f1c8eb4e16b2bc3f767cb8302867389a751292f5f83dd736a35f0165103e73429d844deb88b7003cc2da7fe828a34f782948e4b509694e4"
+    },
+    {
+      "key": "31ae004aa4ff39853f699ff569571cadd770fb090a55f0a56f7e1ec837face31",
+      "counter": 4294967296,
+      "plaintext": "7b2274223a226c6c656e6f227d",
+      "frame": "0000001dad275a7e9b3bf17536174cf94c59b1bb0546fb91669a7d775a765f4e4c"
+    }
+  ],
+  "handshake": {
+    "code": "abcdefghjkmnpqrstuvw",
+    "clientNonce": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "serverNonce": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+    "clientHello": "{\"t\":\"hola\",\"papel\":\"espectador\",\"id\":\"0123456789abcdef\",\"v\":1,\"so\":\"ios\"}",
+    "serverHello": "{\"t\":\"hola\",\"papel\":\"camara\",\"id\":\"fedcba9876543210\",\"v\":1,\"so\":\"ios\",\"emitiendo\":true}",
+    "bytesClientToServer": "0000002544544c4201000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0000005a9039beda2dbb66e1f802a9da9b314cf38e4b7b9d6c934f5831025a7ee1be4a4205a114e1850568f4672e4f34b11ccc01c3412fad6dace2f6f1c544b4b127a004e03628d8d936849d19f6b778f50d97d003d041c11fa5e23dcf09",
+    "bytesServerToClient": "0000002544544c4201202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f000000670a07a5d187bb44666a336e0157c74e5abefd1635634fd553ca2a059177913aa2a2dfa4f5945bee374a854579c52502d7fdfae37aec6893e916e4a80be335c74052724a3e98025c098d4ce384867519d55d49c94f616d8e6ebb87a653c0735f2fd837ab5634812a"
+  },
+  "links": [
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=192.168.1.20:48612",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": {
+        "host": "192.168.1.20",
+        "port": 48612
+      }
+    },
+    {
+      "text": "  https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=10.0.0.7:50123\n",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": {
+        "host": "10.0.0.7",
+        "port": 50123
+      }
+    },
+    {
+      "text": "#casa=abcdefghjkmnpqrstuvw&v=1",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "casa=abcdefghjkmnpqrstuvw&v=1",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "abcdefghjkmnpqrstuvw",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "https://example.invalid/app#v=1&en=172.16.4.2:48612&casa=abcdefghjkmnpqrstuvw",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": {
+        "host": "172.16.4.2",
+        "port": 48612
+      }
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&modo=ver",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=8.8.8.8:1",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=192.168.1.20",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=192.168.1.20:0",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=192.168.1.20:65536",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=fe80::1:48612",
+      "code": "abcdefghjkmnpqrstuvw",
+      "hint": null
+    }
+  ],
+  "badLinks": [
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=2",
+      "error": "newerVersion"
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=2&en=192.168.1.20:48612",
+      "error": "newerVersion"
+    },
+    {
+      "text": "https://example.invalid/app?casa=abcdefghjkmnpqrstuvw",
+      "error": "invalid"
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuv&v=1",
+      "error": "invalid"
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvwa&v=1",
+      "error": "invalid"
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuv0&v=1",
+      "error": "invalid"
+    },
+    {
+      "text": "https://example.invalid/app#casa=ABCDEFGHJKMNPQRSTUVW&v=1",
+      "error": "invalid"
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=0",
+      "error": "invalid"
+    },
+    {
+      "text": "https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=uno",
+      "error": "invalid"
+    },
+    {
+      "text": "https://example.invalid/app#v=1",
+      "error": "invalid"
+    },
+    {
+      "text": "",
+      "error": "invalid"
+    }
+  ]
+}
