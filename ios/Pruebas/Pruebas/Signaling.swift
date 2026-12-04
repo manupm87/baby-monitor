@@ -105,6 +105,11 @@ final class LineConnection {
         })
     }
 
+    // Cierra como un fallo: avisa a onClose.
+    func fail(_ why: String) {
+        finish(why)
+    }
+
     // Cierra sin avisar a onClose (lo usa quien cierra a propósito).
     func close() {
         onClose = nil
@@ -122,39 +127,48 @@ final class LineConnection {
     }
 }
 
-// Cámara: escucha TCP en un puerto libre y lo anuncia como _dtl-babymon._tcp.
+// Cámara: escucha TCP en el puerto 48612 (o en uno libre) y lo anuncia como _dtl-babymon._tcp.
 final class CameraListener {
     var onConnection: ((NWConnection) -> Void)?
     var onPort: ((UInt16) -> Void)?
     private var listener: NWListener?
     // Puerto fijo, para que la dirección escrita a mano siga valiendo tras reiniciar la cámara.
     static let fixedPort: UInt16 = 48612
-    private var useFixedPort = true
+    // Intentos con el puerto fijo antes de pasar a uno del sistema (tras cerrar la app, el puerto
+    // puede seguir ocupado unos segundos por las conexiones en TIME_WAIT).
+    static let fixedPortTries = 5
+    private var fixedPortFailures = 0
+
+    private var useFixedPort: Bool { fixedPortFailures < CameraListener.fixedPortTries }
 
     func start() {
+        let parameters = NWParameters.tcp
+        parameters.allowLocalEndpointReuse = true
         do {
             let listener: NWListener
             if useFixedPort, let port = NWEndpoint.Port(rawValue: CameraListener.fixedPort) {
-                listener = try NWListener(using: .tcp, on: port)
+                Log.shared.add("NWListener: se abre en el puerto \(CameraListener.fixedPort) (intento \(fixedPortFailures + 1) de \(CameraListener.fixedPortTries))")
+                listener = try NWListener(using: parameters, on: port)
             } else {
                 Log.shared.add("NWListener: se usa un puerto que elija el sistema")
-                listener = try NWListener(using: .tcp)
+                listener = try NWListener(using: parameters)
             }
             // Nombre fijo: con nil se anunciaría el nombre del iPhone, y acabaría en los registros.
             listener.service = NWListener.Service(name: "camara-pruebas", type: serviceType)
             listener.stateUpdateHandler = { [weak self, weak listener] state in
                 Log.shared.add("NWListener: \(state)")
+                guard let self, let listener, self.listener === listener else { return }
                 switch state {
                 case .ready:
-                    if let port = listener?.port { self?.onPort?(port.rawValue) }
-                case .failed(let error):
-                    if case .posix(let code) = error, code == .EADDRINUSE, self?.useFixedPort == true {
-                        Log.shared.add("NWListener: el puerto \(CameraListener.fixedPort) está ocupado")
-                        self?.useFixedPort = false
+                    if let port = listener.port {
+                        if port.rawValue == CameraListener.fixedPort { self.fixedPortFailures = 0 }
+                        self.onPort?(port.rawValue)
                     }
-                    Log.shared.add("NWListener falló: \(error.debugDescription); se vuelve a abrir en 2 s")
-                    listener?.cancel()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self?.start() }
+                case .failed(let error):
+                    self.restart(listener, "falló: \(error.debugDescription)")
+                case .waiting(let error):
+                    // Esperando (p. ej. puerto ocupado) cuenta como fallo: se vuelve a intentar.
+                    self.restart(listener, "esperando: \(error.debugDescription)")
                 default:
                     break
                 }
@@ -166,15 +180,25 @@ final class CameraListener {
                 Log.shared.add("Conexión entrante de \(connection.endpoint)")
                 self?.onConnection?(connection)
             }
-            listener.start(queue: .main)
             self.listener = listener
+            listener.start(queue: .main)
         } catch {
             Log.shared.add("NWListener no se pudo crear: \(error)")
-            if useFixedPort {
-                useFixedPort = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.start() }
-            }
+            if useFixedPort { fixedPortFailures += 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.start() }
         }
+    }
+
+    private func restart(_ failed: NWListener, _ why: String) {
+        let wasFixed = useFixedPort
+        if wasFixed { fixedPortFailures += 1 }
+        Log.shared.add("NWListener \(why); se vuelve a abrir en 2 s")
+        if wasFixed && !useFixedPort {
+            Log.shared.add("NWListener: el puerto \(CameraListener.fixedPort) no se ha podido usar en \(CameraListener.fixedPortTries) intentos")
+        }
+        listener = nil
+        failed.cancel()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.start() }
     }
 }
 

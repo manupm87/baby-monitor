@@ -7,6 +7,11 @@ final class Rtc {
     static let noConstraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
     private static var sslReady = false
     private static var logger: RTCCallbackLogger?
+    // Contra la inundación: el mismo mensaje dentro de 1 s no se repite; se cuenta.
+    private static var lastMessage = ""
+    private static var lastLoggedAt = Date.distantPast
+    private static var repeats = 0
+    private static var flushTimer: Timer?
 
     let factory: RTCPeerConnectionFactory
 
@@ -23,13 +28,35 @@ final class Rtc {
             logger.severity = .warning
             logger.start { message in
                 let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-                DispatchQueue.main.async { Log.shared.add("WebRTC: \(text)") }
+                DispatchQueue.main.async { Rtc.logWebRTC(text) }
             }
             Rtc.logger = logger
+            Rtc.flushTimer = commonTimer(1) { Rtc.flushRepeats(force: false) }
         }
         factory = RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(),
                                            decoderFactory: RTCDefaultVideoDecoderFactory())
         Log.shared.add("WebRTC: fábrica creada")
+    }
+
+    // En el hilo principal.
+    private static func logWebRTC(_ text: String) {
+        let now = Date()
+        if text == lastMessage && now.timeIntervalSince(lastLoggedAt) < 1 {
+            repeats += 1
+            return
+        }
+        flushRepeats(force: true)
+        Log.shared.add("WebRTC: \(text)")
+        lastMessage = text
+        lastLoggedAt = now
+    }
+
+    // "(N repetidos)" cuando cambia el mensaje o pasa el segundo.
+    private static func flushRepeats(force: Bool) {
+        guard repeats > 0, force || Date().timeIntervalSince(lastLoggedAt) >= 1 else { return }
+        Log.shared.add("WebRTC: (\(repeats) repetidos) \(lastMessage)")
+        repeats = 0
+        lastMessage = ""
     }
 
     func makePeerConnection(delegate: RTCPeerConnectionDelegate) -> RTCPeerConnection? {
@@ -66,6 +93,8 @@ final class GatherWaiter {
 // Parte común de los dos lados: apunta todos los estados en el registro.
 class Peer: NSObject, RTCPeerConnectionDelegate {
     let tag: String
+    // Lado dentro de un mismo tag (el par del micrófono: "envía" / "recibe").
+    var subtag: String?
     var pc: RTCPeerConnection?
     var onIceState: ((RTCIceConnectionState) -> Void)?
     var onDataChannel: ((RTCDataChannel) -> Void)?
@@ -78,7 +107,7 @@ class Peer: NSObject, RTCPeerConnectionDelegate {
     }
 
     func log(_ text: String) {
-        Log.shared.add("[\(tag)] \(text)")
+        Log.shared.add("[\(tag)] \(subtag.map { "\($0): " } ?? "")\(text)")
     }
 
     func whenGathered(_ action: @escaping () -> Void) {
@@ -546,14 +575,14 @@ final class MicKeeper {
     func start() {
         guard !active else { return }
         active = true
-        Log.shared.add("Micrófono sin espectadores: se abre el par interno")
+        Log.shared.add("[micrófono] se abre el par interno")
         build()
     }
 
     func stop() {
         guard active else { return }
         active = false
-        Log.shared.add("Micrófono sin espectadores: se cierra el par interno")
+        Log.shared.add("[micrófono] se cierra el par interno")
         teardownPair()
     }
 
@@ -569,11 +598,13 @@ final class MicKeeper {
 
     private func build() {
         let gen = generation
-        let sender = Peer(tag: "micrófono envía")
-        let receiver = Peer(tag: "micrófono recibe")
+        let sender = Peer(tag: "micrófono")
+        sender.subtag = "envía"
+        let receiver = Peer(tag: "micrófono")
+        receiver.subtag = "recibe"
         guard let spc = rtc.makePeerConnection(delegate: sender),
               let rpc = rtc.makePeerConnection(delegate: receiver) else {
-            Log.shared.add("Micrófono sin espectadores: no se pudo crear el par")
+            Log.shared.add("[micrófono] no se pudo crear el par")
             return
         }
         sender.pc = spc
@@ -588,20 +619,20 @@ final class MicKeeper {
 
         // Si el par se cae, se rehace a los 3 s.
         let onIce: (RTCIceConnectionState) -> Void = { [weak self] state in
-            guard let self, self.active, gen == self.generation,
-                  state == .failed || state == .closed else { return }
-            Log.shared.add("Micrófono sin espectadores: el par se cae (ICE \(iceName(state))); se rehace en 3 s")
-            self.teardownPair()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                guard let self, self.active else { return }
-                self.build()
-            }
+            guard state == .failed || state == .closed else { return }
+            self?.retry("el par se cae (ICE \(iceName(state)))", gen: gen)
         }
         sender.onIceState = onIce
         receiver.onIceState = onIce
+        // Si a los 10 s sigue en new/checking, sin conectar ni fallar, también se rehace.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, let state = self.sender?.pc?.iceConnectionState,
+                  state == .new || state == .checking else { return }
+            self.retry("ICE sigue en \(iceName(state)) a los 10 s", gen: gen)
+        }
 
         func fail(_ text: String) {
-            DispatchQueue.main.async { Log.shared.add("Micrófono sin espectadores: \(text)") }
+            DispatchQueue.main.async { Log.shared.add("[micrófono] \(text)") }
         }
 
         spc.offer(for: Rtc.noConstraints) { offer, error in
@@ -637,6 +668,16 @@ final class MicKeeper {
                     }
                 }
             }
+        }
+    }
+
+    private func retry(_ why: String, gen: Int) {
+        guard active, gen == generation else { return }
+        Log.shared.add("[micrófono] \(why); se rehace en 3 s")
+        teardownPair()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.active else { return }
+            self.build()
         }
     }
 

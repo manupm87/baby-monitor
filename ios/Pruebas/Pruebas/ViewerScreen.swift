@@ -86,6 +86,14 @@ final class ViewerModel: ObservableObject {
         Log.shared.add("Conectando a \(endpoint)")
         let link = LineConnection(NWConnection(to: endpoint, using: .tcp), name: "cámara")
         self.link = link
+        // Lista pero sin latido en 15 s (p. ej. una cámara suspendida que aún completa el saludo
+        // TCP): se cierra como un fallo, para que se vuelva a buscar.
+        link.onReady = { [weak self, weak link] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                guard let self, let link, self.link === link, self.lastBeat == nil else { return }
+                link.fail("conectado pero sin latido en 15 s")
+            }
+        }
         link.onMessage = { [weak self] message in
             guard let self, message.type == "offer" else { return }
             self.peer?.closePeer("oferta nueva")

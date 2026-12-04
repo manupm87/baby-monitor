@@ -50,6 +50,8 @@ Si la sintaxis de `devicectl` ha cambiado: `xcrun devicectl help`.
 
 - La cámara escucha en el puerto TCP 48612 (si está ocupado, en otro que enseña en pantalla). La
   dirección para escribir a mano en el espectador sale en la pantalla de la cámara.
+- Prueba 1: leer solo las líneas `[espectador N]` (cámara) y `[cámara]` (espectador); las que
+  empiezan por `[micrófono]` son del par interno del micrófono y no cuentan.
 - Prueba 3.2: hacerla dos veces, con "Micrófono abierto sin espectadores" encendido y apagado.
 - Si la app se cierra con la pantalla de la cámara en negro, el brillo se queda a 0: subirlo desde
   el Centro de control.
