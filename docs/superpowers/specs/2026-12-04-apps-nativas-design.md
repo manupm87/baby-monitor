@@ -134,14 +134,15 @@ la escriba, dentro de estas decisiones.
   sesión, una por sentido. Todo lo demás va cifrado con AES-256-GCM y un contador por sentido.
 - Quien no tiene el código no puede leer ni escribir nada válido: la conexión se cierra al primer
   mensaje que no se descifra. Un mensaje grabado de otra sesión no vale.
-- Las dos claves de sesión van ligadas al papel (cámara o espectador) en la etiqueta de HKDF, y
-  los dos números aleatorios entran siempre en el mismo orden (cámara, espectador). Así un
+- Las dos claves de sesión van ligadas al lado de la conexión (quien llama o quien escucha) en
+  la etiqueta de HKDF, y los dos números aleatorios entran siempre en el mismo orden (quien
+  llama, quien escucha). Así un
   mensaje devuelto a quien lo mandó no vale. La especificación lo exige, no lo deja implícito.
 - Se eligen HKDF-SHA256 y AES-GCM porque no piden librerías: están en CryptoKit, y en Android
   AES-GCM y HMAC-SHA256 son de la plataforma (HKDF se escribe sobre HMAC en unas líneas). No se
   usa TLS con clave compartida: en Android no hay soporte utilizable.
 - Dentro van mensajes JSON: presentación (papel, identificador aleatorio de esta ejecución,
-  versión, sistema), la oferta y la respuesta de WebRTC y los candidatos.
+  versión, sistema) y la oferta y la respuesta de WebRTC, con los candidatos dentro.
 - Una versión de protocolo que el otro lado no entiende se dice en pantalla ("Actualiza la app en
   los dos dispositivos"), no se queda buscando.
 
