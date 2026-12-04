@@ -42,8 +42,8 @@ direcciones de la red local (sección 9).
 - **Hex**: bytes escritos en hexadecimal, dos cifras minúsculas por byte (`0a` = 10).
 - **HKDF-SHA256**: función estándar (RFC 5869) que saca claves de un secreto. Tiene tres
   entradas: el material (el secreto), la sal y la información (una etiqueta). Si la plataforma no
-  la trae, se escribe en pocas líneas sobre HMAC-SHA256: `PRK = HMAC(sal, material)` y, como
-  aquí se piden 32 bytes, `clave = HMAC(PRK, info || 0x01)`.
+  la trae, se escribe en pocas líneas sobre HMAC-SHA256: `PRK = HMAC(clave = sal, datos =
+  material)` y, como aquí se piden 32 bytes, `resultado = HMAC(clave = PRK, datos = info || 0x01)`.
 - **AES-256-GCM**: cifrado autenticado estándar. Con una clave de 32 bytes, un nonce de 12 bytes y
   unos datos asociados, cifra y añade una etiqueta de 16 bytes; al descifrar, si algo no cuadra
   (otra clave, otro nonce, un byte cambiado), falla.
@@ -101,16 +101,20 @@ Ejemplo: `https://example.invalid/app#casa=abcdefghjkmnpqrstuvw&v=1&en=192.168.1
 
 El espectador acepta lo que el usuario escanee o pegue. Reglas, en este orden:
 
-1. Se quitan los espacios y saltos de línea de alrededor.
+1. Se quita el espacio en blanco al principio y al final (cualquier carácter de espacio en blanco
+   de Unicode: espacios, tabuladores, saltos de línea…).
 2. Si lo que queda no tiene `#` y es un código válido, es el código solo: vale, sin pista.
-3. El fragmento es lo que va tras el primer `#`; si no hay `#`, es el texto entero (así vale
-   pegar solo `casa=…&v=1`).
+3. Si hay `#`, el fragmento es lo que va tras el primer `#`. Si no hay `#`, el texto entero se toma
+   como fragmento solo si no contiene ninguno de `?`, `/` ni `:` (así vale pegar solo
+   `casa=…&v=1`); si contiene alguno, es una dirección sin fragmento y el enlace es **inválido**.
+   Consecuencia: un fragmento pegado sin `#` que lleve la pista `en=…:…` también es inválido;
+   con `#` delante vale.
 4. El fragmento se parte por `&` en parámetros `nombre=valor` (por el primer `=`). Los valores no
    se decodifican (no hace falta: ni el código ni la pista llevan caracteres especiales). Si un
    nombre se repite, vale el primero. Los parámetros desconocidos se ignoran (por ejemplo el
    `modo=ver` del enlace de la web).
-5. `v`: si falta, vale como `1`. Si no es un número entero positivo escrito sin ceros delante, el
-   enlace no vale (**inválido**). Si es mayor que 1, el error es **versión más nueva**: se dice
+5. `v`: si falta, vale como `1`. Debe ser de 1 a 9 cifras decimales, sin ceros delante (de `1` a
+   `999999999`); cualquier otra cosa hace el enlace **inválido**. Si es mayor que 1, el error es **versión más nueva**: se dice
    en pantalla "Actualiza la app en los dos dispositivos".
 6. `casa` debe ser un código válido (20 caracteres del alfabeto, en minúsculas). Si falta o no es
    válido, **inválido**.
@@ -118,7 +122,8 @@ El espectador acepta lo que el usuario escanee o pegue. Reglas, en este orden:
    sin ceros delante, la IPv4 de red local (sección 9) y el puerto entre 1 y 65 535, el enlace
    vale pero **sin pista**.
 
-El código en la consulta (`https://…/app?casa=…`) **no vale**: solo se lee del fragmento.
+El código en la consulta (`https://…/app?casa=…`, también `https://…/app?modo=ver&casa=…`) **no
+vale**: solo se lee del fragmento, y por la regla 3 un texto con `?` y sin `#` es inválido.
 
 Los casos están en los vectores `links` y `badLinks` (sección 12).
 
@@ -143,7 +148,7 @@ Por la conexión TCP solo van marcos:
 
 ### Saludo en claro
 
-Carga de 37 bytes exactos:
+En la versión 1, carga de 37 bytes exactos:
 
 ```
 44 54 4C 42   01        <32 bytes al azar>
@@ -151,6 +156,10 @@ Carga de 37 bytes exactos:
 ```
 
 Cada lado genera sus 32 bytes con el generador criptográfico del sistema, nuevos en cada conexión.
+
+**Los 5 primeros bytes (`DTLB` y un byte de versión) no cambiarán en ninguna versión futura**: es
+lo que permite a dos apps de versiones distintas saber que no se entienden. El resto de la carga
+(y su longitud) puede cambiar con la versión.
 
 ### Claves
 
@@ -182,8 +191,9 @@ carga  = AES-256-GCM(clave del sentido, nonce, datos asociados = 44 54 4C 42 01,
 - Quien recibe lleva la cuenta de lo que espera y descifra con ese número. No se manda el
   contador: si se pierde o se repite un mensaje, el descifrado falla y se cierra (TCP no pierde ni
   desordena, así que esto solo pasa si alguien manipula la conexión).
-- Nunca se repite un contador con la misma clave. Si un contador llegara a 2^64 − 1, se cierra la
-  conexión (en la práctica no pasa).
+- Nunca se repite un contador con la misma clave. El último contador que se usa es 2^64 − 2
+  (18 446 744 073 709 551 614): un lado que necesitaría el 2^64 − 1 cierra la conexión en lugar de
+  mandar o descifrar (en la práctica no pasa). La referencia lanza un error con 2^64 − 1.
 - El texto es un mensaje JSON en UTF-8 (sección 7). Una carga cifrada mide siempre lo que el
   texto más 16.
 
@@ -204,16 +214,23 @@ Quien llama (espectador)                      Quien escucha (cámara)
 ```
 
 1. Quien llama manda su saludo en claro.
-2. Quien escucha comprueba la marca `DTLB` y la longitud (37). Si no cuadran, cierra sin
-   responder: no es este protocolo. Si cuadran, responde con su saludo en claro, **también si la
-   versión es otra**, para que el otro lo sepa; y en ese caso cierra después de mandarlo.
-3. Quien llama comprueba el saludo de quien escucha igual. Si la versión es otra, cierra.
-4. Si las versiones no coinciden, los dos lo dicen en pantalla: "Actualiza la app en los dos
-   dispositivos".
-5. Quien llama manda su `hola` cifrado.
-6. Quien escucha lo descifra. **No manda nada cifrado hasta haber descifrado el `hola` del
+2. Quien escucha comprueba el primer marco **en este orden** (antes de todo, el límite de 65 536
+   bytes de la sección 5):
+   1. la carga mide al menos 5 bytes y empieza por `DTLB`; si no, cierra sin responder ni enseñar
+      nada: no es este protocolo;
+   2. el byte de versión; si no es `01`, responde igualmente con su saludo en claro (para que el
+      otro también sepa la versión), cierra y enseña "Actualiza la app en los dos dispositivos";
+   3. solo con versión `01`: la carga mide exactamente 37 bytes; si no, cierra sin enseñar nada.
+
+   Si todo cuadra, responde con su saludo en claro.
+3. Quien llama comprueba el saludo de quien escucha con las mismas reglas y en el mismo orden. Si
+   la versión es otra, cierra y enseña "Actualiza la app en los dos dispositivos".
+4. Quien llama manda su `hola` cifrado.
+5. Quien escucha lo descifra. **No manda nada cifrado hasta haber descifrado el `hola` del
    otro.** Si no se descifra, cierra (es un dispositivo de otra casa, o alguien sin el código).
-7. Quien escucha responde con su `hola` cifrado; quien llama lo descifra o cierra.
+6. Quien escucha responde con su `hola` cifrado; quien llama lo descifra o cierra.
+7. Cada lado comprueba el `hola` del otro (sección 7). Si su `v` no es `1`, cierra y enseña
+   "Actualiza la app en los dos dispositivos". Si está mal formado, cierra sin enseñar nada.
 8. Sigue lo de la sección 8.
 
 El **plazo del saludo** es de 5 s, contados por cada lado desde que la conexión TCP queda
@@ -241,7 +258,12 @@ cierra.
 | `id` | 16 caracteres hex en minúsculas | Identificador al azar de esta ejecución de la app (se crea al abrirla). Solo sirve para la regla de las dos cámaras. |
 | `v` | número | Versión del protocolo: `1`. |
 | `so` | `"ios"` o `"android"` | Sistema de quien lo manda, para dar mensajes claros. |
-| `emitiendo` | `true` o `false` | **Solo lo manda una cámara**: si está emitiendo ahora mismo. |
+| `emitiendo` | `true` o `false` | **Solo lo manda una cámara** (obligatorio en ella): `true` mientras está capturando y aceptando espectadores (el estado que la persona ve como "Emitiendo"), tenga o no espectadores conectados. |
+
+Un `hola` con `v` distinto de `1` se trata como versión distinta: se cierra y se enseña
+"Actualiza la app en los dos dispositivos". Un `hola` mal formado (sin `papel` o con otro valor,
+sin `id` o que no sea de 16 caracteres hex en minúsculas, sin `v` o `so`, o una cámara sin
+`emitiendo`) cierra la conexión sin enseñar nada.
 
 ### `lleno` — la cámara ya tiene 3 espectadores (cámara → espectador)
 
@@ -274,9 +296,15 @@ Igual: completa, con los candidatos dentro.
 
 Según los dos `hola`:
 
-- **Espectador que llama a una cámara**: si la cámara tiene ya 3 espectadores, manda `lleno` y
-  cierra. Si no, manda `oferta`; el espectador contesta con `respuesta`. Cuando WebRTC queda
-  conectado, quien llama cierra la conexión TCP (y quien escucha puede cerrarla también).
+- **Espectador que llama a una cámara**: un espectador cuenta para el máximo de 3 desde que la
+  cámara descifra su `hola`. Si con él ya serían más de 3, la cámara manda `lleno` y cierra. Si
+  no, manda `oferta` en seguida y el espectador contesta con `respuesta`.
+  - Si la `respuesta` no ha llegado 10 s después de mandar la `oferta`, la cámara cierra esa
+    conexión y el hueco queda libre.
+  - Si el espectador no recibe la `oferta` en los 10 s siguientes al final del saludo (haber
+    descifrado el `hola` de la cámara), cierra y vuelve a buscar.
+  - Cuando WebRTC queda conectado, quien llama cierra la conexión TCP (y quien escucha puede
+    cerrarla también). Desde ahí el único enlace entre los dos es el canal `control`.
 - **Cámara que llama a una cámara**: es la comprobación de la sección 10. No se manda nada más;
   cada una aplica la regla con el `hola` de la otra y quien llama cierra.
 - Cualquier otra combinación (por ejemplo, quien escucha dice ser `"espectador"`) es un error:
@@ -333,10 +361,14 @@ Ninguna app acepta ni ofrece nada fuera de la red de casa. Son las mismas reglas
 
 ### Direcciones de red local
 
-Una dirección es de red local si es:
+Las direcciones se comparan después de quitar el espacio en blanco de alrededor y pasarlas a
+minúsculas (así `FE80::1` vale igual que `fe80::1`). Una dirección es de red local si es:
 
 - IPv4 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` (enlace local) o
-  `127.0.0.0/8`;
+  `127.0.0.0/8`. La IPv4 son 4 números de 1 a 3 cifras decimales, de 0 a 255, separados por
+  puntos; los ceros delante se aceptan y se leen en decimal (`192.168.001.020` es
+  `192.168.1.20`). Esto es para candidatos y SDP; la pista `en` del enlace es más estricta
+  (sección 4);
 - IPv6 `fe80::/10` (enlace local), `fc00::/7` (privadas) o `::1`; se ignoran los corchetes
   (`[fe80::1]`) y la zona (`fe80::1%en0`);
 - un nombre mDNS acabado en `.local` (letras, cifras y guiones, separados por puntos, por ejemplo
@@ -375,7 +407,8 @@ es local. Si no, se cierra la conexión. Si no se ve la dirección del otro lado
 - Se anuncia con DNS-SD: tipo `_dtl-babymon._tcp`, nombre de instancia de 8 caracteres hex al
   azar, nuevo en cada arranque, y un registro TXT `v=1`. El puerto anunciado es el real. No
   anuncia nada que distinga una casa de otra.
-- Acepta como mucho 3 espectadores conectados; al cuarto le manda `lleno`.
+- Acepta como mucho 3 espectadores, contados desde que descifra su `hola` (sección 8); al cuarto
+  le manda `lleno`.
 
 ### El espectador
 
@@ -397,9 +430,18 @@ casa. Con los dos `hola` (`id` y `emitiendo`), cada una decide igual:
 - si las dos emiten, o ninguna, **cede la de `id` mayor**, comparando los `id` como texto (son
   16 caracteres hex en minúsculas, así que es lo mismo que compararlos como números).
 
-La que cede deja de emitir y lo dice: "Ya hay otra cámara emitiendo con el mismo QR." La regla
-también vale si las dos llegan a hablarse a la vez en las dos direcciones: las dos llegan a la
-misma conclusión. No se depende de cómo renombra cada sistema los servicios con el mismo nombre.
+La que cede deja de emitir y lo dice: "Ya hay otra cámara emitiendo con el mismo QR." Además:
+
+- deja de escuchar (cierra el puerto TCP), retira su anuncio DNS-SD y cierra todas sus conexiones
+  (las TCP y las de WebRTC con espectadores);
+- no vuelve a escuchar ni a anunciarse hasta que la persona la pone otra vez a emitir.
+
+Un espectador al que se le cierra la conexión así no hace nada especial: vuelve a buscar, como
+tras cualquier corte, y encuentra la otra cámara.
+
+La regla también vale si las dos llegan a hablarse a la vez en las dos direcciones: las dos llegan
+a la misma conclusión. No se depende de cómo renombra cada sistema los servicios con el mismo
+nombre.
 
 ## 11. Qué hacer ante cada error
 
@@ -407,11 +449,15 @@ En todos los casos se cierra la conexión TCP. Lo que cambia es qué se enseña.
 
 | Situación | Qué hace quien lo detecta |
 |---|---|
-| El primer marco no es un saludo en claro (otra marca u otra longitud) | Cerrar sin responder. Nada en pantalla: no era una de nuestras apps. |
-| Versión distinta en el saludo en claro | Quien escucha manda su saludo en claro y cierra; quien llama cierra. Los dos enseñan "Actualiza la app en los dos dispositivos". El espectador deja de buscar esa cámara. |
+| El primer marco mide menos de 5 bytes o no empieza por `DTLB` | Cerrar sin responder. Nada en pantalla: no era una de nuestras apps. |
+| Versión distinta en el saludo en claro (o `v` distinto de 1 en el `hola`) | Quien escucha manda su saludo en claro y cierra; quien llama cierra. Los dos enseñan "Actualiza la app en los dos dispositivos". El espectador deja de buscar esa cámara. |
+| Saludo en claro de versión 1 que no mide 37 bytes | Cerrar. Nada en pantalla. |
+| `hola` mal formado | Cerrar. Nada en pantalla. |
+| Sin `respuesta` 10 s después de la `oferta` (cámara) / sin `oferta` 10 s después del saludo (espectador) | Cerrar. La cámara libera el hueco; el espectador vuelve a buscar. |
+| Otra cámara con el mismo código gana la regla de la sección 10 | Dejar de emitir, dejar de escuchar y anunciarse, cerrar todo y enseñar "Ya hay otra cámara emitiendo con el mismo QR." |
 | Enlace con `v` mayor que 1 | No se usa. "Actualiza la app en los dos dispositivos". |
 | Un mensaje cifrado no se descifra (no auténtico) | Cerrar. Nada en pantalla: suele ser una cámara de otra casa. El espectador sigue buscando. |
-| Marco de más de 65 536 bytes | Cerrar sin leerlo. |
+| Marco de más de 65 536 bytes | Cerrar sin leerlo (se comprueba antes que todo lo demás). |
 | Pasan 5 s sin completar el saludo | Cerrar. El espectador sigue buscando. |
 | JSON mal formado o un mensaje conocido incompleto | Cerrar. |
 | `lleno` | El espectador enseña que la cámara está completa (3 espectadores). |
@@ -455,7 +501,8 @@ Valores para empezar (también están en el archivo):
   cifrado con `c2s` y el contador 0 → carga de 90 bytes que empieza por `9039beda2dbb66e1` y
   termina en `c11fa5e23dcf09`; en su marco, 94 bytes que empiezan por `0000005a`.
 
-Para regenerar el archivo tras cambiar la referencia: `npm run protocolo:vectores`. El script se
+Para regenerar el archivo tras cambiar la referencia: `npm run protocolo:vectores` (hace falta
+Node 22.18 o posterior, porque ejecuta directamente los `.ts` de la referencia). El script se
 niega a escribir si los valores de arriba no salen. `npm test` falla si el archivo y la referencia
 no coinciden.
 

@@ -65,6 +65,23 @@ test('parseLink: enlace, fragmento o código solo; versión y pista', () => {
   expect(parseLink(`#casa=${CODE}&v=2`)).toEqual({ error: 'newerVersion' })
   expect(parseLink(`https://example.invalid/app?casa=${CODE}`)).toEqual({ error: 'invalid' })
   expect(parseLink(`#casa=${CODE}&en=8.8.8.8:1`)).toEqual({ code: CODE, hint: null })
+  // Sin "#", el texto solo vale como fragmento si no parece una dirección (sin "?", "/" ni ":").
+  expect(parseLink(`https://example.invalid/app?modo=ver&casa=${CODE}`)).toEqual({ error: 'invalid' })
+  expect(parseLink('https://example.invalid/app')).toEqual({ error: 'invalid' })
+  expect(parseLink(`casa=${CODE}&en=192.168.1.20:48612`)).toEqual({ error: 'invalid' })
+  // `v`: de 1 a 9 cifras decimales.
+  expect(parseLink(`#casa=${CODE}&v=999999999`)).toEqual({ error: 'newerVersion' })
+  expect(parseLink(`#casa=${CODE}&v=1000000000`)).toEqual({ error: 'invalid' })
+  expect(parseLink(`#casa=${CODE}&v=01`)).toEqual({ error: 'invalid' })
+})
+
+test('el último contador usable es 2^64 − 2', async () => {
+  const { c2s } = await keys()
+  const last = (1n << 64n) - 2n
+  const sealed = await seal(c2s, last, utf8(HELLO))
+  expect(new TextDecoder().decode(await open(c2s, last, sealed))).toBe(HELLO)
+  await expect(seal(c2s, last + 1n, utf8(HELLO))).rejects.toThrow()
+  await expect(seal(c2s, -1n, utf8(HELLO))).rejects.toThrow()
 })
 
 test('los vectores del repositorio son los que da la referencia (si no, npm run protocolo:vectores)', async () => {

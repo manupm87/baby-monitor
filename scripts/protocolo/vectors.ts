@@ -98,6 +98,9 @@ export async function buildVectors(): Promise<Vectors> {
     `${BASE}#casa=${code}&v=2`, // versión más nueva
     `${BASE}#casa=${code}&v=2&en=192.168.1.20:48612`,
     `${BASE}?casa=${code}`, // el código en la consulta, no en el fragmento
+    `${BASE}?modo=ver&casa=${code}`, // también con otro parámetro delante
+    BASE, // sin fragmento
+    `casa=${code}&v=1&en=192.168.1.20:48612`, // fragmento sin "#" con ":": no se acepta
     `${BASE}#casa=${code.slice(0, 19)}&v=1`, // 19 caracteres
     `${BASE}#casa=${code}a&v=1`, // 21 caracteres
     `${BASE}#casa=abcdefghjkmnpqrstuv0&v=1`, // carácter prohibido (0)

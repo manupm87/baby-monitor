@@ -56,9 +56,12 @@ export function frame(payload: Uint8Array): Uint8Array {
   return out
 }
 
+// El último contador que se usa es 2^64 − 2: quien necesitaría 2^64 − 1 cierra la conexión.
+export const LAST_COUNTER = (1n << 64n) - 2n
+
 // Nonce de 12 bytes: 4 a cero y el contador en 8 bytes, orden de red.
 function nonceFor(counter: bigint): Uint8Array {
-  if (counter < 0n || counter >= 1n << 64n) throw new Error('contador fuera de rango')
+  if (counter < 0n || counter > LAST_COUNTER) throw new Error('contador fuera de rango')
   const nonce = new Uint8Array(12)
   new DataView(nonce.buffer).setBigUint64(4, counter)
   return nonce
@@ -81,7 +84,8 @@ export async function open(key: Uint8Array, counter: bigint, sealed: Uint8Array)
 }
 
 // Enlace del QR: `<base>#casa=<código>&v=1&en=<IPv4>:<puerto>`. También el fragmento solo (con o sin
-// "#") o el código solo; espacios alrededor ignorados. Nunca de la consulta (`?casa=`).
+// "#") o el código solo; espacio en blanco alrededor ignorado. Nunca de la consulta (`?casa=`): sin
+// "#", el texto entero solo vale como fragmento si no lleva "?", "/" ni ":".
 export type AddressHint = { host: string; port: number }
 export type LinkResult = { code: string; hint: AddressHint | null } | { error: 'invalid' | 'newerVersion' }
 
@@ -89,6 +93,7 @@ export function parseLink(text: string): LinkResult {
   const trimmed = text.trim()
   const hashAt = trimmed.indexOf('#')
   if (hashAt < 0 && isValidCode(trimmed)) return { code: trimmed, hint: null }
+  if (hashAt < 0 && /[?/:]/.test(trimmed)) return { error: 'invalid' }
   const fragment = hashAt >= 0 ? trimmed.slice(hashAt + 1) : trimmed
   // Parámetros sin decodificar; si uno se repite, vale el primero.
   const params = new Map<string, string>()
@@ -98,6 +103,7 @@ export function parseLink(text: string): LinkResult {
     const name = part.slice(0, eq)
     if (!params.has(name)) params.set(name, part.slice(eq + 1))
   }
+  // `v`: de 1 a 9 cifras decimales, sin ceros delante.
   const v = params.get('v') ?? '1'
   if (!/^[1-9]\d{0,8}$/.test(v)) return { error: 'invalid' }
   if (Number(v) > VERSION) return { error: 'newerVersion' }

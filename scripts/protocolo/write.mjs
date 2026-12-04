@@ -4,7 +4,8 @@
 //
 // Antes de escribir comprueba los valores de comprobación del protocolo v1, calculados aparte. Si no
 // salen, no escribe nada y sale con código 1: las dos apps confían en ese archivo.
-// Es .mjs porque el proyecto no tiene los tipos de Node; Node ejecuta los .ts quitando los tipos.
+// Es .mjs porque el proyecto no tiene los tipos de Node; Node ejecuta los .ts quitando los tipos, así
+// que hace falta Node 22.18 o posterior.
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildVectors } from './vectors.ts'
