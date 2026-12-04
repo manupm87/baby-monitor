@@ -113,7 +113,8 @@ final class CameraListener {
     func start() {
         do {
             let listener = try NWListener(using: .tcp)
-            listener.service = NWListener.Service(name: nil, type: serviceType)
+            // Nombre fijo: con nil se anunciaría el nombre del iPhone, y acabaría en los registros.
+            listener.service = NWListener.Service(name: "camara-pruebas", type: serviceType)
             listener.stateUpdateHandler = { [weak self, weak listener] state in
                 Log.shared.add("NWListener: \(state)")
                 switch state {
