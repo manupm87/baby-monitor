@@ -1,0 +1,163 @@
+import BabyMonitorKit
+import Foundation
+import Network
+import WebRTC
+
+/// Modo espectador: busca la cámara por Bonjour, conecta, recibe vídeo y sonido y vigila los latidos.
+/// Si algo se corta, vuelve a buscar sola sin que nadie toque nada.
+@Observable @MainActor
+final class ViewerController {
+    private(set) var status: SignalWatch.Status = .searching
+    private(set) var videoTrack: RTCVideoTrack?
+    /// Por qué no encuentra la cámara, si tarda.
+    private(set) var searchProblem: String?
+    /// La otra parte tiene otra versión del protocolo.
+    private(set) var versionMismatch = false
+
+    static let searchHint: TimeInterval = 30
+
+    private let house: HouseKey
+    private let deviceID: String
+    private let finder: CameraFinder
+    private var watch = SignalWatch()
+    private var channel: ControlChannel?
+    private var link: PeerLink?
+    private var ticker: Timer?
+    private var searchingSince: Date?
+    /// Cuándo se abrió el canal actual: si en 10 s no llega ningún latido, se corta y se busca otra vez.
+    private var connectedAt: Date?
+    /// Candidatos que llegan antes que la oferta.
+    private var earlyCandidates: [Candidate] = []
+    private var running = false
+
+    static let firstBeatTimeout: TimeInterval = 10
+    /// Con otra versión de la app en la cámara no tiene sentido reintentar cada segundo.
+    static let mismatchRetry: TimeInterval = 15
+
+    init(house: HouseKey, deviceID: String) {
+        self.house = house
+        self.deviceID = deviceID
+        finder = CameraFinder(house: house)
+    }
+
+    func start() {
+        guard !running else { return }
+        running = true
+        _ = RTC.factory  // fija la sesión de audio antes de la primera conexión
+        finder.onFound = { [weak self] endpoint in self?.connect(to: endpoint) }
+        finder.onProblem = { [weak self] problem in
+            switch problem {
+            case .localNetworkDenied:
+                self?.searchProblem = "Esta app no tiene permiso de red local. Actívalo en Ajustes › Privacidad › Red local."
+            case let .failed(error):
+                self?.searchProblem = "No se puede buscar en la wifi (\(error))."
+            }
+        }
+        search()
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+    }
+
+    func stop() {
+        guard running else { return }
+        running = false
+        ticker?.invalidate()
+        ticker = nil
+        finder.stop()
+        teardown(sayingBye: true)
+    }
+
+    private func search() {
+        guard running, channel == nil else { return }
+        searchingSince = searchingSince ?? Date()
+        finder.start()
+    }
+
+    private func connect(to endpoint: NWEndpoint) {
+        guard running, channel == nil else { return }
+        finder.stop()
+        let channel = ControlChannel(to: endpoint, house: house, role: .viewer)
+        self.channel = channel
+        connectedAt = Date()
+        channel.onMessage = { [weak self, weak channel] message in
+            guard let self, let channel, channel === self.channel else { return }
+            handle(message)
+        }
+        channel.onClose = { [weak self, weak channel] _ in
+            guard let self, let channel, channel === self.channel else { return }
+            teardown(sayingBye: false)
+            // Un momento antes de volver a buscar, para no dar vueltas si la cámara aún se está yendo.
+            let delay = versionMismatch ? Self.mismatchRetry : 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.search() }
+        }
+        channel.start()
+        channel.send(.hello(Hello(role: .viewer, id: deviceID)))
+    }
+
+    private func handle(_ message: Message) {
+        switch message {
+        case let .hello(hello):
+            guard hello.role == .camera else {
+                channel?.close()
+                return
+            }
+            versionMismatch = hello.version != protocolVersion
+            if versionMismatch { channel?.close() }
+        case let .offer(sdp):
+            link?.close()
+            guard let channel, let link = PeerLink(channel: channel) else {
+                channel?.close()
+                return
+            }
+            link.onRemoteVideo = { [weak self] track in self?.videoTrack = track }
+            link.onIceState = { [weak self] state in
+                if state == .failed { self?.channel?.close() }
+            }
+            link.onFailure = { [weak self] in self?.channel?.close() }
+            self.link = link
+            link.acceptOffer(sdp)
+            earlyCandidates.forEach(link.addRemoteCandidate)
+            earlyCandidates = []
+        case let .candidate(candidate):
+            if let link { link.addRemoteCandidate(candidate) } else { earlyCandidates.append(candidate) }
+        case let .beat(beat):
+            watch.beat(beat, at: Date())
+            searchingSince = nil
+            searchProblem = nil
+            refresh()
+        case .bye:
+            channel?.close()
+        case .answer, .night, .unknown:
+            break
+        }
+    }
+
+    private func tick() {
+        refresh()
+        // Sin latidos: la conexión está muerta aunque TCP no lo sepa todavía. Se corta y se busca otra vez.
+        if case .lost(.noBeat) = status, channel != nil { channel?.close() }
+        if watch.lastBeat == nil, let since = connectedAt, Date().timeIntervalSince(since) > Self.firstBeatTimeout {
+            channel?.close()
+        }
+        if let since = searchingSince, Date().timeIntervalSince(since) > Self.searchHint, searchProblem == nil {
+            searchProblem = "No encuentro la cámara. Comprueba que está en modo cámara y que los dos estáis en la misma wifi (no la de invitados)."
+        }
+    }
+
+    private func refresh() {
+        status = watch.status(at: Date())
+    }
+
+    private func teardown(sayingBye: Bool) {
+        link?.close()
+        link = nil
+        videoTrack = nil
+        channel?.close(sayingBye: sayingBye)
+        channel = nil
+        connectedAt = nil
+        earlyCandidates = []
+        watch.disconnected()
+        refresh()
+    }
+}

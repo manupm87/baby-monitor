@@ -1,0 +1,112 @@
+import BabyMonitorKit
+import SwiftUI
+import WebRTC
+
+struct ViewerView: View {
+    let controller: ViewerController
+    let onBack: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let track = controller.videoTrack {
+                RemoteVideo(track: track).ignoresSafeArea()
+            }
+            if case let .lost(loss) = controller.status {
+                LostOverlay(reason: Self.text(for: loss))
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    RoundButton(symbol: "chevron.left", action: onBack)
+                    statusPill
+                    if case .live = controller.status {
+                        Pill(text: "Solo red local", color: Palette.ok)
+                    }
+                    Spacer()
+                }
+                if let problem = controller.versionMismatch
+                    ? "La cámara tiene otra versión de la app. Actualízala en los dos dispositivos."
+                    : controller.searchProblem
+                {
+                    Text(problem)
+                        .font(.subheadline)
+                        .padding(10)
+                        .background(Palette.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
+                }
+                Spacer()
+            }
+            .padding()
+        }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            controller.start()
+        }
+        .onDisappear {
+            controller.stop()
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+
+    @ViewBuilder private var statusPill: some View {
+        switch controller.status {
+        case .searching: Pill(text: "Buscando la cámara…", color: Palette.muted)
+        case .live: Pill(text: "En directo", color: Palette.ok)
+        case .lost: Pill(text: "Sin señal", color: Palette.alert)
+        }
+    }
+
+    static func text(for loss: SignalWatch.Loss) -> String {
+        switch loss {
+        case .noBeat: "No llegan noticias de la cámara."
+        case let .cameraStopped(reason): reason.map { "La cámara ha dejado de emitir: \($0)" } ?? "La cámara ha dejado de emitir."
+        case .disconnected: "Se ha perdido la conexión con la cámara."
+        }
+    }
+}
+
+struct LostOverlay: View {
+    let reason: String
+
+    var body: some View {
+        ZStack {
+            Palette.alert.opacity(0.82).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 48))
+                Text("Sin señal").font(.system(.largeTitle, design: .serif).weight(.semibold))
+                Text(reason).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.white)
+            .padding(32)
+        }
+    }
+}
+
+/// El vídeo que llega de la cámara.
+struct RemoteVideo: UIViewRepresentable {
+    let track: RTCVideoTrack
+
+    func makeUIView(context: Context) -> RTCMTLVideoView {
+        let view = RTCMTLVideoView()
+        view.videoContentMode = .scaleAspectFit
+        track.add(view)
+        context.coordinator.track = track
+        return view
+    }
+
+    func updateUIView(_ view: RTCMTLVideoView, context: Context) {
+        guard context.coordinator.track !== track else { return }
+        context.coordinator.track?.remove(view)
+        track.add(view)
+        context.coordinator.track = track
+    }
+
+    static func dismantleUIView(_ view: RTCMTLVideoView, coordinator: Coordinator) {
+        coordinator.track?.remove(view)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var track: RTCVideoTrack?
+    }
+}

@@ -145,6 +145,10 @@ A es el iPhone cámara y B el espectador, como en la primera ronda. Los dos ya e
 12. Una noche entera con A enchufado: ¿sigue B en directo por la mañana? ¿Ha pitado sin motivo?
 13. Si la cámara de A falla o se corta, apuntar qué dice la línea "Captura:" en A, en "Detalles técnicos" (también se lee, tenue, con la pantalla atenuada).
 
+## App nativa
+
+Hay una app de iOS en preparación en `ios/` (ver `ios/README.md`): sin internet, se encuentran por la wifi con Bonjour. No habla con esta web.
+
 ## Desarrollo
 
 ```sh
