@@ -5,11 +5,13 @@ import WebRTC
 struct ViewerView: View {
     let controller: ViewerController
     let onBack: () -> Void
+    /// En segundo plano no se pinta el vídeo (el sonido sigue): iOS no deja usar la GPU entonces.
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let track = controller.videoTrack {
+            if scenePhase != .background, let track = controller.videoTrack {
                 RemoteVideo(track: track).ignoresSafeArea()
             }
             // Sin imagen, el último fotograma se queda congelado: que no parezca en directo.
@@ -20,7 +22,11 @@ struct ViewerView: View {
                     .foregroundStyle(Palette.foreground.opacity(0.7))
             }
             if case let .lost(loss) = controller.status {
-                LostOverlay(reason: Self.text(for: loss))
+                LostOverlay(
+                    reason: ViewerController.text(for: loss),
+                    sounding: controller.alarmSounding,
+                    onSilence: controller.silenceAlarm
+                )
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
@@ -83,18 +89,12 @@ struct ViewerView: View {
         case .lost: Pill(text: "Sin señal", color: Palette.alert)
         }
     }
-
-    static func text(for loss: SignalWatch.Loss) -> String {
-        switch loss {
-        case .noBeat: "No llegan noticias de la cámara."
-        case let .cameraStopped(reason): reason.map { "La cámara ha dejado de emitir: \($0)" } ?? "La cámara ha dejado de emitir."
-        case .disconnected: "Se ha perdido la conexión con la cámara."
-        }
-    }
 }
 
 struct LostOverlay: View {
     let reason: String
+    let sounding: Bool
+    let onSilence: () -> Void
 
     var body: some View {
         ZStack {
@@ -103,6 +103,16 @@ struct LostOverlay: View {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 48))
                 Text("Sin señal").font(.system(.largeTitle, design: .serif).weight(.semibold))
                 Text(reason).multilineTextAlignment(.center)
+                if sounding {
+                    Button(action: onSilence) {
+                        Label("Silenciar alarma", systemImage: "bell.slash.fill")
+                            .font(.headline)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                            .background(.white.opacity(0.2), in: Capsule())
+                    }
+                    .padding(.top, 12)
+                }
             }
             .foregroundStyle(.white)
             .padding(32)
@@ -116,7 +126,8 @@ struct RemoteVideo: UIViewRepresentable {
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
         let view = RTCMTLVideoView()
-        view.videoContentMode = .scaleAspectFit
+        view.videoContentMode = .scaleAspectFill  // toda la pantalla, sin franjas
+        view.clipsToBounds = true
         track.add(view)
         context.coordinator.track = track
         return view

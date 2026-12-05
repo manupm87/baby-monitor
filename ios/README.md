@@ -13,10 +13,13 @@ pantalla y reconexión sola; modo noche (exposición larga y más brillo en la
 cámara, pedido desde cualquier lado); y la cámara puede ir a segundo plano o
 bloquearse: sigue el sonido, sin imagen (iOS no deja usar la cámara entonces),
 y el espectador lo dice sin dar la alarma. Una llamada que se queda el
-micrófono de la cámara sí da "Sin señal".
+micrófono de la cámara sí da "Sin señal". El espectador sigue oyendo con la
+pantalla bloqueada; si pierde la señal suena el timbre de la web (con
+"Silenciar alarma") y, si no está a la vista, manda una notificación. Si iOS lo
+suspende o lo cierra, una notificación programada que se va aplazando salta
+sola a los 30 s.
 
-Falta: alarma sonora y segundo plano del espectador, barras de sonido, brillo
-del espectador, aviso de caducidad. Falta probarlo todo en dos dispositivos
+Falta: barras de sonido, brillo del espectador, aviso de caducidad. Falta probarlo todo en dos dispositivos
 de verdad.
 
 ## Instalar en un iPhone (cuenta gratuita)

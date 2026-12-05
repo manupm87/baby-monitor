@@ -16,6 +16,12 @@ final class ViewerController {
     /// Se pidió el modo noche y a los 6 s la cámara no lo ha aplicado.
     private(set) var nightUnsupported = false
     private var nightRequest: (on: Bool, at: Date)?
+    /// Suena la alarma (hay pérdida y no se ha silenciado este motivo).
+    private(set) var alarmSounding = false
+    private var latch = AlarmLatch()
+    private var currentLoss: SignalWatch.Loss?
+    let audio = ViewerAudio()
+    private let notifier = SignalNotifier()
     static let nightAnswerTimeout: TimeInterval = 6
 
     static let searchHint: TimeInterval = 30
@@ -47,6 +53,8 @@ final class ViewerController {
     func start() {
         guard !running else { return }
         running = true
+        audio.start()
+        notifier.requestPermission()
         finder.onFound = { [weak self] endpoint in self?.connect(to: endpoint) }
         finder.onProblem = { [weak self] problem in
             switch problem {
@@ -76,6 +84,17 @@ final class ViewerController {
         ticker = nil
         finder.stop()
         teardown(sayingBye: true)
+        audio.stop()
+        notifier.stop()
+        alarmSounding = false
+        latch = AlarmLatch()
+        currentLoss = nil
+    }
+
+    /// Calla la alarma del motivo actual; otro motivo la vuelve a hacer sonar.
+    func silenceAlarm() {
+        latch.silence()
+        refresh()
     }
 
     private func search() {
@@ -164,7 +183,23 @@ final class ViewerController {
     }
 
     private func refresh() {
-        status = watch.status(at: Date())
+        status = watch.status(at: Date(), audioStoppedSince: audio.stoppedSince)
+        guard running else { return }
+        let loss: SignalWatch.Loss? = if case let .lost(loss) = status { loss } else { nil }
+        alarmSounding = latch.update(loss)
+        if let loss, loss != currentLoss, alarmSounding { notifier.lost(Self.text(for: loss)) }
+        currentLoss = loss
+        audio.alarm(alarmSounding)
+        if case .live = status { notifier.update(live: true) } else { notifier.update(live: false) }
+    }
+
+    static func text(for loss: SignalWatch.Loss) -> String {
+        switch loss {
+        case .noBeat: "No llegan noticias de la cámara."
+        case let .cameraStopped(reason): reason.map { "La cámara ha dejado de emitir: \($0)" } ?? "La cámara ha dejado de emitir."
+        case .disconnected: "Se ha perdido la conexión con la cámara."
+        case .audioStopped: "El sonido de este móvil se ha cortado (una llamada u otra app)."
+        }
     }
 
     private func teardown(sayingBye: Bool) {

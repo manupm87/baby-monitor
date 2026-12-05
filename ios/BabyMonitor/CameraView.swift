@@ -185,6 +185,7 @@ struct CameraPreview: UIViewRepresentable {
     func makeUIView(context: Context) -> RTCCameraPreviewView {
         let view = RTCCameraPreviewView()
         view.captureSession = session
+        (view.layer as? AVCaptureVideoPreviewLayer)?.videoGravity = .resizeAspectFill  // toda la pantalla, sin franjas
         return view
     }
 

@@ -162,3 +162,31 @@ import Testing
         #expect(watch.status(at: t0) == .lost(.disconnected))
     }
 }
+
+@Suite struct AlarmTests {
+    let t0 = Date(timeIntervalSince1970: 1000)
+    let beat = Beat(streaming: true, viewers: 1, night: false)
+
+    @Test func localAudioCutIsALossAfterFiveSeconds() {
+        var watch = SignalWatch()
+        watch.beat(beat, at: t0)
+        #expect(watch.status(at: t0.addingTimeInterval(4), audioStoppedSince: t0) == .live(beat))
+        #expect(watch.status(at: t0.addingTimeInterval(5), audioStoppedSince: t0) == .lost(.audioStopped))
+        // Sin latidos manda el motivo de la cámara.
+        #expect(watch.status(at: t0.addingTimeInterval(9), audioStoppedSince: t0) == .lost(.noBeat))
+        // Antes de ver la cámara no hay nada que perder.
+        #expect(SignalWatch().status(at: t0, audioStoppedSince: t0.addingTimeInterval(-60)) == .searching)
+    }
+
+    @Test func latchSilencesOnlyTheCurrentReason() {
+        var latch = AlarmLatch()
+        let s1 = latch.update(nil); #expect(!s1)
+        let s2 = latch.update(.noBeat); #expect(s2)
+        latch.silence()
+        let s3 = latch.update(.noBeat); #expect(!s3)
+        let s4 = latch.update(.disconnected); #expect(s4)  // otro motivo: vuelve a sonar
+        latch.silence()
+        let s5 = latch.update(nil); #expect(!s5)
+        let s6 = latch.update(.disconnected); #expect(s6)  // otro episodio
+    }
+}

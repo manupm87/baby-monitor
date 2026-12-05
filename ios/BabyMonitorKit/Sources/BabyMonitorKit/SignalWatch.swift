@@ -10,6 +10,8 @@ public struct SignalWatch: Sendable {
         case noBeat
         case cameraStopped(reason: String?)
         case disconnected
+        /// El sonido de este dispositivo lleva 5 s cortado (una llamada, Siri, otra app).
+        case audioStopped
     }
 
     public enum Status: Equatable, Sendable {
@@ -37,12 +39,46 @@ public struct SignalWatch: Sendable {
         lastBeatAt = nil
     }
 
-    public func status(at now: Date) -> Status {
+    /// Cuánto puede estar cortado el sonido de este dispositivo antes de dar la señal por perdida.
+    public static let audioTimeout: TimeInterval = 5
+
+    /// - Parameter audioStoppedSince: desde cuándo está cortado el sonido de este dispositivo, si lo está.
+    public func status(at now: Date, audioStoppedSince: Date? = nil) -> Status {
+        let status = signalStatus(at: now)
+        if case .live = status, let since = audioStoppedSince, now.timeIntervalSince(since) >= Self.audioTimeout {
+            return .lost(.audioStopped)
+        }
+        return status
+    }
+
+    private func signalStatus(at now: Date) -> Status {
         guard let beat = lastBeat, let at = lastBeatAt else {
             return everConnected ? .lost(.disconnected) : .searching
         }
         if now.timeIntervalSince(at) > Self.beatTimeout { return .lost(.noBeat) }
         if !beat.streaming { return .lost(.cameraStopped(reason: beat.reason)) }
         return .live(beat)
+    }
+}
+
+/// La alarma de un episodio de "Sin señal". Cada motivo nuevo (también dentro del mismo episodio)
+/// vuelve a sonar aunque se hubiera silenciado el anterior. "Silenciar alarma" calla solo el actual.
+public struct AlarmLatch: Sendable {
+    private var loss: SignalWatch.Loss?
+    public private(set) var silenced = false
+
+    public init() {}
+
+    /// La pérdida actual, o nil si hay señal. Devuelve si la alarma debe sonar.
+    public mutating func update(_ loss: SignalWatch.Loss?) -> Bool {
+        if loss != self.loss {
+            self.loss = loss
+            silenced = false
+        }
+        return loss != nil && !silenced
+    }
+
+    public mutating func silence() {
+        silenced = true
     }
 }
