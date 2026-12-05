@@ -40,6 +40,9 @@ enum RTC {
         return config
     }
 
+    /// Tope de vídeo: 1080p limpio, también con el ruido de la poca luz.
+    static let maxVideoBitrate = 6_000_000
+
     static let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
     /// El micrófono de la cámara sin supresión de ruido: los sonidos flojos de la habitación
@@ -93,12 +96,26 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         }
     }
 
+    /// En la wifi de casa sobra ancho de banda: mucha más tasa de la que WebRTC supone, y si aún así
+    /// falta, que baje fotogramas antes que resolución (una imagen oscura y pequeña es puro ruido).
+    private func tuneVideoSender() {
+        for sender in connection.senders where sender.track?.kind == kRTCMediaStreamTrackKindVideo {
+            let parameters = sender.parameters
+            for encoding in parameters.encodings {
+                encoding.maxBitrateBps = NSNumber(value: RTC.maxVideoBitrate)
+            }
+            parameters.degradationPreference = NSNumber(value: RTCDegradationPreference.maintainResolution.rawValue)
+            sender.parameters = parameters
+        }
+    }
+
     func makeOffer() {
         connection.offer(for: RTC.constraints) { [weak self] description, error in
             guard let self else { return }
             guard let description, error == nil else { return fail() }
             connection.setLocalDescription(description) { error in
                 guard error == nil else { return self.fail() }
+                self.tuneVideoSender()
                 DispatchQueue.main.async { self.channel.send(.offer(sdp: description.sdp)) }
             }
         }

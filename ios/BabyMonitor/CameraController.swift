@@ -146,6 +146,8 @@ final class CameraController {
         }
         capture = .starting
         nightApplied = false
+        let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+        Self.log.info("Formato: \(size.width, privacy: .public)×\(size.height, privacy: .public), binned \(format.isVideoBinned, privacy: .public), ISO máx \(format.maxISO, privacy: .public)")
         capturer.startCapture(with: device, format: format, fps: 30) { [weak self] error in
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -206,17 +208,25 @@ final class CameraController {
         }
     }
 
-    /// El formato más cercano a 1280×720 que llegue a 30 fps.
+    /// 1920×1080 a 30 fps, de preferencia "binned" (junta píxeles vecinos: mucha más luz por píxel,
+    /// lo que más se nota a oscuras). Si no hay, el más cercano a ese tamaño.
     private static func bestFormat(for device: AVCaptureDevice) -> AVCaptureDevice.Format? {
         let formats = RTCCameraVideoCapturer.supportedFormats(for: device).filter { format in
             format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 }
         }
-        return formats.min { distance($0) < distance($1) }
+        // "binned" solo cuenta desde 720p: nunca a cambio de una imagen diminuta.
+        func binned(_ format: AVCaptureDevice.Format) -> Bool {
+            format.isVideoBinned && CMVideoFormatDescriptionGetDimensions(format.formatDescription).height >= 720
+        }
+        return formats.min { a, b in
+            if binned(a) != binned(b) { return binned(a) }
+            return distance(a) < distance(b)
+        }
     }
 
     private static func distance(_ format: AVCaptureDevice.Format) -> Int {
         let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-        return abs(Int(size.width) * Int(size.height) - 1280 * 720)
+        return abs(Int(size.width) * Int(size.height) - 1920 * 1080)
     }
 
     /// Si la captura se interrumpe (llamada, otra app con la cámara, multitarea) o falla, se dice

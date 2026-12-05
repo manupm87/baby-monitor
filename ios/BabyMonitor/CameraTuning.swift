@@ -4,7 +4,7 @@ import WebRTC
 /// Modo noche: cada fotograma recibe más luz.
 /// - La exposición automática puede alargarse hasta 1/5 s (5 fotogramas por segundo con poca luz;
 ///   con luz sigue hasta 15).
-/// - Se sube el objetivo de exposición (+1,5 EV, o lo que admita la cámara).
+/// - Se sube el objetivo de exposición (+2 EV, o lo que admita la cámara).
 /// - El realce de poca luz del sistema, en las cámaras que lo tienen.
 /// No es visión nocturna: sin nada de luz, no se ve.
 enum NightMode {
@@ -30,7 +30,7 @@ enum NightMode {
             if device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
             }
-            device.setExposureTargetBias(min(1.5, device.maxExposureTargetBias))
+            device.setExposureTargetBias(min(2, device.maxExposureTargetBias))
         } else {
             let normal = CMTime(value: 1, timescale: CMTimeScale(min(30, fastestRate)))
             device.activeVideoMinFrameDuration = normal
