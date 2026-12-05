@@ -12,6 +12,13 @@ struct ViewerView: View {
             if let track = controller.videoTrack {
                 RemoteVideo(track: track).ignoresSafeArea()
             }
+            // Sin imagen, el último fotograma se queda congelado: que no parezca en directo.
+            if case let .live(beat) = controller.status, !beat.video {
+                Color.black.opacity(0.75).ignoresSafeArea()
+                Image(systemName: "speaker.wave.2.fill")
+                    .font(.system(size: 56))
+                    .foregroundStyle(Palette.foreground.opacity(0.7))
+            }
             if case let .lost(loss) = controller.status {
                 LostOverlay(reason: Self.text(for: loss))
             }
@@ -40,7 +47,7 @@ struct ViewerView: View {
                         .background(Palette.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
                 }
                 Spacer()
-                if case let .live(beat) = controller.status {
+                if case let .live(beat) = controller.status, beat.video {
                     nightControls(beat)
                 }
             }
