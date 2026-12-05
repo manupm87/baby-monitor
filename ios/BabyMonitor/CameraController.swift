@@ -197,7 +197,7 @@ final class CameraController {
             Self.log.info("La captura funciona aunque constaba parada: se corrige")
             capture = .running
             applyNight()
-        case .stopped where !working && UIApplication.shared.applicationState == .active:
+        case .stopped where !working && UIApplication.shared.applicationState == .active && Self.cameraUsable:
             Self.log.info("Captura parada en primer plano: se vuelve a abrir")
             startCapture()
         case .running where !working && UIApplication.shared.applicationState == .active:
@@ -206,6 +206,11 @@ final class CameraController {
         default:
             break
         }
+    }
+
+    /// Hay cámara y permiso para usarla: si no, reintentar no sirve de nada.
+    private static var cameraUsable: Bool {
+        AVCaptureDevice.authorizationStatus(for: .video) == .authorized && !RTCCameraVideoCapturer.captureDevices().isEmpty
     }
 
     /// 1920×1080 a 30 fps, de preferencia "binned" (junta píxeles vecinos: mucha más luz por píxel,
