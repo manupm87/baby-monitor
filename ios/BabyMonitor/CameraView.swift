@@ -3,21 +3,20 @@ import SwiftUI
 import WebRTC
 
 struct CameraView: View {
-    let house: HouseKey
-    let onBack: () -> Void
-
     let controller: CameraController
-    @State private var showingQR = false
+    /// El enlace del QR de esta cámara.
+    let link: URL
+    @Environment(AppModel.self) private var model
+    /// El QR se ve mientras no hay espectadores, salvo que se cierre; desde el menú se vuelve a ver.
+    @State private var qrClosed = false
+    @State private var qrAsked = false
     @State private var dimmed = false
     @State private var lastTouch = Date()
 
-    private static let qrShownKey = "bm.qrVisto"
     private static let dimAfter: TimeInterval = 10
 
-    init(controller: CameraController, house: HouseKey, onBack: @escaping () -> Void) {
-        self.controller = controller
-        self.house = house
-        self.onBack = onBack
+    private var showingQR: Bool {
+        qrAsked || (!qrClosed && controller.viewers == 0)
     }
 
     var body: some View {
@@ -27,10 +26,17 @@ struct CameraView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    RoundButton(symbol: "chevron.left", action: onBack)
                     statusPill
                     Pill(text: "Espectadores: \(controller.viewers)", color: Palette.foreground)
                     Spacer()
+                    OptionsMenu {
+                        Button("Mostrar QR", systemImage: "qrcode") { showQR() }
+                        ShareLink("Compartir enlace", item: link)
+                        Button("Pegar enlace de otra cámara", systemImage: "doc.on.clipboard") { model.pasteLink() }
+                        if model.house != nil {
+                            Button("Volver a ver la cámara de antes", systemImage: "eye") { model.watchAgain() }
+                        }
+                    }
                 }
                 if let problem = controller.networkProblem ?? problemText {
                     Text(problem)
@@ -39,13 +45,21 @@ struct CameraView: View {
                         .background(Palette.alert.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
                 }
                 Spacer()
+                if showingQR {
+                    QRCard(link: link) {
+                        qrAsked = false
+                        qrClosed = true
+                        lastTouch = Date()
+                    }
+                    .frame(maxWidth: .infinity)
+                    Spacer()
+                }
                 HStack(spacing: 12) {
                     ActionButton(title: "Girar", symbol: "arrow.triangle.2.circlepath.camera") { controller.flip() }
                     ActionButton(title: "Noche", symbol: controller.nightRequested ? "moon.fill" : "moon",
                                  active: controller.nightRequested) {
                         controller.setNight(!controller.nightRequested)
                     }
-                    ActionButton(title: "Añadir", symbol: "qrcode") { showingQR = true }
                 }
                 .frame(maxWidth: .infinity)
                 Text(nightLine)
@@ -73,12 +87,10 @@ struct CameraView: View {
         }
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded { wake() })
-        .onAppear {
-            controller.start()
-            if !UserDefaults.standard.bool(forKey: Self.qrShownKey) {
-                UserDefaults.standard.set(true, forKey: Self.qrShownKey)
-                showingQR = true
-            }
+        .onAppear { controller.start() }
+        .onChange(of: controller.viewers) { _, viewers in
+            // Ya hay quien mira: el QR se aparta. Si se van todos, vuelve.
+            if viewers > 0 { qrAsked = false } else { qrClosed = false }
         }
         .onDisappear {
             controller.stop()
@@ -94,10 +106,12 @@ struct CameraView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingQR, onDismiss: { lastTouch = Date() }) {
-            AddViewerSheet(link: PairingLink.url(for: house))
-                .presentationDetents([.large])
-        }
+    }
+
+    private func showQR() {
+        wake()
+        qrClosed = false
+        qrAsked = true
     }
 
     private func wake() {
@@ -110,7 +124,7 @@ struct CameraView: View {
 
     private var problemText: String? {
         if controller.microphoneInterrupted { return "Una llamada u otra app tiene el micrófono: los espectadores no oyen nada." }
-        if case let .stopped(reason) = controller.capture { return "\(reason). Sigue el sonido, sin imagen." }
+        if case let .stopped(reason) = controller.capture { return "\(reason.hasSuffix(".") ? String(reason.dropLast()) : reason). Sigue el sonido, sin imagen." }
         return nil
     }
 
@@ -146,35 +160,36 @@ struct CameraView: View {
     }
 }
 
-struct AddViewerSheet: View {
+/// El QR de esta cámara, encima de la imagen: el otro móvil lo escanea con esta app (o con la cámara
+/// del iPhone) y pasa a mirar.
+struct QRCard: View {
     let link: URL
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 20) {
-                QRCodeView(text: link.absoluteString)
-                    .frame(maxWidth: 300)
-                Text("Escanéalo con la cámara del otro dispositivo, que tenga esta app instalada.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Palette.muted)
-                ShareLink(item: link) {
-                    Label("Compartir enlace", systemImage: "square.and.arrow.up")
-                }
-                Text("Quien tenga este enlace y esté en tu wifi puede ver y oír.")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.muted)
+        VStack(spacing: 12) {
+            HStack {
+                Text("Ver desde otro móvil").font(.headline)
                 Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark").font(.subheadline.weight(.semibold))
+                }
+                .accessibilityLabel("Ocultar QR")
             }
-            .padding()
-            .navigationTitle("Añadir espectador")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Cerrar") { dismiss() } }
+            QRCodeView(text: link.absoluteString)
+                .frame(width: 200, height: 200)
+            Text("Abre esta app en el otro móvil y apunta a este código.")
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+            Text("Quien lo escanee y esté en tu wifi puede ver y oír. Es una ayuda hecha en casa, no un dispositivo de seguridad certificado.")
+                .font(.caption)
+                .foregroundStyle(Palette.muted)
+                .multilineTextAlignment(.center)
         }
-        .task {
-            try? await Task.sleep(for: .seconds(60))
-            dismiss()
-        }
+        .foregroundStyle(Palette.foreground)
+        .padding(18)
+        .frame(maxWidth: 320)
+        .background(Palette.surface.opacity(0.94), in: RoundedRectangle(cornerRadius: 20))
     }
 }
 

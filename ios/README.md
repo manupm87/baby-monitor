@@ -6,6 +6,19 @@ viajan por WebRTC directamente entre los dispositivos. No habla con la web.
 Diseño: `docs/superpowers/specs/2026-12-05-app-nativa-design.md`. Protocolo
 (el contrato con la futura app de Android): `docs/protocolo.md`.
 
+## Cómo se usa
+
+Sin pantalla de inicio: la app abre en el último modo usado y, la primera
+vez, en cámara con su QR a la vista. Para mirar, abre la app en otro móvil y
+apunta su cámara a ese QR: al verlo, pasa sola a espectador de esa cámara
+(también vale escanearlo con la cámara del iPhone). Una cámara con
+espectadores conectados no hace caso a los QR. El menú `•••` de arriba a la
+derecha tiene lo demás: mostrar o compartir el QR, pegar un enlace (para
+probar), volver a ver la cámara de antes, usar el móvil como cámara u olvidar
+la cámara que mira. Cada móvil guarda su propia clave de cámara aparte de la
+de la cámara que mira, así que pasar de espectador a cámara nunca emite con
+el QR de otro.
+
 ## Estado
 
 Hace: cámara → espectador con vídeo, sonido, QR, latidos, "Sin señal" en

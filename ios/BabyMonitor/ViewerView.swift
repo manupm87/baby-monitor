@@ -1,10 +1,11 @@
 import BabyMonitorKit
+import os
 import SwiftUI
 import WebRTC
 
 struct ViewerView: View {
     let controller: ViewerController
-    let onBack: () -> Void
+    @Environment(AppModel.self) private var model
     /// En segundo plano no se pinta el vídeo (el sonido sigue): iOS no deja usar la GPU entonces.
     @Environment(\.scenePhase) private var scenePhase
 
@@ -30,12 +31,16 @@ struct ViewerView: View {
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    RoundButton(symbol: "chevron.left", action: onBack)
                     statusPill
                     if case .live = controller.status {
                         Pill(text: "Solo red local", color: Palette.ok)
                     }
                     Spacer()
+                    OptionsMenu {
+                        Button("Usar este móvil como cámara", systemImage: "video") { model.useAsCamera() }
+                        Button("Pegar enlace de otra cámara", systemImage: "doc.on.clipboard") { model.pasteLink() }
+                        Button("Olvidar esta cámara", systemImage: "xmark.circle", role: .destructive) { model.unpair() }
+                    }
                 }
                 if let problem = controller.versionMismatch
                     ? "La cámara tiene otra versión de la app. Actualízala en los dos dispositivos."
@@ -126,6 +131,7 @@ struct RemoteVideo: UIViewRepresentable {
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
         let view = RTCMTLVideoView()
+        view.delegate = context.coordinator
         view.videoContentMode = .scaleAspectFill  // toda la pantalla, sin franjas
         view.clipsToBounds = true
         track.add(view)
@@ -146,7 +152,13 @@ struct RemoteVideo: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator {
+    final class Coordinator: NSObject, RTCVideoViewDelegate {
         var track: RTCVideoTrack?
+
+        func videoView(_ videoView: RTCVideoRenderer, didChangeVideoSize size: CGSize) {
+            RemoteVideo.log.info("Tamaño del vídeo: \(Int(size.width), privacy: .public)×\(Int(size.height), privacy: .public)")
+        }
     }
+
+    static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "video")
 }

@@ -16,22 +16,6 @@ struct Pill: View {
     }
 }
 
-struct RoundButton: View {
-    let symbol: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.headline)
-                .foregroundStyle(Palette.foreground)
-                .frame(width: 40, height: 40)
-                .background(.black.opacity(0.55), in: Circle())
-        }
-        .accessibilityLabel("Volver")
-    }
-}
-
 struct ActionButton: View {
     let title: String
     let symbol: String

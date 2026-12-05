@@ -25,6 +25,8 @@ final class CameraController {
     private(set) var position: AVCaptureDevice.Position = .back
     /// Un problema de la red o del anuncio, para el aviso bajo las píldoras.
     private(set) var networkProblem: String?
+    /// La cámara ha visto el QR de otra cámara (sin espectadores propios): este móvil pasa a mirarla.
+    var onScannedKey: ((HouseKey) -> Void)?
 
     let capturer: RTCCameraVideoCapturer
     private let house: HouseKey
@@ -38,6 +40,8 @@ final class CameraController {
     private var running = false
     private var device: AVCaptureDevice?
     private let keepAlive = BackgroundKeepAlive()
+    private let scanner = AVCaptureMetadataOutput()
+    private let scanDelegate = ScanDelegate()
     private static let nightKey = "bm.noche"
     private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "camara")
 
@@ -100,6 +104,8 @@ final class CameraController {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         keepAlive.stop()
+        scanDelegate.onCode = nil
+        capturer.captureSession.removeOutput(scanner)
         capturer.stopCapture()
         device = nil
         nightApplied = false
@@ -150,10 +156,32 @@ final class CameraController {
                     self.device = device
                     self.capture = .running
                     self.applyNight()
+                    self.startScanning()
                 }
                 self.sendBeats()
             }
         }
+    }
+
+    /// Busca QR en la misma captura que se emite (no abre la cámara otra vez). Solo se usa sin
+    /// espectadores: una cámara que vigila no cambia de modo porque pase un QR por delante.
+    private func startScanning() {
+        let session = capturer.captureSession
+        if !session.outputs.contains(scanner) {
+            session.beginConfiguration()
+            if session.canAddOutput(scanner) { session.addOutput(scanner) }
+            session.commitConfiguration()
+        }
+        guard scanner.availableMetadataObjectTypes.contains(.qr) else { return }
+        scanner.metadataObjectTypes = [.qr]
+        scanDelegate.onCode = { [weak self] code in
+            MainActor.assumeIsolated {
+                guard let self, self.running, self.viewers == 0, let key = PairingLink.key(from: code), key != self.house else { return }
+                Self.log.info("QR de otra cámara: pasa a espectador")
+                self.onScannedKey?(key)
+            }
+        }
+        scanner.setMetadataObjectsDelegate(scanDelegate, queue: .main)
     }
 
     /// Las notificaciones de la captura pueden llegar en otro orden (al desbloquear llegan casi a la
@@ -332,6 +360,18 @@ final class CameraController {
         )
         for viewer in peers.values where viewer.link != nil {
             viewer.channel.send(.beat(beat))
+        }
+    }
+}
+
+/// Recibe los QR que ve la cámara (en el hilo principal).
+private final class ScanDelegate: NSObject, AVCaptureMetadataOutputObjectsDelegate {
+    var onCode: ((String) -> Void)?
+
+    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject],
+                        from connection: AVCaptureConnection) {
+        for case let code as AVMetadataMachineReadableCodeObject in objects {
+            if let value = code.stringValue { onCode?(value) }
         }
     }
 }

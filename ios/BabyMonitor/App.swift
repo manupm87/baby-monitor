@@ -17,20 +17,27 @@ struct BabyMonitorApp: App {
 }
 
 enum Screen {
-    case home, camera, viewer
+    case camera, viewer
 }
 
-/// Estado de la app: la clave de casa (en el llavero), la pantalla y su controlador.
+/// Estado de la app. Sin pantalla de inicio: abre en el último modo usado, y la primera vez en cámara
+/// con su QR a la vista. Una cámara sin espectadores que ve el QR de otra cámara pasa a mirarla.
 @Observable @MainActor
 final class AppModel {
+    /// La clave del QR de este dispositivo como cámara.
+    let cameraKey: HouseKey
+    /// La clave de la cámara que mira como espectador.
     private(set) var house: HouseKey?
-    private(set) var screen: Screen = .home
+    private(set) var screen: Screen
     private(set) var camera: CameraController?
     private(set) var viewer: ViewerController?
-    /// Un enlace que no vale o que no se puede usar ahora, para decirlo en el inicio.
-    var linkProblem: String?
-    /// Un enlace de otra casa que espera confirmación antes de sustituir el emparejamiento.
+    /// Un aviso breve arriba (un enlace que no vale, el portapapeles vacío…).
+    private(set) var notice: String?
+    /// Un enlace que espera confirmación: cambiaría de cámara o dejaría sin cámara a sus espectadores.
     var pendingKey: HouseKey?
+
+    private static let modeKey = "bm.modo"
+    private var noticeTask: Task<Void, Never>?
 
     /// Identificador de este dispositivo, el mismo en cada conexión.
     let deviceID: String = {
@@ -42,73 +49,119 @@ final class AppModel {
     }()
 
     init() {
-        house = Keychain.loadHouseKey()
+        let watched = Keychain.loadHouseKey(.watched)
+        house = watched
+        if let key = Keychain.loadHouseKey(.camera) {
+            cameraKey = key
+        } else {
+            // Hasta ahora había una sola clave: si este móvil ya era cámara, conserva su QR.
+            let key = UserDefaults.standard.string(forKey: Self.modeKey) == nil ? watched ?? .random() : .random()
+            Keychain.saveHouseKey(key, .camera)
+            cameraKey = key
+        }
+        screen = UserDefaults.standard.string(forKey: Self.modeKey) == "espectador" && watched != nil ? .viewer : .camera
+        start()
     }
 
-    /// Un enlace `babymonitor://casa#…` de fuera (cámara del sistema, un mensaje, otra app).
-    /// Nunca sustituye en silencio el emparejamiento que ya hay, y en modo cámara no se usa.
+    /// Un enlace `babymonitor://casa#…`: de la cámara del sistema, de un mensaje o pegado.
     func open(_ url: URL) {
-        guard let key = PairingLink.key(from: url) else {
-            linkProblem = "Ese enlace no es de una cámara del monitor."
+        open(text: url.absoluteString)
+    }
+
+    func open(text: String) {
+        guard let key = PairingLink.key(from: text) else {
+            show("Ese enlace no es de una cámara del monitor.")
             return
         }
-        guard screen != .camera else {
-            linkProblem = "Este dispositivo está en modo cámara: el enlace no se ha usado."
+        guard key != cameraKey else {
+            show("Ese es el QR de este mismo móvil.")
             return
         }
-        if let house, house != key {
+        switch screen {
+        case .camera where (camera?.viewers ?? 0) > 0:
             pendingKey = key
+        case .viewer where house != nil && house != key:
+            pendingKey = key
+        default:
+            watch(key)
+        }
+    }
+
+    func pasteLink() {
+        guard let text = UIPasteboard.general.string else {
+            show("No hay ningún enlace copiado.")
             return
         }
-        pair(with: key)
-        openViewer()
+        open(text: text)
     }
 
     func confirmPendingKey() {
         guard let key = pendingKey else { return }
         pendingKey = nil
-        goHome()
-        pair(with: key)
-        openViewer()
+        watch(key)
     }
 
-    func pair(with key: HouseKey) {
-        Keychain.saveHouseKey(key)
+    /// Mirar la cámara de esa clave: este dispositivo pasa a espectador.
+    func watch(_ key: HouseKey) {
+        Keychain.saveHouseKey(key, .watched)
         house = key
-        linkProblem = nil
+        switchTo(.viewer)
     }
 
-    func openCamera() {
-        guard screen == .home else { return }
-        let key: HouseKey
-        if let house {
-            key = house
-        } else {
-            key = HouseKey.random()
-            pair(with: key)
+    /// Volver a mirar la última cámara vinculada (sin escanear de nuevo).
+    func watchAgain() {
+        guard house != nil else { return }
+        if (camera?.viewers ?? 0) > 0, let house {
+            pendingKey = house
+            return
         }
-        camera = CameraController(house: key, deviceID: deviceID)
-        screen = .camera
+        switchTo(.viewer)
     }
 
-    func openViewer() {
-        guard let house, screen != .viewer else { return }
-        viewer = ViewerController(house: house, deviceID: deviceID)
-        screen = .viewer
+    func useAsCamera() {
+        switchTo(.camera)
     }
 
-    func goHome() {
+    /// Olvida la cámara que mira y vuelve a ser cámara.
+    func unpair() {
+        Keychain.deleteHouseKey(.watched)
+        house = nil
+        switchTo(.camera)
+    }
+
+    private func switchTo(_ screen: Screen) {
         camera?.stop()
         viewer?.stop()
         camera = nil
         viewer = nil
-        screen = .home
+        self.screen = screen
+        UserDefaults.standard.set(screen == .viewer ? "espectador" : "camara", forKey: Self.modeKey)
+        start()
     }
 
-    func unpair() {
-        goHome()
-        Keychain.deleteHouseKey()
-        house = nil
+    private func start() {
+        switch screen {
+        case .viewer:
+            guard let house else { return switchTo(.camera) }
+            viewer = ViewerController(house: house, deviceID: deviceID)
+        case .camera:
+            let camera = CameraController(house: cameraKey, deviceID: deviceID)
+            camera.onScannedKey = { [weak self] key in
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                self?.watch(key)
+            }
+            self.camera = camera
+        }
+    }
+
+    private func show(_ text: String) {
+        notice = text
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
     }
 }
 
@@ -116,25 +169,54 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             Palette.background.ignoresSafeArea()
-            if model.screen == .camera, let camera = model.camera, let house = model.house {
-                CameraView(controller: camera, house: house) { model.goHome() }
-            } else if model.screen == .viewer, let viewer = model.viewer {
-                ViewerView(controller: viewer) { model.goHome() }
-            } else {
-                HomeView()
+            if model.screen == .camera, let camera = model.camera {
+                CameraView(controller: camera, link: PairingLink.url(for: model.cameraKey))
+                    .id(ObjectIdentifier(camera))
+            } else if let viewer = model.viewer {
+                ViewerView(controller: viewer)
+                    .id(ObjectIdentifier(viewer))
+            }
+            if let notice = model.notice {
+                Text(notice)
+                    .font(.subheadline)
+                    .padding(12)
+                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.top, 70)
+                    .transition(.opacity)
             }
         }
-        .alert("¿Cambiar de cámara?", isPresented: Binding(
+        .animation(.default, value: model.notice)
+        .alert(model.screen == .camera ? "¿Dejar de ser cámara?" : "¿Cambiar de cámara?", isPresented: Binding(
             get: { model.pendingKey != nil },
             set: { if !$0 { model.pendingKey = nil } }
         )) {
-            Button("Cambiar", role: .destructive) { model.confirmPendingKey() }
+            Button(model.screen == .camera ? "Ver la otra cámara" : "Cambiar", role: .destructive) { model.confirmPendingKey() }
             Button("Cancelar", role: .cancel) { model.pendingKey = nil }
         } message: {
-            Text("Este enlace es de otra cámara. Si cambias, este dispositivo deja de ver la cámara de ahora.")
+            Text(model.screen == .camera
+                 ? "Este móvil tiene espectadores conectados. Si pasas a ver la otra cámara, se quedan sin imagen ni sonido."
+                 : "Este enlace es de otra cámara. Si cambias, este dispositivo deja de ver la cámara de ahora.")
         }
+    }
+}
+
+/// El menú discreto de arriba a la derecha: cambiar de modo, pegar un enlace…
+struct OptionsMenu<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Menu {
+            content
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.headline)
+                .foregroundStyle(Palette.foreground)
+                .frame(width: 40, height: 40)
+                .background(.black.opacity(0.55), in: Circle())
+        }
+        .accessibilityLabel("Opciones")
     }
 }
 

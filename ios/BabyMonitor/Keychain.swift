@@ -2,21 +2,27 @@ import BabyMonitorKit
 import Foundation
 import Security
 
-/// La clave de casa en el llavero, solo en este dispositivo (no viaja a iCloud ni a copias de otro iPhone).
+/// Las claves en el llavero, solo en este dispositivo (no viajan a iCloud ni a copias de otro iPhone).
 enum Keychain {
     private static let service = "com.manupm87.babymonitor"
-    private static let account = "casa"
 
-    private static var query: [String: Any] {
+    /// Cada dispositivo tiene su clave de cámara (la de su QR) y la de la cámara que mira como espectador.
+    /// Separadas, un móvil que pasa de espectador a cámara nunca emite con el QR de otra cámara.
+    enum Slot: String {
+        case camera = "camara"
+        case watched = "casa"
+    }
+
+    private static func query(_ slot: Slot) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: slot.rawValue,
         ]
     }
 
-    static func loadHouseKey() -> HouseKey? {
-        var request = query
+    static func loadHouseKey(_ slot: Slot) -> HouseKey? {
+        var request = query(slot)
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -26,16 +32,16 @@ enum Keychain {
         return HouseKey(data: data)
     }
 
-    static func saveHouseKey(_ key: HouseKey) {
-        SecItemDelete(query as CFDictionary)
-        var item = query
+    static func saveHouseKey(_ key: HouseKey, _ slot: Slot) {
+        SecItemDelete(query(slot) as CFDictionary)
+        var item = query(slot)
         item[kSecValueData as String] = key.data
         // Disponible tras el primer desbloqueo: la cámara puede volver a abrirse con el móvil bloqueado.
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
     }
 
-    static func deleteHouseKey() {
-        SecItemDelete(query as CFDictionary)
+    static func deleteHouseKey(_ slot: Slot) {
+        SecItemDelete(query(slot) as CFDictionary)
     }
 }
