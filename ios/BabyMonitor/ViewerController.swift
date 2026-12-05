@@ -47,7 +47,6 @@ final class ViewerController {
     func start() {
         guard !running else { return }
         running = true
-        _ = RTC.factory  // fija la sesión de audio antes de la primera conexión
         finder.onFound = { [weak self] endpoint in self?.connect(to: endpoint) }
         finder.onProblem = { [weak self] problem in
             switch problem {
@@ -117,7 +116,7 @@ final class ViewerController {
             if versionMismatch { channel?.close() }
         case let .offer(sdp):
             link?.close()
-            guard let channel, let link = PeerLink(channel: channel) else {
+            guard let channel, let link = PeerLink(channel: channel, factory: RTC.viewerFactory) else {
                 channel?.close()
                 return
             }

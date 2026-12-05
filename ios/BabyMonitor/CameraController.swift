@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import BabyMonitorKit
+import os
 import UIKit
 import WebRTC
 
@@ -38,6 +39,7 @@ final class CameraController {
     private var device: AVCaptureDevice?
     private let keepAlive = BackgroundKeepAlive()
     private static let nightKey = "bm.noche"
+    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "camara")
 
     /// Un espectador: su canal y, cuando ha saludado, su conexión WebRTC.
     private final class Viewer {
@@ -49,7 +51,7 @@ final class CameraController {
     init(house: HouseKey, deviceID: String) {
         self.house = house
         self.deviceID = deviceID
-        let factory = RTC.factory
+        let factory = RTC.cameraFactory
         let source = factory.videoSource()
         capturer = RTCCameraVideoCapturer(delegate: source)
         videoTrack = factory.videoTrack(with: source, trackId: "video0")
@@ -76,7 +78,10 @@ final class CameraController {
         advertiser.start()
 
         beatTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sendBeats() }
+            MainActor.assumeIsolated {
+                self?.checkCapture()
+                self?.sendBeats()
+            }
         }
     }
 
@@ -138,6 +143,7 @@ final class CameraController {
         capturer.startCapture(with: device, format: format, fps: 30) { [weak self] error in
             DispatchQueue.main.async {
                 guard let self else { return }
+                Self.log.info("Cámara abierta: \(error == nil ? "sí" : "no", privacy: .public)")
                 if let error {
                     self.capture = .stopped("No se pudo abrir la cámara: \(error.localizedDescription)")
                 } else {
@@ -147,6 +153,28 @@ final class CameraController {
                 }
                 self.sendBeats()
             }
+        }
+    }
+
+    /// Las notificaciones de la captura pueden llegar en otro orden (al desbloquear llegan casi a la
+    /// vez la vuelta al primer plano y el fin de la interrupción, y cada una vuelve a abrir la
+    /// cámara). En cada latido se mira la sesión de verdad y se corrige lo que se dice.
+    private func checkCapture() {
+        let session = capturer.captureSession
+        let working = session.isRunning && !session.isInterrupted
+        switch capture {
+        case .stopped where working && device != nil:
+            Self.log.info("La captura funciona aunque constaba parada: se corrige")
+            capture = .running
+            applyNight()
+        case .stopped where !working && UIApplication.shared.applicationState == .active:
+            Self.log.info("Captura parada en primer plano: se vuelve a abrir")
+            startCapture()
+        case .running where !working && UIApplication.shared.applicationState == .active:
+            Self.log.info("La sesión de captura se ha parado: se vuelve a abrir")
+            startCapture()
+        default:
+            break
         }
     }
 
@@ -171,6 +199,7 @@ final class CameraController {
         observers = [
             center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] note in
                 let code = note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
+                Self.log.info("Captura interrumpida (\(code ?? -1, privacy: .public))")
                 MainActor.assumeIsolated {
                     self?.capture = .stopped(Self.describe(code.flatMap(AVCaptureSession.InterruptionReason.init)))
                     self?.nightApplied = false
@@ -247,7 +276,7 @@ final class CameraController {
             guard viewer.link == nil else { return }
             // Otra versión: se le contesta con nuestro `hola` (ya enviado) y se cierra; el espectador lo dice.
             guard hello.role == .viewer, hello.version == protocolVersion,
-                  let link = PeerLink(channel: viewer.channel)
+                  let link = PeerLink(channel: viewer.channel, factory: RTC.cameraFactory)
             else {
                 viewer.channel.close(sayingBye: true)
                 return

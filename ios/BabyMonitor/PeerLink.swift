@@ -1,11 +1,12 @@
 import AVFoundation
 import BabyMonitorKit
+import os
 import WebRTC
 
 enum RTC {
-    /// Una sola fábrica para toda la app. Antes de crearla se fija la sesión de audio:
-    /// grabar y reproducir, por el altavoz (no por el auricular de las llamadas).
-    static let factory: RTCPeerConnectionFactory = {
+    /// La fábrica de la cámara. Antes de crearla se fija la sesión de audio: grabar y
+    /// reproducir, por el altavoz (no por el auricular de las llamadas).
+    static let cameraFactory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
         let audio = RTCAudioSessionConfiguration.webRTC()
         audio.category = AVAudioSession.Category.playAndRecord.rawValue
@@ -15,6 +16,16 @@ enum RTC {
         return RTCPeerConnectionFactory(
             encoderFactory: RTCDefaultVideoEncoderFactory(),
             decoderFactory: RTCDefaultVideoDecoderFactory()
+        )
+    }()
+
+    /// La fábrica del espectador: su sonido solo reproduce (`PlaybackAudioDevice`).
+    static let viewerFactory: RTCPeerConnectionFactory = {
+        RTCInitializeSSL()
+        return RTCPeerConnectionFactory(
+            encoderFactory: RTCDefaultVideoEncoderFactory(),
+            decoderFactory: RTCDefaultVideoDecoderFactory(),
+            audioDevice: PlaybackAudioDevice()
         )
     }()
 
@@ -48,6 +59,7 @@ enum RTC {
 /// Envía por el canal sus candidatos y solo acepta los del otro si son de la red local.
 /// Todo se usa desde el hilo principal; las llamadas de WebRTC se pasan a él.
 final class PeerLink: NSObject, RTCPeerConnectionDelegate {
+    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "webrtc")
     let connection: RTCPeerConnection
     private let channel: ControlChannel
     private var pendingCandidates: [RTCIceCandidate] = []
@@ -61,9 +73,9 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     /// Candidatos descartados por no ser de la red local (para el diagnóstico).
     private(set) var rejectedCandidates = 0
 
-    init?(channel: ControlChannel) {
+    init?(channel: ControlChannel, factory: RTCPeerConnectionFactory) {
         self.channel = channel
-        let placeholder = RTC.factory.peerConnection(with: RTC.configuration(), constraints: RTC.constraints, delegate: nil)
+        let placeholder = factory.peerConnection(with: RTC.configuration(), constraints: RTC.constraints, delegate: nil)
         guard let placeholder else { return nil }
         connection = placeholder
         super.init()
@@ -102,6 +114,7 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     }
 
     private func fail() {
+        Self.log.error("Falla la negociación")
         DispatchQueue.main.async { [weak self] in
             guard let self, !closed else { return }
             onFailure?()
@@ -178,10 +191,12 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     }
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {
+        Self.log.info("ICE: \(newState.rawValue, privacy: .public)")
         DispatchQueue.main.async { [weak self] in self?.onIceState?(newState) }
     }
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didStartReceivingOn transceiver: RTCRtpTransceiver) {
+        Self.log.info("Empieza a llegar \(transceiver.mediaType == .video ? "vídeo" : "sonido", privacy: .public)")
         guard transceiver.mediaType == .video, let track = transceiver.receiver.track as? RTCVideoTrack else { return }
         DispatchQueue.main.async { [weak self] in self?.onRemoteVideo?(track) }
     }
