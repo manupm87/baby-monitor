@@ -27,7 +27,6 @@ struct CameraView: View {
                     Pill(text: "Espectadores: \(controller.viewers)", color: Palette.foreground)
                     Spacer()
                     OptionsMenu {
-                        Button("Mostrar QR", systemImage: "qrcode") { showQR() }
                         ShareLink("Compartir enlace", item: link)
                         Button("Pegar enlace de otra cámara", systemImage: "doc.on.clipboard") { model.pasteLink() }
                         if model.house != nil {
@@ -47,6 +46,9 @@ struct CameraView: View {
                     ActionButton(title: "Noche", symbol: controller.nightRequested ? "moon.fill" : "moon",
                                  active: controller.nightRequested) {
                         controller.setNight(!controller.nightRequested)
+                    }
+                    ActionButton(title: "Emparejar", symbol: "qrcode", active: showingQR) {
+                        if showingQR { showingQR = false } else { showQR() }
                     }
                 }
                 .frame(maxWidth: .infinity)
