@@ -35,6 +35,7 @@ struct RoundButton: View {
 struct ActionButton: View {
     let title: String
     let symbol: String
+    var active = false
     let action: () -> Void
 
     var body: some View {
@@ -43,9 +44,11 @@ struct ActionButton: View {
                 Image(systemName: symbol).font(.title2)
                 Text(title).font(.footnote.weight(.medium))
             }
-            .foregroundStyle(Palette.foreground)
+            .foregroundStyle(active ? Color(red: 0x2b / 255, green: 0x1a / 255, blue: 0x04 / 255) : Palette.foreground)
             .frame(width: 88, height: 70)
-            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16))
+            .background(active ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(.black.opacity(0.55)),
+                        in: RoundedRectangle(cornerRadius: 16))
         }
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

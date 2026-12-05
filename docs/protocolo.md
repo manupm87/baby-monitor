@@ -64,8 +64,8 @@ falta o tiene otro tipo hace que se ignore ese mensaje.
 | `oferta` | cámara | `sdp` | Oferta WebRTC, tras recibir el `hola` del espectador. |
 | `respuesta` | espectador | `sdp` | Respuesta WebRTC. |
 | `candidato` | los dos | `sdp` (línea `candidate:…`), `mid` (texto, opcional), `linea` (entero) | Candidato ICE. |
-| `latido` | cámara, cada 2 s | `emitiendo` (bool), `espectadores` (entero), `noche` (bool, lo aplicado), `motivo` (texto, opcional) | Estado de la cámara. |
-| `noche` | los dos | `on` (bool) | Pedir el modo noche. La cámara contesta con un `latido`. |
+| `latido` | cámara, cada 2 s | `emitiendo` (bool: llega sonido), `imagen` (bool, opcional, `true` si falta: llega imagen), `espectadores` (entero), `noche` (bool, lo aplicado), `motivo` (texto, opcional) | Estado de la cámara. Sin imagen pero emitiendo (app en segundo plano, cámara ocupada): el espectador oye y lo dice, sin alarma. |
+| `noche` | espectador | `on` (bool) | Pedir el modo noche; gana la última petición, también la de la propia cámara. La cámara contesta con un `latido`. Si a los 6 s `noche` no coincide, el espectador dice que la cámara no lo admite. |
 | `adios` | los dos | — | Se va a propósito. |
 
 ## WebRTC
@@ -81,5 +81,6 @@ falta o tiene otro tipo hace que se ignore ese mensaje.
 ## Señal
 
 - El espectador da la señal por perdida si pasan 8 s sin `latido`, si
-  `emitiendo` es falso, o si se cierra el canal. Entonces cierra lo que tenga
-  y vuelve a buscar.
+  `emitiendo` es falso (no hay micrófono: una llamada u otra app), o si se
+  cierra el canal. Sin latido o sin canal, además cierra lo que tenga y
+  vuelve a buscar.

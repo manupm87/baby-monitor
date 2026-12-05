@@ -13,6 +13,10 @@ final class ViewerController {
     private(set) var searchProblem: String?
     /// La otra parte tiene otra versión del protocolo.
     private(set) var versionMismatch = false
+    /// Se pidió el modo noche y a los 6 s la cámara no lo ha aplicado.
+    private(set) var nightUnsupported = false
+    private var nightRequest: (on: Bool, at: Date)?
+    static let nightAnswerTimeout: TimeInterval = 6
 
     static let searchHint: TimeInterval = 30
 
@@ -57,6 +61,13 @@ final class ViewerController {
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+    }
+
+    /// Pide a la cámara encender o apagar el modo noche; lo aplicado llega en el latido.
+    func requestNight(_ on: Bool) {
+        nightRequest = (on, Date())
+        nightUnsupported = false
+        channel?.send(.night(on: on))
     }
 
     func stop() {
@@ -123,6 +134,10 @@ final class ViewerController {
             if let link { link.addRemoteCandidate(candidate) } else { earlyCandidates.append(candidate) }
         case let .beat(beat):
             watch.beat(beat, at: Date())
+            if let request = nightRequest, beat.night == request.on {
+                nightRequest = nil
+                nightUnsupported = false
+            }
             searchingSince = nil
             searchProblem = nil
             refresh()
@@ -135,6 +150,10 @@ final class ViewerController {
 
     private func tick() {
         refresh()
+        if let request = nightRequest, Date().timeIntervalSince(request.at) > Self.nightAnswerTimeout {
+            nightRequest = nil
+            nightUnsupported = request.on
+        }
         // Sin latidos: la conexión está muerta aunque TCP no lo sepa todavía. Se corta y se busca otra vez.
         if case .lost(.noBeat) = status, channel != nil { channel?.close() }
         if watch.lastBeat == nil, let since = connectedAt, Date().timeIntervalSince(since) > Self.firstBeatTimeout {

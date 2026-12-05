@@ -8,10 +8,16 @@ Diseño: `docs/superpowers/specs/2026-12-05-app-nativa-design.md`. Protocolo
 
 ## Estado
 
-Primera prueba: cámara → espectador con vídeo, sonido, QR, latidos, "Sin
-señal" en pantalla y reconexión sola. Aún no hay alarma sonora, barras de
-sonido, modo noche, brillo ni aviso de caducidad. Falta probarla en dos
-iPhones de verdad.
+Hace: cámara → espectador con vídeo, sonido, QR, latidos, "Sin señal" en
+pantalla y reconexión sola; modo noche (exposición larga y más brillo en la
+cámara, pedido desde cualquier lado); y la cámara puede ir a segundo plano o
+bloquearse: sigue el sonido, sin imagen (iOS no deja usar la cámara entonces),
+y el espectador lo dice sin dar la alarma. Una llamada que se queda el
+micrófono de la cámara sí da "Sin señal".
+
+Falta: alarma sonora y segundo plano del espectador, barras de sonido, brillo
+del espectador, aviso de caducidad. Falta probarlo todo en dos dispositivos
+de verdad.
 
 ## Instalar en un iPhone (cuenta gratuita)
 

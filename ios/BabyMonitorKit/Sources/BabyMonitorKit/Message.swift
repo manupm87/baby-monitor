@@ -36,14 +36,18 @@ public struct Candidate: Equatable, Sendable {
 /// Lo que la cámara cuenta cada 2 s a cada espectador.
 public struct Beat: Equatable, Sendable {
     public var streaming: Bool
+    /// Emite imagen además de sonido. Falso con la app de la cámara en segundo plano o el móvil
+    /// bloqueado: iOS no deja usar la cámara entonces, pero el micrófono sigue.
+    public var video: Bool
     public var viewers: Int
     /// Modo noche aplicado de verdad, no el pedido.
     public var night: Bool
     /// Por qué no emite, si no emite.
     public var reason: String?
 
-    public init(streaming: Bool, viewers: Int, night: Bool, reason: String? = nil) {
+    public init(streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil) {
         self.streaming = streaming
+        self.video = video
         self.viewers = viewers
         self.night = night
         self.reason = reason
@@ -75,7 +79,7 @@ public enum Message: Equatable, Sendable {
             object = ["t": "candidato", "sdp": c.sdp, "linea": Int(c.sdpMLineIndex)]
             if let mid = c.sdpMid { object["mid"] = mid }
         case let .beat(b):
-            object = ["t": "latido", "emitiendo": b.streaming, "espectadores": b.viewers, "noche": b.night]
+            object = ["t": "latido", "emitiendo": b.streaming, "imagen": b.video, "espectadores": b.viewers, "noche": b.night]
             if let reason = b.reason { object["motivo"] = reason }
         case let .night(on):
             object = ["t": "noche", "on": on]
@@ -121,6 +125,7 @@ public enum Message: Equatable, Sendable {
         case "latido":
             return .beat(Beat(
                 streaming: try bool("emitiendo"),
+                video: object["imagen"] == nil ? true : try bool("imagen"),
                 viewers: try int("espectadores"),
                 night: try bool("noche"),
                 reason: object["motivo"] as? String

@@ -32,7 +32,7 @@ struct CameraView: View {
                     Pill(text: "Espectadores: \(controller.viewers)", color: Palette.foreground)
                     Spacer()
                 }
-                if let problem = controller.networkProblem ?? stoppedReason {
+                if let problem = controller.networkProblem ?? problemText {
                     Text(problem)
                         .font(.subheadline)
                         .padding(10)
@@ -41,9 +41,22 @@ struct CameraView: View {
                 Spacer()
                 HStack(spacing: 12) {
                     ActionButton(title: "Girar", symbol: "arrow.triangle.2.circlepath.camera") { controller.flip() }
+                    ActionButton(title: "Noche", symbol: controller.nightRequested ? "moon.fill" : "moon",
+                                 active: controller.nightRequested) {
+                        controller.setNight(!controller.nightRequested)
+                    }
                     ActionButton(title: "Añadir", symbol: "qrcode") { showingQR = true }
                 }
                 .frame(maxWidth: .infinity)
+                Text(nightLine)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.foreground.opacity(0.8))
+                    .frame(maxWidth: .infinity)
+                Text("Puedes bloquear este móvil o cambiar de app: sigue el sonido, sin imagen.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             }
             .padding()
 
@@ -95,22 +108,41 @@ struct CameraView: View {
         }
     }
 
-    private var stoppedReason: String? {
-        if case let .stopped(reason) = controller.capture { return reason }
+    private var problemText: String? {
+        if controller.microphoneInterrupted { return "Una llamada u otra app tiene el micrófono: los espectadores no oyen nada." }
+        if case let .stopped(reason) = controller.capture { return "\(reason). Sigue el sonido, sin imagen." }
         return nil
     }
 
-    private var statusPill: some View {
+    private var stateText: String {
+        if controller.microphoneInterrupted { return "Sin micrófono" }
         switch controller.capture {
-        case .running: Pill(text: "Emitiendo", color: Palette.ok)
-        case .starting: Pill(text: "Arrancando…", color: Palette.muted)
-        case .stopped: Pill(text: "Detenida", color: Palette.alert)
+        case .running: return "Emitiendo"
+        case .starting: return "Arrancando…"
+        case .stopped: return "Solo sonido"
         }
     }
 
+    private var statusPill: some View {
+        let color: Color = if controller.microphoneInterrupted {
+            Palette.alert
+        } else if controller.capture == .running {
+            Palette.ok
+        } else {
+            Palette.accent
+        }
+        return Pill(text: stateText, color: color)
+    }
+
+    private var nightLine: String {
+        if controller.nightRequested && !controller.nightApplied && controller.capture == .running {
+            return "Modo noche: la cámara no lo admite"
+        }
+        return controller.nightApplied ? "Modo noche: activado" : "Modo noche: desactivado"
+    }
+
     private var dimmedLine: String {
-        let state = controller.capture == .running ? "Emitiendo" : "Detenida"
-        return "\(state) · Espectadores: \(controller.viewers)"
+        "\(stateText) · Espectadores: \(controller.viewers)"
     }
 }
 

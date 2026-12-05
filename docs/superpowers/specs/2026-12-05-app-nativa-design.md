@@ -127,6 +127,13 @@ Manu apuntó la 1 por Android; es también la que recomiendo.
 - Vigila la captura: si se interrumpe (llamada, otra app con la cámara,
   Centro de Control) la vuelve a abrir sola al poder y avisa a los
   espectadores en el latido.
+- Segundo plano (pedido por Manu el 2026-12-05): con la app de la cámara en
+  segundo plano o el móvil bloqueado iOS corta la cámara, pero no el
+  micrófono. La cámara sigue emitiendo solo sonido (`imagen: false` en el
+  latido) y el espectador lo dice sin alarma. Para que siga escuchando en la
+  wifi sin espectadores conectados, reproduce silencio en bucle (modo de
+  audio en segundo plano). Si una llamada se queda el micrófono, el latido
+  dice `emitiendo: false` y el espectador da la alarma.
 - Si el iPhone se calienta (`thermalState` grave), baja resolución y
   fotogramas antes de que iOS corte la cámara, y lo dice.
 - Modo noche: menos fotogramas por segundo, exposición más larga y el realce

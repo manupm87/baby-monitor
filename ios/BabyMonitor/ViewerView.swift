@@ -33,7 +33,16 @@ struct ViewerView: View {
                         .padding(10)
                         .background(Palette.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
                 }
+                if case let .live(beat) = controller.status, !beat.video {
+                    Text(beat.reason.map { "Solo sonido: \($0.lowercased())." } ?? "Solo sonido, sin imagen.")
+                        .font(.subheadline)
+                        .padding(10)
+                        .background(Palette.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
+                }
                 Spacer()
+                if case let .live(beat) = controller.status {
+                    nightControls(beat)
+                }
             }
             .padding()
         }
@@ -45,6 +54,19 @@ struct ViewerView: View {
             controller.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
+    }
+
+    private func nightControls(_ beat: Beat) -> some View {
+        VStack(spacing: 6) {
+            ActionButton(title: "Noche", symbol: beat.night ? "moon.fill" : "moon", active: beat.night) {
+                controller.requestNight(!beat.night)
+            }
+            Text(controller.nightUnsupported ? "La cámara no admite el modo noche."
+                 : beat.night ? "Modo noche: activado" : "Modo noche: desactivado")
+                .font(.footnote)
+                .foregroundStyle(Palette.foreground.opacity(0.8))
+        }
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var statusPill: some View {

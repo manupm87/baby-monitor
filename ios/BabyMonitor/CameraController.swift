@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import BabyMonitorKit
 import UIKit
 import WebRTC
@@ -6,13 +6,20 @@ import WebRTC
 /// Modo cámara: captura, anuncio por Bonjour y una conexión WebRTC por espectador.
 @Observable @MainActor
 final class CameraController {
+    /// La imagen. El sonido va aparte (el micrófono lo lleva WebRTC) y sigue aunque la imagen pare.
     enum Capture: Equatable {
         case starting
         case running
+        /// Sin imagen: la app está en segundo plano o bloqueada, otra app tiene la cámara, calor…
         case stopped(String)
     }
 
     private(set) var capture: Capture = .starting
+    /// Una llamada u otra app se ha quedado el micrófono: no llega nada a los espectadores.
+    private(set) var microphoneInterrupted = false
+    /// Lo que se ha pedido (aquí o desde un espectador) y lo que la cámara ha aplicado de verdad.
+    private(set) var nightRequested = UserDefaults.standard.bool(forKey: CameraController.nightKey)
+    private(set) var nightApplied = false
     private(set) var viewers = 0
     private(set) var position: AVCaptureDevice.Position = .back
     /// Un problema de la red o del anuncio, para el aviso bajo las píldoras.
@@ -28,6 +35,9 @@ final class CameraController {
     private var beatTimer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var running = false
+    private var device: AVCaptureDevice?
+    private let keepAlive = BackgroundKeepAlive()
+    private static let nightKey = "bm.noche"
 
     /// Un espectador: su canal y, cuando ha saludado, su conexión WebRTC.
     private final class Viewer {
@@ -84,13 +94,33 @@ final class CameraController {
         viewers = 0
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        keepAlive.stop()
         capturer.stopCapture()
+        device = nil
+        nightApplied = false
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
     func flip() {
         position = position == .back ? .front : .back
         startCapture()
+    }
+
+    /// Gana la última pulsación, aquí o en cualquier espectador. Todos ven lo aplicado en el latido.
+    func setNight(_ on: Bool) {
+        nightRequested = on
+        UserDefaults.standard.set(on, forKey: Self.nightKey)
+        applyNight()
+        sendBeats()
+    }
+
+    private func applyNight() {
+        guard let device, capture == .running else {
+            nightApplied = false
+            return
+        }
+        let accepted = NightMode.apply(nightRequested, to: device)
+        nightApplied = accepted && nightRequested
     }
 
     // MARK: Captura
@@ -104,10 +134,17 @@ final class CameraController {
             return
         }
         capture = .starting
+        nightApplied = false
         capturer.startCapture(with: device, format: format, fps: 30) { [weak self] error in
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.capture = error.map { .stopped("No se pudo abrir la cámara: \($0.localizedDescription)") } ?? .running
+                if let error {
+                    self.capture = .stopped("No se pudo abrir la cámara: \(error.localizedDescription)")
+                } else {
+                    self.device = device
+                    self.capture = .running
+                    self.applyNight()
+                }
                 self.sendBeats()
             }
         }
@@ -132,11 +169,24 @@ final class CameraController {
         let session = capturer.captureSession
         let center = NotificationCenter.default
         observers = [
-            center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] _ in
+            center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] note in
+                let code = note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
                 MainActor.assumeIsolated {
-                    self?.capture = .stopped("Cámara interrumpida")
+                    self?.capture = .stopped(Self.describe(code.flatMap(AVCaptureSession.InterruptionReason.init)))
+                    self?.nightApplied = false
                     self?.sendBeats()
                 }
+            },
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+                let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+                MainActor.assumeIsolated {
+                    guard let self, let type else { return }
+                    self.microphoneInterrupted = type == .began
+                    self.sendBeats()
+                }
+            },
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.keepAlive.start() }
             },
             center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.startCapture() }
@@ -151,11 +201,27 @@ final class CameraController {
             center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, self.running else { return }
+                    self.keepAlive.stop()
                     self.advertiser.ensureListening()
                     if self.capture != .running { self.startCapture() }
                 }
             },
         ]
+    }
+
+    private static func describe(_ reason: AVCaptureSession.InterruptionReason?) -> String {
+        switch reason {
+        case .videoDeviceNotAvailableInBackground:
+            "La cámara está en segundo plano o bloqueada"
+        case .videoDeviceInUseByAnotherClient:
+            "Otra app está usando la cámara"
+        case .videoDeviceNotAvailableWithMultipleForegroundApps:
+            "La cámara no está sola en pantalla"
+        case .videoDeviceNotAvailableDueToSystemPressure:
+            "La cámara se ha calentado demasiado"
+        default:
+            "Cámara interrumpida"
+        }
     }
 
     // MARK: Espectadores
@@ -201,8 +267,8 @@ final class CameraController {
             viewer.link?.addRemoteCandidate(candidate)
         case .bye:
             viewer.channel.close()
-        case .night:
-            sendBeats()  // El modo noche llega en la siguiente fase; de momento se contesta con lo aplicado.
+        case let .night(on):
+            setNight(on)
         case .offer, .beat, .unknown:
             break
         }
@@ -219,8 +285,22 @@ final class CameraController {
     }
 
     private func sendBeats() {
-        let reason: String? = if case let .stopped(why) = capture { why } else { nil }
-        let beat = Beat(streaming: capture == .running, viewers: viewers, night: false, reason: reason)
+        // Sin imagen pero con micrófono, sigue emitiendo: el espectador oye y avisa de que no hay imagen.
+        // Sin micrófono, no llega nada: eso sí es dejar de emitir, y el espectador da la alarma.
+        let reason: String? = if microphoneInterrupted {
+            "Una llamada u otra app tiene el micrófono"
+        } else if case let .stopped(why) = capture {
+            why
+        } else {
+            nil
+        }
+        let beat = Beat(
+            streaming: !microphoneInterrupted,
+            video: capture == .running,
+            viewers: viewers,
+            night: nightApplied,
+            reason: reason
+        )
         for viewer in peers.values where viewer.link != nil {
             viewer.channel.send(.beat(beat))
         }

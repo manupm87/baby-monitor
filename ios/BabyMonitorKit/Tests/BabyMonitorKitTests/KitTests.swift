@@ -38,6 +38,7 @@ import Testing
         .candidate(Candidate(sdp: "candidate:x", sdpMid: nil, sdpMLineIndex: 1)),
         .beat(Beat(streaming: true, viewers: 2, night: false)),
         .beat(Beat(streaming: false, viewers: 0, night: true, reason: "Cámara interrumpida")),
+        .beat(Beat(streaming: true, video: false, viewers: 1, night: false)),
         .night(on: true),
         .bye,
     ]
@@ -49,6 +50,11 @@ import Testing
     @Test func wireNames() throws {
         let json = try #require(String(data: Message.hello(Hello(role: .camera, id: "x")).encoded(), encoding: .utf8))
         #expect(json == #"{"id":"x","rol":"camara","t":"hola","v":1}"#)
+    }
+
+    @Test func beatWithoutImageFieldMeansVideo() throws {
+        let beat = try Message.decode(Data(#"{"t":"latido","emitiendo":true,"espectadores":1,"noche":false}"#.utf8))
+        #expect(beat == .beat(Beat(streaming: true, video: true, viewers: 1, night: false)))
     }
 
     @Test func unknownTypeAndMalformed() throws {
