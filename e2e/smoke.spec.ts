@@ -53,7 +53,7 @@ const clippedLabels = (page: Page) =>
   )
 
 test('un dispositivo nuevo enseña "Cámara" y "Espectador" y no habla de "casa"', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await expect(button(page, T['botón cámara'])).toBeVisible()
   await expect(button(page, T['botón ver'])).toBeVisible()
   await expect(page.locator('#app')).not.toContainText(/casa/i)
@@ -66,7 +66,7 @@ test('un dispositivo nuevo enseña "Cámara" y "Espectador" y no habla de "casa"
 })
 
 test('un dispositivo nuevo que pulsa "Espectador" no abre el espectador: una hoja explica cómo vincularlo', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await button(page, T['botón ver']).click()
   const sheet = linkSheet(page)
   await expect(sheet).toBeVisible()
@@ -90,11 +90,11 @@ test('un dispositivo nuevo que pulsa "Espectador" no abre el espectador: una hoj
 })
 
 test('"Espectador" dice qué hace falta solo mientras el dispositivo no está vinculado', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await expect(button(page, T['botón ver'])).toHaveAccessibleDescription(T['ver descripción sin vincular'])
   await expect(page.getByText(T['ver descripción sin vincular'])).toBeVisible()
   await page.goto('about:blank')
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   await expect(button(page, T['botón ver'])).toHaveAccessibleDescription(T['ver descripción'])
   await expect(page.getByText(T['ver descripción sin vincular'])).toHaveCount(0)
 })
@@ -104,7 +104,7 @@ const steps = (page: Page) => page.getByRole('list', { name: T['pasos nombre'] }
 const helpSheet = (page: Page) => page.getByRole('dialog', { name: T['ayuda título'] })
 
 test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin "Añadir espectador" ni "Desvincular"', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await expect(steps(page)).toBeVisible()
   await expect(steps(page).getByRole('listitem')).toContainText([T['paso 1'], T['paso 2'], T['paso 3']])
   await expect(steps(page).getByRole('listitem')).toHaveCount(3)
@@ -117,7 +117,7 @@ test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin 
 })
 
 test('vinculado, el inicio no enseña los pasos; el pie tiene "Añadir espectador" y "Desvincular", y debajo "¿Cómo funciona?" y "Privacidad"', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   await expect(button(page, T['botón ver'])).toBeVisible()
   await expect(steps(page)).toHaveCount(0)
   const foot = [T['botón qr'], T['botón desvincular'], T['ayuda enlace'], T['privacidad enlace']]
@@ -140,7 +140,7 @@ const supportNote = (page: Page) => page.locator('.screen').getByText(T['aviso a
 test('el aviso de que es un apoyo es la última línea del inicio, sin vincular y vinculado', async ({ page }) => {
   for (const hash of ['', `#casa=${generateCode()}`]) {
     await page.goto('about:blank')
-    await page.goto(`/${hash}`)
+    await page.goto(`/app/${hash}`)
     await expect(button(page, T['botón ver'])).toBeVisible()
     await supportNote(page).scrollIntoViewIfNeeded()
     await expect(supportNote(page)).toBeVisible()
@@ -155,7 +155,7 @@ const PRIVACY_ROWS = ['privacidad nada', 'privacidad dispositivo', 'privacidad r
 test('"Privacidad" abre una hoja con cuatro filas; "Cerrar" y Escape la cierran (sin vincular y vinculado)', async ({ page }) => {
   for (const hash of ['', `#casa=${generateCode()}`]) {
     await page.goto('about:blank')
-    await page.goto(`/${hash}`)
+    await page.goto(`/app/${hash}`)
     const sheet = privacySheet(page)
     await expect(sheet).toHaveCount(0)
     await button(page, T['privacidad enlace']).click()
@@ -178,7 +178,7 @@ test('en un móvil estrecho (320×568), el pie, el aviso y la hoja de "Privacida
     const page = await context.newPage()
     for (const hash of ['', `#casa=${generateCode()}`]) {
       await page.goto('about:blank')
-      await page.goto(`/${hash}`)
+      await page.goto(`/app/${hash}`)
       await expect(button(page, T['botón ver'])).toBeVisible()
       expect(await noSideScrollOf(page)).toBe(true)
       expect(await clippedLabels(page)).toEqual([])
@@ -204,7 +204,7 @@ test('en un móvil estrecho (320×568), el pie, el aviso y la hoja de "Privacida
 })
 
 test('"¿Cómo funciona?" abre una hoja que lo explica; "Cerrar" y Escape la cierran', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   const sheet = helpSheet(page)
   await expect(sheet).toHaveCount(0)
   await button(page, T['ayuda enlace']).click()
@@ -232,7 +232,7 @@ test('en un móvil estrecho (320×568), la hoja de "¿Cómo funciona?" se despla
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {
     const page = await context.newPage()
-    await page.goto(`/#casa=${generateCode()}`)
+    await page.goto(`/app/#casa=${generateCode()}`)
     const help = button(page, T['ayuda enlace'])
     await help.scrollIntoViewIfNeeded()
     await help.click()
@@ -255,14 +255,14 @@ test('pegar en "Espectador" el enlace de una cámara que emite vincula el dispos
   const viewerContext = await browser.newContext()
   try {
     const camera = await cameraContext.newPage()
-    await camera.goto('/')
+    await camera.goto('/app/')
     await button(camera, T['botón cámara']).click()
     await expect(qrSheet(camera)).toBeVisible()
     const link = (await qrSheet(camera).locator('canvas').getAttribute('data-url'))!
     const code = link.match(/#casa=([a-z2-9]{20})/)![1]
 
     const viewer = await viewerContext.newPage()
-    await viewer.goto('/')
+    await viewer.goto('/app/')
     await button(viewer, T['botón ver']).click()
     const sheet = linkSheet(viewer)
     // Con espacios alrededor, como puede llegar al pegarlo de un mensaje.
@@ -283,7 +283,7 @@ test('pegar en "Espectador" el enlace de una cámara que emite vincula el dispos
 })
 
 test('pegar algo que no es un enlace del QR avisa, no guarda nada y la hoja se queda', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await button(page, T['botón ver']).click()
   const sheet = linkSheet(page)
   const field = sheet.getByRole('textbox', { name: T['vincular pegar'] })
@@ -323,7 +323,7 @@ test('sin localStorage, pegar el enlace en "Espectador" funciona con el código 
       })
     })
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/app/')
     await button(page, T['botón ver']).click()
     await linkSheet(page).getByRole('textbox', { name: T['vincular pegar'] }).fill(shareUrl(page.url(), generateCode()))
     await linkSheet(page).getByRole('button', { name: T['vincular botón'], exact: true }).click()
@@ -334,7 +334,7 @@ test('sin localStorage, pegar el enlace en "Espectador" funciona con el código 
 })
 
 test('un dispositivo nuevo que pulsa "Cámara" emite, guarda un código y enseña el QR', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await button(page, T['botón ver']).click()
   await linkSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
   await button(page, T['botón cámara']).click()
@@ -368,7 +368,7 @@ test('si se niega el permiso de cámara, sale el error y el QR no se abre', asyn
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
     })
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/app/')
     await button(page, T['botón cámara']).click()
     // La píldora dice "Detenida" y el motivo sale en una tarjeta de aviso.
     await expect(page.locator('.status')).toHaveText(T['cámara parada'])
@@ -392,7 +392,7 @@ test('mientras la cámara se abre, la píldora no dice "Detenida"', async ({ bro
       navigator.mediaDevices.getUserMedia = () => new Promise(() => {})
     })
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/app/')
     await button(page, T['botón cámara']).click()
     await expect(page.locator('.status')).toHaveText(T['cámara iniciando'])
     await page.waitForTimeout(1500)
@@ -416,7 +416,7 @@ test('sin localStorage, "Cámara" funciona igual con el código en memoria', asy
       })
     })
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/app/')
     await button(page, T['botón cámara']).click()
     await expectRecording(page, 0)
     await expect(qrSheet(page)).toBeVisible()
@@ -427,7 +427,7 @@ test('sin localStorage, "Cámara" funciona igual con el código en memoria', asy
 })
 
 test('un enlace antiguo (sin modo) se guarda, se borra de la barra y deja en el inicio', async ({ page }) => {
-  await page.goto('/#casa=abcdefghjkmnpqrstuvw')
+  await page.goto('/app/#casa=abcdefghjkmnpqrstuvw')
   await expect(button(page, T['botón cámara'])).toBeVisible()
   expect(page.url()).not.toContain('casa=')
   await page.reload()
@@ -438,7 +438,7 @@ test('un enlace antiguo (sin modo) se guarda, se borra de la barra y deja en el 
 
 test('el enlace del QR abre directamente el espectador', async ({ page }) => {
   const code = generateCode()
-  await page.goto(`/#casa=${code}&modo=ver`)
+  await page.goto(`/app/#casa=${code}&modo=ver`)
   await expect(button(page, T['ver inicio'])).toBeVisible()
   expect(page.url()).not.toContain('casa=')
   expect(await storedCode(page)).toBe(code)
@@ -458,7 +458,7 @@ test('después de haber sido espectador, el mismo dispositivo puede hacer de cá
         : real(constraints)
   })
   const sessionType = () => page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)
-  await page.goto(`/#casa=${generateCode()}&modo=ver`)
+  await page.goto(`/app/#casa=${generateCode()}&modo=ver`)
   await button(page, T['ver inicio']).click()
   expect(await sessionType()).toBe('playback')
   await button(page, T['volver']).click()
@@ -471,7 +471,7 @@ test('modo=ver con un código inválido o sin código deja en el inicio', async 
   for (const hash of ['#casa=nope&modo=ver', '#modo=ver']) {
     // Desde otra página: si no, cambiar solo el fragmento no vuelve a cargar la web.
     await page.goto('about:blank')
-    await page.goto(`/${hash}`)
+    await page.goto(`/app/${hash}`)
     await expect(button(page, T['botón cámara'])).toBeVisible()
     await expect(button(page, T['ver inicio'])).toHaveCount(0)
     expect(page.url()).not.toContain('modo=')
@@ -481,7 +481,7 @@ test('modo=ver con un código inválido o sin código deja en el inicio', async 
 
 test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código y "Desvincular" lo borra; explica qué olvida este dispositivo', async ({ page }) => {
   const code = generateCode()
-  await page.goto(`/#casa=${code}`)
+  await page.goto(`/app/#casa=${code}`)
   // Ya no hay confirm() del navegador: si saliera, la prueba falla.
   page.on('dialog', (d) => {
     throw new Error(`diálogo del navegador inesperado: ${d.message()}`)
@@ -511,7 +511,7 @@ test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código
 
 test('en el inicio, "Añadir espectador" abre el QR en una hoja; tocar fuera la cierra sin pulsar lo de debajo', async ({ page }) => {
   const code = generateCode()
-  await page.goto(`/#casa=${code}`)
+  await page.goto(`/app/#casa=${code}`)
   const sheet = page.getByRole('dialog', { name: T['qr título'] })
   await expect(sheet).toHaveCount(0)
   // Dónde está "Espectador": la hoja abierta lo tapa con el fondo oscurecido.
@@ -537,7 +537,7 @@ test('en el inicio, "Añadir espectador" abre el QR en una hoja; tocar fuera la 
 // Al cerrar, una hoja deja de estar abierta al momento (nada inerte, los toques pasan) y solo la pintura
 // espera: la capa lleva `closing` y se oculta al acabar la salida.
 test('al cerrar una hoja, lo de detrás funciona al momento y la capa se oculta al acabar la salida', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   const sheet = qrSheet(page)
   const layer = page.locator('.sheet-layer').filter({ has: page.locator('.sheet-title', { hasText: T['qr título'] }) })
   const under = (await button(page, T['botón ver']).boundingBox())!
@@ -573,7 +573,7 @@ test('al cerrar una hoja, lo de detrás funciona al momento y la capa se oculta 
 })
 
 test('abrir una hoja durante su salida la deja abierta', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   const sheet = qrSheet(page)
   await button(page, T['botón qr']).click()
   await expect(sheet).toBeVisible()
@@ -594,7 +594,7 @@ test('abrir una hoja durante su salida la deja abierta', async ({ page }) => {
 
 test('sin movimiento, una hoja se oculta al momento de cerrarla', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   await button(page, T['botón qr']).click()
   await expect(qrSheet(page)).toBeVisible()
   const hidden = await page.evaluate((close) => {
@@ -632,7 +632,7 @@ test('la hoja se cierra arrastrándola hacia abajo; un arrastre corto la deja y 
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } })
   try {
     const page = await context.newPage()
-    await page.goto(`/#casa=${generateCode()}`)
+    await page.goto(`/app/#casa=${generateCode()}`)
     const sheet = qrSheet(page)
     await recordTouchMoves(page)
 
@@ -674,7 +674,7 @@ test('una hoja más alta que la pantalla se desplaza con el dedo y no se cierra 
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 844, height: 390 } })
   try {
     const page = await context.newPage()
-    await page.goto(`/#casa=${generateCode()}`)
+    await page.goto(`/app/#casa=${generateCode()}`)
     const sheet = qrSheet(page)
     await button(page, T['botón qr']).click()
     await expect(sheet).toBeVisible()
@@ -699,7 +699,7 @@ test('una hoja más alta que la pantalla se desplaza con el dedo y no se cierra 
 test('la hoja del QR deja copiar el enlace; si el navegador no deja, lo enseña para copiarlo a mano', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const code = generateCode()
-  await page.goto(`/#casa=${code}`)
+  await page.goto(`/app/#casa=${code}`)
   const link = shareUrl(page.url(), code)
   const sheet = qrSheet(page)
   const inSheet = (name: string) => sheet.getByRole('button', { name, exact: true })
@@ -728,7 +728,7 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
     const page = await context.newPage()
     const noSideScroll = () => noSideScrollOf(page)
     const clipped = () => clippedLabels(page)
-    await page.goto('/')
+    await page.goto('/app/')
     await expect(button(page, T['botón ver'])).toBeVisible()
     // Sin vincular, con los pasos: nada de lado, y todo se alcanza desplazando #app.
     await expect(steps(page)).toBeVisible()
@@ -745,7 +745,7 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
 
     // Desde otra página: si no, cambiar solo el fragmento no vuelve a cargar la web.
     await page.goto('about:blank')
-    await page.goto(`/#casa=${generateCode()}`)
+    await page.goto(`/app/#casa=${generateCode()}`)
     await expect(button(page, T['botón desvincular'])).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
@@ -773,7 +773,7 @@ test('con el enlace del QR, un dispositivo nuevo ve a otro recién estrenado com
   const viewerContext = await browser.newContext()
   try {
     const camera = await cameraContext.newPage()
-    await camera.goto('/')
+    await camera.goto('/app/')
     await button(camera, T['botón cámara']).click()
     await expect(qrSheet(camera)).toBeVisible()
     const link = await qrSheet(camera).locator('canvas').getAttribute('data-url')
@@ -815,9 +815,9 @@ async function withHouse(browser: Browser, body: (p: Pages) => Promise<void>, pr
   }
 
   try {
-    await camera.goto(`/#casa=${code}`)
+    await camera.goto(`/app/#casa=${code}`)
     await button(camera, T['botón cámara']).click()
-    await viewer.goto(`/#casa=${code}`)
+    await viewer.goto(`/app/#casa=${code}`)
     await button(viewer, T['botón ver']).click()
     await button(viewer, T['ver inicio']).click()
     await body({ code, camera, viewer, failure })
@@ -911,7 +911,7 @@ test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browse
 })
 
 test('antes del primer "Toca para ver", una línea dice que el toque activa el sonido y la alarma, y otra que es un apoyo', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   await button(page, T['botón ver']).click()
   const tap = button(page, T['ver inicio'])
   await expect(tap).toBeVisible()
@@ -935,7 +935,7 @@ test('por el enlace del QR, antes del toque, el aviso de apoyo cabe en 320×568 
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2 })
     try {
       const page = await context.newPage()
-      await page.goto(`/#casa=${generateCode()}&modo=ver`)
+      await page.goto(`/app/#casa=${generateCode()}&modo=ver`)
       const tap = button(page, T['ver inicio'])
       await expect(tap).toBeVisible()
       expect(await noSideScrollOf(page)).toBe(true)
@@ -1509,7 +1509,7 @@ const controlTransitions = (page: Page) => page.evaluate(() => (window as unknow
 
 test('pantalla completa: el botón sale solo con imagen y no se enseña al buscar', async ({ page }) => {
   // Un código sin cámara: antes del toque y buscando, no hay imagen ni botón.
-  await page.goto(`/#casa=${generateCode()}&modo=ver`)
+  await page.goto(`/app/#casa=${generateCode()}&modo=ver`)
   await expect(button(page, T['ver inicio'])).toBeVisible()
   await expect(fullButton(page)).toHaveCount(0)
   await button(page, T['ver inicio']).click()
@@ -1716,7 +1716,7 @@ const framesArrive = (page: Page) =>
   )
 
 test('la cámara enseña el QR sin dejar de emitir, cambia de cámara y se atenúa', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   await button(page, T['botón cámara']).click()
   const recording = fill(T['cámara estado'], { n: 0 })
   await expectRecording(page, 0)
@@ -1750,7 +1750,7 @@ test('la cámara enseña el QR sin dejar de emitir, cambia de cámara y se aten�
 })
 
 test('la cámara enseña la línea de diagnóstico de la captura y, sana, no se reinicia', async ({ page }) => {
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   await button(page, T['botón cámara']).click()
   await expectRecording(page, 0)
   await page.waitForTimeout(8000)
@@ -1782,7 +1782,7 @@ test('si la pista de la cámara termina, se reinicia la captura y los espectador
     const lateContext = await browser.newContext()
     try {
       const late = await lateContext.newPage()
-      await late.goto(`/#casa=${p.code}`)
+      await late.goto(`/app/#casa=${p.code}`)
       await button(late, T['botón ver']).click()
       await button(late, T['ver inicio']).click()
       if (!(await late.waitForFunction(() => (document.querySelector('video')?.videoWidth ?? 0) > 0, null, { timeout: 60_000 }).catch(() => null)))
@@ -1800,7 +1800,7 @@ test('un toque sobre la pantalla atenuada no pulsa el botón de debajo', async (
   const context = await browser.newContext({ hasTouch: true })
   try {
     const page = await context.newPage()
-    await page.goto(`/#casa=${generateCode()}`)
+    await page.goto(`/app/#casa=${generateCode()}`)
     await button(page, T['botón cámara']).click()
     await expectRecording(page, 0)
     await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
@@ -1821,7 +1821,7 @@ test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de de
   const context = await browser.newContext({ hasTouch: true })
   try {
     const page = await context.newPage()
-    await page.goto(`/#casa=${generateCode()}`)
+    await page.goto(`/app/#casa=${generateCode()}`)
     await button(page, T['botón cámara']).click()
     await expectRecording(page, 0)
     const night = button(page, T['botón noche'])
@@ -1860,7 +1860,7 @@ test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de de
 
 test('el QR de la cámara se cierra solo al minuto y después la pantalla se atenúa', async ({ page }) => {
   test.setTimeout(QR_CLOSE_MS + DIM_AFTER_MS + 60_000)
-  await page.goto('/')
+  await page.goto('/app/')
   await button(page, T['botón cámara']).click()
   // La primera vez se abre solo.
   await expect(qrSheet(page)).toBeVisible()
@@ -1876,7 +1876,7 @@ test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async (
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {
     const page = await context.newPage()
-    await page.goto(`/#casa=${generateCode()}`)
+    await page.goto(`/app/#casa=${generateCode()}`)
     await button(page, T['botón cámara']).click()
     await expectRecording(page, 0)
     // La vista previa tiene la proporción del vídeo de la cámara (a 2 % como mucho).

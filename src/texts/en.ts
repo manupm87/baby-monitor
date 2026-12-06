@@ -39,6 +39,7 @@ export const en: Record<TextKey, string> = {
     'Video and sound are never recorded or stored: they travel encrypted, directly between your devices over your Wi-Fi. The internet is only used for them to find each other.',
   'aviso apoyo': 'This is an aid, not a medical device: it doesn’t replace adult supervision.',
   'privacidad enlace': 'Privacy',
+  'acerca enlace': 'About',
   'privacidad título': 'Privacy',
   'privacidad nada': 'Video and sound are never recorded or stored. No accounts, no cookies, no analytics and no ads.',
   'privacidad dispositivo':

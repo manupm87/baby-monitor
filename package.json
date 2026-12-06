@@ -10,7 +10,8 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
-    "relays:check": "node scripts/relays/check.mjs"
+    "relays:check": "node scripts/relays/check.mjs",
+    "og": "node scripts/landing/og.mjs"
   },
   "dependencies": {
     "@trystero-p2p/torrent": "0.27.0",

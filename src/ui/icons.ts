@@ -21,9 +21,9 @@ export type IconName =
   | 'wifi'
   | 'globe'
 
-type Shape = ['path', string] | ['circle', number, number, number] | ['rect', number, number, number, number, number]
+export type Shape = ['path', string] | ['circle', number, number, number] | ['rect', number, number, number, number, number]
 
-const SHAPES: Record<IconName, Shape[]> = {
+export const SHAPES: Record<IconName, Shape[]> = {
   eye: [
     ['path', 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z'],
     ['circle', 12, 12, 3],
