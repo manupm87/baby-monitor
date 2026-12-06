@@ -20,9 +20,9 @@ test('tras emparejar, solo queda el código en localStorage y nada en IndexedDB'
   try {
     const camera = await cameraContext.newPage()
     const viewer = await viewerContext.newPage()
-    await camera.goto(`/#casa=${code}`)
+    await camera.goto(`/app/#casa=${code}`)
     await button(camera, T['botón cámara']).click()
-    await viewer.goto(`/#casa=${code}`)
+    await viewer.goto(`/app/#casa=${code}`)
     await button(viewer, T['botón ver']).click()
     await button(viewer, T['ver inicio']).click()
     await expect(viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 60_000 })

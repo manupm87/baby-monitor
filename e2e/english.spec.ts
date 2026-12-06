@@ -31,7 +31,7 @@ async function fits(page: Page) {
 const narrow = (browser: Browser) => browser.newContext({ locale: LOCALE, viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
 
 test('en inglés: el inicio sin vincular y vinculado, con <html lang="en"> y el título traducido', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page).toHaveTitle(en['título'])
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en['título'])
@@ -42,7 +42,7 @@ test('en inglés: el inicio sin vincular y vinculado, con <html lang="en"> y el 
   await expect(page.locator('.screen').getByText(en['aviso apoyo'], { exact: true })).toBeVisible()
 
   await page.goto('about:blank')
-  await page.goto(`/#casa=${generateCode()}`)
+  await page.goto(`/app/#casa=${generateCode()}`)
   await expect(button(page, en['botón ver'])).toHaveAccessibleDescription(en['ver descripción'])
   await expect(page.locator('.setup-foot button')).toHaveText([en['botón qr'], en['botón desvincular'], en['ayuda enlace'], en['privacidad enlace']])
   // Sin restos en español a la vista.
@@ -55,7 +55,7 @@ test('en inglés, a 320×568: el inicio (los dos estados), las hojas de ayuda y 
     const page = await context.newPage()
     for (const hash of ['', `#casa=${generateCode()}`]) {
       await page.goto('about:blank')
-      await page.goto(`/${hash}`)
+      await page.goto(`/app/${hash}`)
       await expect(button(page, en['botón ver'])).toBeVisible()
       await fits(page)
       for (const [link, title, texts] of [
@@ -90,7 +90,7 @@ test('en inglés: el espectador antes del toque cabe a 320×568, y con una cáma
   const viewerContext = await narrow(browser)
   try {
     const camera = await cameraContext.newPage()
-    await camera.goto('/')
+    await camera.goto('/app/')
     await button(camera, en['botón cámara']).click()
     const qr = camera.getByRole('dialog', { name: en['qr título'] })
     await expect(qr).toBeVisible()

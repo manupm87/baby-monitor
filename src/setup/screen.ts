@@ -1,6 +1,7 @@
 import { codeFromText, forgetCode, generateCode, saveCode, shareUrl, type CodeStore } from '../house'
+import { landingFromApp } from '../landing/site'
 import { h, type SetupDeps } from '../screen'
-import { T } from '../texts'
+import { LANG, T } from '../texts'
 import { icon, type IconName } from '../ui/icons'
 import { createQrSheet } from '../ui/qrsheet'
 import { createSheet, type Sheet } from '../ui/sheet'
@@ -148,7 +149,8 @@ const createPrivacySheet = (): Sheet =>
 // Inicio: "Espectador" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Espectador"
 // abre una hoja que explica cómo vincular este dispositivo y deja pegar el enlace, y encima de las tarjetas
 // van los tres pasos. El pie va en dos filas: con código, arriba las acciones de este dispositivo ("Añadir
-// espectador" y "Desvincular"); siempre, debajo, las de información ("¿Cómo funciona?" y "Privacidad"). Lo
+// espectador" y "Desvincular"); siempre, debajo, las de información ("¿Cómo funciona?", "Privacidad" y el
+// enlace "Acerca de", que lleva a la página de presentación). Lo
 // último de la pantalla es el aviso de que es un apoyo, para que se lea antes de usarla.
 // La tarjeta de acento es la que toca usar: "Espectador" si el dispositivo está vinculado, "Cámara" si no.
 export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstViewer, forget }: SetupDeps): () => void {
@@ -180,7 +182,9 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
   const privacySheet = createPrivacySheet()
   const privacy = h('button', { type: 'button', className: 'link', textContent: T['privacidad enlace'] })
   privacy.onclick = () => privacySheet.open()
-  const info = h('div', { className: 'foot-row' }, help, privacy)
+  // "Acerca de" sale de la aplicación: a la página de presentación, en el idioma de esta.
+  const about = h('a', { className: 'link', href: landingFromApp(LANG), textContent: T['acerca enlace'] })
+  const info = h('div', { className: 'foot-row' }, help, privacy, about)
   const note = h('p', { className: 'setup-note', textContent: T['aviso apoyo'] })
   const sheets: Sheet[] = [helpSheet, privacySheet]
 

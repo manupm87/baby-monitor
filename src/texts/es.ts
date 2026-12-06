@@ -40,6 +40,8 @@ export const es = {
   // Antes de usar la aplicación (inicio y espectador antes del toque) y en la hoja de ayuda.
   'aviso apoyo': 'Es un apoyo, no un producto sanitario: no sustituye la supervisión de un adulto.',
   'privacidad enlace': 'Privacidad',
+  // Un enlace (no un botón): lleva a la página de presentación, que cuenta también la aplicación para iPhone.
+  'acerca enlace': 'Acerca de',
   'privacidad título': 'Privacidad',
   // Cada fila es una promesa pública: comprobada contra el código (src/house.ts, src/viewer/comforts.ts,
   // src/lan-connection.ts, src/link.ts y lo que guarda Trystero 0.27.0 en IndexedDB). Si el código
