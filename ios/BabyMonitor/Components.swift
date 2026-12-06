@@ -84,7 +84,8 @@ struct TalkButton: View {
     let talking: Bool
     let onChange: (Bool) -> Void
     @State private var pressed = false
-    @State private var pulse = false
+    @State private var press = UIImpactFeedbackGenerator(style: .medium)
+    @State private var release = UIImpactFeedbackGenerator(style: .light)
     @Environment(\.isEnabled) private var enabled
 
     private var lit: Bool { pressed || talking }
@@ -92,12 +93,18 @@ struct TalkButton: View {
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
-                // Mientras se habla, un anillo que late.
-                Circle()
-                    .stroke(Palette.accent.opacity(0.6), lineWidth: 3)
-                    .frame(width: 74, height: 74)
-                    .scaleEffect(pulse ? 1.35 : 1)
-                    .opacity(talking && pulse ? 0 : (talking ? 0.9 : 0))
+                // Mientras se habla, un anillo que late. Fuera del árbol al soltar: así la animación
+                // (que se repite sin fin) se va con él.
+                if talking {
+                    Circle()
+                        .stroke(Palette.accent, lineWidth: 3)
+                        .frame(width: 74, height: 74)
+                        .phaseAnimator([false, true]) { ring, grown in
+                            ring.scaleEffect(grown ? 1.35 : 1).opacity(grown ? 0 : 0.9)
+                        } animation: { grown in
+                            grown ? .easeOut(duration: 0.9) : nil
+                        }
+                }
                 Image(systemName: lit ? "mic.fill" : "mic")
                     .font(.title)
                     .frame(width: 74, height: 74)
@@ -118,21 +125,19 @@ struct TalkButton: View {
                 .onChanged { _ in
                     guard enabled, !pressed else { return }
                     pressed = true
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    press.impactOccurred(intensity: 1)
+                    release.prepare()
                     onChange(true)
                 }
                 .onEnded { _ in
                     guard pressed else { return }
                     pressed = false
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    release.impactOccurred(intensity: 1)
+                    press.prepare()
                     onChange(false)
                 }
         )
-        .onChange(of: talking) { _, now in
-            pulse = false
-            guard now else { return }
-            withAnimation(.easeOut(duration: 1).repeatForever(autoreverses: false)) { pulse = true }
-        }
+        .onAppear { press.prepare() }
         .accessibilityLabel("Hablar")
         .accessibilityHint("Mantén pulsado para hablar al bebé")
     }

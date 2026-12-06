@@ -8,6 +8,8 @@ enum ViewerAudioSession {
     static func activate() throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        // Con una sesión que graba, iOS calla las vibraciones (y "Hablar" vibra al pulsar y soltar).
+        try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try session.setPreferredSampleRate(ViewerAudioDevice.rate)
         try session.setActive(true)
     }
