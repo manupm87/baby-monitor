@@ -268,13 +268,15 @@ final class VideoRecorder: @unchecked Sendable {
         guard writer.canAdd(videoInput), writer.canAdd(audioInput) else { return }
         writer.add(videoInput)
         writer.add(audioInput)
+        // El adaptador tiene que existir antes de empezar a escribir (si no, AVFoundation aborta).
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoInput, sourcePixelBufferAttributes: nil)
         guard writer.startWriting() else {
             Self.log.error("No empieza el vídeo: \(writer.error?.localizedDescription ?? "?", privacy: .public)")
             return
         }
         writer.startSession(atSourceTime: time)
         self.writer = writer
-        video = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoInput, sourcePixelBufferAttributes: nil)
+        video = adaptor
         audio = audioInput
         start = time
     }
