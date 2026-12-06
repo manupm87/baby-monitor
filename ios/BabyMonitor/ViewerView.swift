@@ -6,8 +6,7 @@ import WebRTC
 struct ViewerView: View {
     let controller: ViewerController
     @Environment(AppModel.self) private var model
-    /// En segundo plano la vista de vídeo no pinta (iOS no deja usar la GPU entonces): la imagen
-    /// sigue en la ventana flotante, y el sonido sigue siempre.
+    /// En segundo plano la imagen sigue en la ventana flotante, y el sonido sigue siempre.
     @Environment(\.scenePhase) private var scenePhase
     @State private var flash = false
     /// El selector de nanas, abierto sobre la fila de botones.
@@ -16,8 +15,8 @@ struct ViewerView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let track = controller.videoTrack {
-                RemoteVideo(track: track, active: scenePhase != .background) { controller.pip.setSource($0) }
+            if controller.videoTrack != nil {
+                RemoteVideo(view: controller.pip.view)
                     .ignoresSafeArea()
             }
             // Sin imagen, el último fotograma se queda congelado: que no parezca en directo.
@@ -193,43 +192,19 @@ struct LostOverlay: View {
     }
 }
 
-/// El vídeo que llega de la cámara. Sin pintar mientras la app no está activa (`active`); de esta
-/// vista sale la ventana flotante (`onView`).
+/// El vídeo que llega de la cámara: la vista de `ViewerPiP`, que es también la ventana flotante.
 struct RemoteVideo: UIViewRepresentable {
-    let track: RTCVideoTrack
-    let active: Bool
-    let onView: (UIView) -> Void
+    let view: SampleView
 
-    func makeUIView(context: Context) -> RTCMTLVideoView {
-        let view = RTCMTLVideoView()
-        view.delegate = context.coordinator
-        view.videoContentMode = .scaleAspectFill  // toda la pantalla, sin franjas
-        view.clipsToBounds = true
-        onView(view)
-        return view
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        container.clipsToBounds = true
+        view.removeFromSuperview()
+        view.frame = container.bounds
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(view)
+        return container
     }
 
-    func updateUIView(_ view: RTCMTLVideoView, context: Context) {
-        let wanted = active ? track : nil
-        guard context.coordinator.track !== wanted else { return }
-        context.coordinator.track?.remove(view)
-        wanted?.add(view)
-        context.coordinator.track = wanted
-    }
-
-    static func dismantleUIView(_ view: RTCMTLVideoView, coordinator: Coordinator) {
-        coordinator.track?.remove(view)
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    final class Coordinator: NSObject, RTCVideoViewDelegate {
-        var track: RTCVideoTrack?
-
-        func videoView(_ videoView: RTCVideoRenderer, didChangeVideoSize size: CGSize) {
-            RemoteVideo.log.info("Tamaño del vídeo: \(Int(size.width), privacy: .public)×\(Int(size.height), privacy: .public)")
-        }
-    }
-
-    static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "video")
+    func updateUIView(_ container: UIView, context: Context) {}
 }

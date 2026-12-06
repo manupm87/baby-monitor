@@ -156,7 +156,7 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     var onVoiceReady: ((Bool) -> Void)?
 
     func acceptOffer(_ sdp: String, voice: RTCAudioTrack) {
-        let offer = RTCSessionDescription(type: .offer, sdp: LocalNetwork.filterSDP(sdp))
+        let offer = RTCSessionDescription(type: .offer, sdp: Self.withoutRotationFlag(LocalNetwork.filterSDP(sdp)))
         connection.setRemoteDescription(offer) { [weak self] error in
             guard let self else { return }
             guard error == nil else { return fail() }
@@ -174,6 +174,14 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
                 }
             }
         }
+    }
+
+    /// Sin la extensión de orientación (CVO) en la respuesta, la cámara manda la imagen ya girada:
+    /// la ventana flotante de iOS no sabe girarla.
+    static func withoutRotationFlag(_ sdp: String) -> String {
+        sdp.components(separatedBy: "\r\n")
+            .filter { !($0.hasPrefix("a=extmap:") && $0.contains("urn:3gpp:video-orientation")) }
+            .joined(separator: "\r\n")
     }
 
     /// Una cámara que no acepta voz ofrece su sonido solo de ida (`sendonly`): entonces no se habla.

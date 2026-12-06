@@ -27,8 +27,8 @@ nanas de caja de música o ruido blanco, hasta 30 min; se eligen deslizando,
 como los modos de la app Cámara), Hablar (mantener pulsado, como un walkie:
 vibra al pulsar y al soltar, y mientras tanto calla al bebé en tu móvil), Foto
 y Vídeo (de lo que llega, a la app Fotos). Al salir de la app, la imagen sigue
-en una ventana flotante (Picture in Picture), con "Sin señal" encima si se
-pierde. Mientras mira, hay una Live Activity en la pantalla de bloqueo y la
+en una ventana flotante (Picture in Picture, como un vídeo de Safari: con X
+para cerrarla y pausa), con "Sin señal" en rojo si se pierde. Mientras mira, hay una Live Activity en la pantalla de bloqueo y la
 Dynamic Island: el estado, una foto de la cámara que se renueva cada 10 s y
 botones de Noche y Nana (poner/parar y siguiente), que funcionan sin abrir la
 app. La extensión (`BabyMonitorWidget/`) comparte con la app `Shared/` y la

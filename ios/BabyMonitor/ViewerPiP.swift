@@ -3,46 +3,34 @@ import os
 import UIKit
 import WebRTC
 
-/// La imagen de la cámara en una ventana flotante (Picture in Picture) al salir del espectador.
-/// Es la de las videollamadas: sin botones de reproducir ni avanzar, y se abre sola al ir a
-/// segundo plano. Los fotogramas van a un AVSampleBufferDisplayLayer, que iOS sigue pintando con
-/// la app en segundo plano (la vista Metal de WebRTC no puede).
+/// La imagen de la cámara: en la pantalla del espectador y, al salir de la app, en una ventana
+/// flotante (Picture in Picture) como la de un vídeo de Safari, con su X para cerrarla y su pausa.
+/// Las dos son el mismo AVSampleBufferDisplayLayer, que iOS sigue pintando con la app en segundo
+/// plano. La cámara manda la imagen ya girada (`PeerLink.withoutRotationFlag`): la capa no gira.
 @MainActor
-final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate {
+final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
     private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "video")
 
-    private let content = AVPictureInPictureVideoCallViewController()
-    private let display = RotatedSampleView()
+    /// La vista que pinta el vídeo; la pantalla del espectador la coloca donde toca.
+    let view = SampleView()
     private let feeder = SampleFeeder()
-    private let notice = UILabel()
     private var controller: AVPictureInPictureController?
-    private weak var source: UIView?
     private var track: RTCVideoTrack?
 
     override init() {
         super.init()
-        content.view.backgroundColor = .black
-        display.frame = content.view.bounds
-        display.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        content.view.addSubview(display)
-
-        notice.font = .preferredFont(forTextStyle: .headline)
-        notice.textColor = .white
-        notice.textAlignment = .center
-        notice.numberOfLines = 0
-        notice.backgroundColor = UIColor(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255, alpha: 0.85)
-        notice.frame = content.view.bounds
-        notice.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        notice.isHidden = true
-        content.view.addSubview(notice)
-
-        feeder.layer = display.sampleLayer
-        feeder.onShape = { [weak self] size, rotation in
-            DispatchQueue.main.async { self?.reshape(size, rotation) }
-        }
+        feeder.layer = view.sampleLayer
+        guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
+        let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: view.sampleLayer,
+                                                                playbackDelegate: self)
+        let controller = AVPictureInPictureController(contentSource: source)
+        controller.canStartPictureInPictureAutomaticallyFromInline = true
+        controller.requiresLinearPlayback = true  // en directo: sin avanzar ni retroceder
+        controller.delegate = self
+        self.controller = controller
     }
 
-    /// La pista de vídeo que llega (o ninguna): la ventana se queda con el último fotograma.
+    /// La pista de vídeo que llega (o ninguna): la imagen se queda con el último fotograma.
     func attach(_ track: RTCVideoTrack?) {
         guard track !== self.track else { return }
         self.track?.remove(feeder)
@@ -50,22 +38,9 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate {
         self.track = track
     }
 
-    /// La vista del vídeo en la app: de ella sale la ventana flotante y a ella vuelve.
-    func setSource(_ view: UIView) {
-        guard view !== source, AVPictureInPictureController.isPictureInPictureSupported() else { return }
-        source = view
-        controller?.stopPictureInPicture()
-        let contentSource = AVPictureInPictureController.ContentSource(activeVideoCallSourceView: view, contentViewController: content)
-        let controller = AVPictureInPictureController(contentSource: contentSource)
-        controller.canStartPictureInPictureAutomaticallyFromInline = true
-        controller.delegate = self
-        self.controller = controller
-    }
-
-    /// "Sin señal" (o nada) sobre la imagen de la ventana flotante.
+    /// "Sin señal" (o nada) en lugar de la imagen de la ventana flotante.
     func setNotice(_ text: String?) {
-        notice.text = text
-        notice.isHidden = text == nil
+        feeder.notice = text
     }
 
     /// Se vuelve a la app por otro camino (la Live Activity, el icono): la ventana flotante sobra.
@@ -76,16 +51,36 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate {
 
     func stop() {
         controller?.stopPictureInPicture()
-        controller = nil
-        source = nil
         attach(nil)
+        feeder.paused = false
     }
 
-    private func reshape(_ size: CGSize, _ rotation: RTCVideoRotation) {
-        display.rotation = rotation
-        let turned = rotation == ._90 || rotation == ._270
-        content.preferredContentSize = turned ? CGSize(width: size.height, height: size.width) : size
+    // MARK: AVPictureInPictureSampleBufferPlaybackDelegate
+
+    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {
+        feeder.paused = !playing
+        DispatchQueue.main.async { controller.invalidatePlaybackState() }
     }
+
+    nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
+        // En directo: sin principio ni fin.
+        CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+    }
+
+    nonisolated func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool {
+        feeder.paused
+    }
+
+    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController,
+                                                didTransitionToRenderSize newRenderSize: CMVideoDimensions) {}
+
+    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController,
+                                                skipByInterval skipInterval: CMTime,
+                                                completion completionHandler: @escaping () -> Void) {
+        completionHandler()
+    }
+
+    // MARK: AVPictureInPictureControllerDelegate
 
     nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController,
                                                 failedToStartPictureInPictureWithError error: Error) {
@@ -95,60 +90,65 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate {
     nonisolated func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
         Self.log.info("PiP abierto")
     }
+
+    nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+        // Cerrada con la X en pausa: al volver, la imagen sigue en directo.
+        feeder.paused = false
+    }
 }
 
-/// Un AVSampleBufferDisplayLayer girado como llega el vídeo (la cámara suele mandarlo tumbado).
-final class RotatedSampleView: UIView {
-    let sampleLayer = AVSampleBufferDisplayLayer()
-    var rotation: RTCVideoRotation = ._0 {
-        didSet { setNeedsLayout() }
-    }
+/// Una vista cuya capa es un AVSampleBufferDisplayLayer que llena la vista.
+final class SampleView: UIView {
+    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+    var sampleLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        sampleLayer.videoGravity = .resizeAspectFill
-        layer.addSublayer(sampleLayer)
+        backgroundColor = .black
+        sampleLayer.videoGravity = .resizeAspectFill  // toda la pantalla, sin franjas
         clipsToBounds = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        let turned = rotation == ._90 || rotation == ._270
-        sampleLayer.bounds = CGRect(x: 0, y: 0,
-                                    width: turned ? bounds.height : bounds.width,
-                                    height: turned ? bounds.width : bounds.height)
-        sampleLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
-        let angle: CGFloat = switch rotation {
-        case ._90: .pi / 2
-        case ._180: .pi
-        case ._270: -.pi / 2
-        default: 0
-        }
-        sampleLayer.setAffineTransform(CGAffineTransform(rotationAngle: angle))
-        CATransaction.commit()
-    }
 }
 
 /// Pasa cada fotograma de WebRTC a la capa, para mostrarlo al momento. Llega en el hilo de WebRTC.
+/// En pausa no pasa ninguno; con aviso pasa el aviso en su lugar.
 final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
+    private let lock = OSAllocatedUnfairLock<(paused: Bool, notice: String?)>(initialState: (false, nil))
     var layer: AVSampleBufferDisplayLayer?
-    /// Cambia el tamaño o el giro del vídeo.
-    var onShape: ((CGSize, RTCVideoRotation) -> Void)?
-    private var shape: (CGSize, RTCVideoRotation)?
+    private var lastSize = CGSize(width: 640, height: 480)
+
+    var paused: Bool {
+        get { lock.withLock { $0.paused } }
+        set { lock.withLock { $0.paused = newValue } }
+    }
+
+    /// Un texto en lugar de la imagen ("Sin señal"). Se pinta al ponerlo, sin esperar fotogramas.
+    var notice: String? {
+        get { lock.withLock { $0.notice } }
+        set {
+            let changed = lock.withLock { state in
+                defer { state.notice = newValue }
+                return state.notice != newValue
+            }
+            guard changed, let newValue, let buffer = Self.noticeBuffer(newValue, size: lastSize) else { return }
+            enqueue(buffer)
+        }
+    }
 
     func setSize(_ size: CGSize) {}
 
     func renderFrame(_ frame: RTCVideoFrame?) {
-        guard let frame, let layer, let buffer = FrameImage.pixelBuffer(frame.buffer) else { return }
-        let size = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
-        if shape?.0 != size || shape?.1 != frame.rotation {
-            shape = (size, frame.rotation)
-            onShape?(size, frame.rotation)
-        }
+        let state = lock.withLock { $0 }
+        guard let frame, !state.paused, state.notice == nil,
+              let buffer = FrameImage.pixelBuffer(frame.buffer) else { return }
+        lastSize = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+        enqueue(buffer)
+    }
+
+    private func enqueue(_ buffer: CVPixelBuffer) {
+        guard let layer else { return }
         var format: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: buffer, formatDescriptionOut: &format)
         guard let format else { return }
@@ -169,5 +169,38 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
         // Tras ir a segundo plano sin ventana flotante la capa falla: se limpia y sigue.
         if renderer.status == .failed { renderer.flush() }
         if renderer.isReadyForMoreMediaData { renderer.enqueue(sample) }
+    }
+
+    /// Fondo rojo con el texto en blanco, del tamaño del vídeo.
+    private static func noticeBuffer(_ text: String, size: CGSize) -> CVPixelBuffer? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: size.height / 8, weight: .bold),
+                .foregroundColor: UIColor.white,
+                .paragraphStyle: style,
+            ]
+            let height = (text as NSString).size(withAttributes: attributes).height
+            (text as NSString).draw(in: CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height),
+                                    withAttributes: attributes)
+        }
+        guard let cgImage = image.cgImage else { return nil }
+        var buffer: CVPixelBuffer?
+        let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
+        CVPixelBufferCreate(nil, Int(size.width), Int(size.height), kCVPixelFormatType_32BGRA, attributes, &buffer)
+        guard let buffer else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: Int(size.width), height: Int(size.height),
+                                bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        context?.draw(cgImage, in: CGRect(origin: .zero, size: size))
+        return buffer
     }
 }

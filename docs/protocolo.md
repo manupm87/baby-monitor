@@ -78,6 +78,9 @@ falta o tiene otro tipo hace que se ignore ese mensaje.
   (`sendrecv`), callada salvo mientras se le habla al bebé. Si la cámara
   ofrece el audio `sendonly`, el espectador no puede hablar.
 - Vídeo: H.264 de preferencia, VP8 si no. Audio: Opus.
+- El vídeo llega ya girado: el espectador quita de la oferta la extensión
+  `urn:3gpp:video-orientation` (CVO), así que la cámara gira cada fotograma
+  antes de enviarlo en vez de marcar el giro.
 - Solo se envían y solo se aceptan candidatos `typ host` con dirección local:
   10/8, 172.16/12, 192.168/16, 169.254/16, `fe80::/10`, `fc00::/7`, o un
   nombre `.local`.
