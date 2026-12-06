@@ -4,7 +4,8 @@ Una web para usar un iPhone como cámara de bebé dentro de casa.
 Un dispositivo, la cámara, emite en directo con su cámara y su micrófono. Los demás dispositivos, los espectadores, abren la misma web y ven y oyen al bebé.
 Nada se graba ni se guarda: el vídeo y el sonido viajan en directo, cifrados, directamente entre los dispositivos por la wifi de casa; internet solo se usa para que los dispositivos se encuentren.
 
-Web: https://manupm87.github.io/baby-monitor/
+Web: https://manupm87.github.io/baby-monitor/ (la página de presentación; en inglés, en [`en/`](https://manupm87.github.io/baby-monitor/en/)).
+Versión web, la que se usa: https://manupm87.github.io/baby-monitor/app/
 
 Es una ayuda hecha en casa. No es un dispositivo de seguridad certificado.
 No sustituye a vigilar al bebé.
@@ -14,6 +15,27 @@ No sustituye a vigilar al bebé.
   <img src="docs/img/ver.png" alt="Espectador en directo, con las barras de sonido y el modo noche" width="260">
   <img src="docs/img/camara.png" alt="La cámara emitiendo, con «Girar», «Noche» y «Añadir»" width="260">
 </p>
+
+## La web: página de presentación y versión web
+
+La web tiene tres páginas:
+
+- La raíz es la **página de presentación**, en español: qué es, cómo funciona (con una animación del emparejamiento), las funciones (cada una con su demostración animada), la privacidad, las versiones (la versión web, la aplicación para iPhone y la de Android), los requisitos y las preguntas frecuentes. La misma página en inglés está en `en/`.
+  Es HTML estático, sin scripts que pinten nada: se genera al construir desde `src/landing/` (los textos, en `src/landing/texts/es.ts` y `en.ts`).
+  Las animaciones son solo CSS, sin librerías: corren mientras están a la vista y se quedan quietas con «reducir movimiento» activado en el sistema.
+- `app/` es la **versión web** («lite»): la aplicación de siempre, la que emite y la que mira. Todo lo que sigue en este documento habla de ella.
+
+La versión web vivía antes en la raíz, y lo que ya estaba repartido sigue funcionando:
+
+- Un enlace de emparejamiento antiguo (el QR o «Copiar enlace» de antes, con `#casa=…` en la raíz) lleva a la versión web con el mismo código. Los enlaces nuevos apuntan ya a `app/`.
+- Un dispositivo ya vinculado que abre la raíz va directo a la versión web. Para ver la página de presentación desde él, «Acerca de» en el inicio de la versión web (abre la raíz con `?info`, que evita ese salto).
+
+La página de presentación no redirige por idioma: si el navegador prefiere el otro idioma, lo ofrece en una línea arriba. No guarda nada; la raíz solo lee si el dispositivo está vinculado.
+
+La aplicación para iPhone está en desarrollo (rama `construccion`) y la página la presenta así, sin fecha y sin enlace de descarga.
+El día que tenga ficha en el App Store, basta con poner su dirección en `APP_STORE_URL` (`src/landing/site.ts`): la página cambia «En desarrollo» por el botón de descarga. Los textos de esa tarjeta hablan de intenciones («esto es lo que buscamos»); ese día hay que repasarlos.
+La aplicación y la versión web no se emparejan entre sí.
+La aplicación para Android sale como «Desarrollo futuro»: vendrá después de la de iPhone, y aún no ha empezado ni tiene fecha.
 
 ## Estado
 
@@ -28,7 +50,7 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
 
 ## Cómo se usa
 
-1. En el dispositivo que se queda con el bebé, abre la web en Safari y pulsa "Cámara". Permite el acceso a la cámara y al micrófono.
+1. En el dispositivo que se queda con el bebé, abre la versión web en Safari (desde la página de presentación, "Usar la versión web") y pulsa "Cámara". Permite el acceso a la cámara y al micrófono.
    Sobre la vista previa se leen "Emitiendo" y "Espectadores: 0". El número sube con cada espectador.
    Si la cámara no emite, la primera píldora dice "Detenida" en rojo y el motivo sale en un aviso debajo.
 2. La primera vez, en cuanto emite, sube sola una hoja con el código QR: "Añadir espectador".
@@ -36,12 +58,12 @@ No es visión nocturna: el iPhone no tiene infrarrojos, y en total oscuridad no 
 3. Escanea ese QR con la cámara del otro dispositivo y abre el enlace en Safari.
    Para un ordenador, o para enviarlo por un mensaje, pulsa "Copiar enlace" en esa misma hoja: es el mismo enlace del QR. Quien lo tenga y esté en tu wifi puede ver y oír.
    El enlace abre directamente el espectador y el dispositivo queda vinculado.
-   Si el enlace te llega en un mensaje y no se abre solo, abre la web, pulsa "Espectador", pégalo en el campo de la hoja y pulsa "Vincular".
+   Si el enlace te llega en un mensaje y no se abre solo, abre la versión web, pulsa "Espectador", pégalo en el campo de la hoja y pulsa "Vincular".
    En la cámara, "Cerrar" o un toque fuera de la hoja cierran el QR; si no, se cierra solo al minuto.
    A los 10 segundos sin tocarla, la pantalla se pone negra con el estado muy tenue. Un toque la vuelve a mostrar.
 4. En el otro dispositivo pulsa "Toca para ver" (hace falta un toque para que suene).
    Mientras busca, pone "Buscando la cámara…". Cuando llega el vídeo y suena, pone "En directo".
-   Las siguientes veces basta con abrir la web y pulsar "Espectador".
+   Las siguientes veces basta con abrir la web y pulsar "Espectador" (un dispositivo vinculado llega a la versión web aunque abra la raíz).
 5. Debajo del vídeo están las barras de sonido, "Modo noche" y el brillo. Alrededor del vídeo, un halo ámbar se enciende con el ruido.
    El brillo va de 100 % a 300 % y el dispositivo lo recuerda.
    "Modo noche" se lo pide a la cámara. Debajo se lee lo que la cámara ha hecho de verdad: "Modo noche: activado" o "Modo noche: desactivado".
@@ -76,7 +98,7 @@ Al tocarla sale la línea de diagnóstico, por ejemplo "Ruta: host → host · s
 Si la oculta, dice "sin comprobar".
 Si dice "¡NO es solo red local!", el vídeo no va solo por la wifi de casa (la web cierra esas conexiones en cuanto las ve).
 
-El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de inicio, abajo del todo, "¿Cómo funciona?" lo explica en una hoja, "Privacidad" dice qué se guarda y qué pasa por internet, y la última línea avisa de que es un apoyo y no un producto sanitario (el espectador lo dice también antes del primer toque). "Desvincular este dispositivo" pide confirmación y borra el código de emparejamiento solo de ese dispositivo: los demás siguen vinculados entre sí. Para volver a ver en él, hay que escanear de nuevo el QR de la cámara; si en él se pulsa "Cámara", se crea un emparejamiento nuevo y hay que volver a añadir los espectadores.
+El botón de volver (la flecha) lleva a la pantalla de inicio. En la pantalla de inicio, abajo del todo, "¿Cómo funciona?" lo explica en una hoja, "Privacidad" dice qué se guarda y qué pasa por internet, "Acerca de" lleva a la página de presentación, y la última línea avisa de que es un apoyo y no un producto sanitario (el espectador lo dice también antes del primer toque). "Desvincular este dispositivo" pide confirmación y borra el código de emparejamiento solo de ese dispositivo: los demás siguen vinculados entre sí. Para volver a ver en él, hay que escanear de nuevo el QR de la cámara; si en él se pulsa "Cámara", se crea un emparejamiento nuevo y hay que volver a añadir los espectadores.
 
 ## Requisitos
 
@@ -158,12 +180,18 @@ npm test           # pruebas de unidad (Vitest)
 npm run test:e2e   # prueba de humo (Playwright); usa relés públicos, no corre en CI
 npm run relays:check              # ¿sirve cada relé de src/relays.ts para emparejar?
 npm run relays:check -- --todos   # también los de la librería, para renovar la lista
+npm run og                        # las imágenes para compartir de la página de presentación
 ```
 
 `relays:check` abre dos navegadores aislados (Chromium de Playwright) que se emparejan usando un solo relé (o rastreador de la reserva), uno por uno.
 Sale con error si los relés Nostr sanos de la lista bajan de `MIN_HEALTHY` (3 de 5): aún se empareja, pero toca renovar la lista. Los rastreadores se enseñan, pero no cuentan para el error.
 
-`npm run build` deja la web en `dist/`.
+`npm run build` deja la web en `dist/`: `index.html` y `en/index.html` (la página de presentación) y `app/index.html` (la versión web).
+En `npm run dev` son las mismas rutas: `/`, `/en/` y `/app/`.
+Las pruebas de la página de presentación (`tests/landing.test.ts` y `e2e/landing.spec.ts`) no necesitan relés.
+
+`npm run og` vuelve a dibujar las imágenes que acompañan a un enlace compartido (`public/og-es.png` y `public/og-en.png`) a partir de la propia página; hay que repetirlo si cambian el título de la portada o la ilustración.
+La dirección pública de la web está en `SITE_URL` (`src/landing/site.ts`): va en las etiquetas que piden una dirección completa. Cambia el día que haya dominio propio.
 Cada push a `main` la publica en GitHub Pages con `.github/workflows/pages.yml`.
 `.github/workflows/relays.yml` pasa `relays:check -- --todos` cada lunes y a mano desde la pestaña Actions; si falla, GitHub avisa por correo.
 

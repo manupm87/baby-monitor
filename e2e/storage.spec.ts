@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { generateCode } from '../src/house'
-import { T } from '../src/texts'
+// Como en smoke.spec.ts: los textos esperados, del diccionario español (`T` en Node sigue el idioma de la máquina).
+import { es as T } from '../src/texts/es'
 
 // Qué queda guardado en cada dispositivo tras emparejar y ver en directo (lo que cuenta la hoja de privacidad):
 // solo el código de emparejamiento en localStorage; nada en IndexedDB (Trystero va sin identidad persistente).
@@ -20,9 +21,9 @@ test('tras emparejar, solo queda el código en localStorage y nada en IndexedDB'
   try {
     const camera = await cameraContext.newPage()
     const viewer = await viewerContext.newPage()
-    await camera.goto(`/#casa=${code}`)
+    await camera.goto(`/app/#casa=${code}`)
     await button(camera, T['botón cámara']).click()
-    await viewer.goto(`/#casa=${code}`)
+    await viewer.goto(`/app/#casa=${code}`)
     await button(viewer, T['botón ver']).click()
     await button(viewer, T['ver inicio']).click()
     await expect(viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 60_000 })

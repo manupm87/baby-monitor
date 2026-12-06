@@ -1,8 +1,9 @@
 // Textos de la interfaz, en el idioma del navegador: español (src/texts/es.ts, con el glosario) o inglés
 // (src/texts/en.ts). Los dos diccionarios tienen las mismas claves; el resto del código solo usa `T`.
 // Los textos con {marcadores} se completan con fill().
-import { en } from './texts/en'
-import { es, type TextKey } from './texts/es'
+// (Las dos importaciones llevan la extensión porque este archivo lo carga también vite.config.ts.)
+import { en } from './texts/en.ts'
+import { es, type TextKey } from './texts/es.ts'
 
 export type { TextKey }
 export type Lang = 'es' | 'en'

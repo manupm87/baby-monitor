@@ -26,10 +26,10 @@ async function pairWithBlocked(browser: Browser, blocked: { camera: boolean; vie
     page.on('pageerror', (e) => logs.push(`${name} pageerror: ${e.message}`))
   }
   try {
-    await camera.goto(`/#casa=${code}`)
+    await camera.goto(`/app/#casa=${code}`)
     await button(camera, T['botón cámara']).click()
     await expect(camera.locator('.status')).toHaveText(T['cámara emitiendo'])
-    await viewer.goto(`/#casa=${code}`)
+    await viewer.goto(`/app/#casa=${code}`)
     await button(viewer, T['botón ver']).click()
     const started = Date.now()
     await button(viewer, T['ver inicio']).click()
