@@ -1,146 +1,158 @@
-// Textos de la página de presentación en inglés: las mismas claves que ./es.ts (si falta o sobra una, no
-// compila). Sigue el glosario de src/texts/en.ts: "camera", "viewer", "device" (never "phone"; "iPhone" is
-// the product name), "streams", "live", "pair", "Wi-Fi", "app"; sentence case, no exclamation marks, quotes “…”.
-import type { LandingKey } from './es'
-
-export const en: Record<LandingKey, string> = {
-  'meta título': 'Baby monitor: live video and sound that stay on your Wi-Fi',
-  'meta descripción':
+// Landing page text in English. This dictionary is the base: its keys define `LandingKey`, and the Spanish
+// one (./es.ts) must have exactly the same keys (the compiler enforces it). The labels that also appear in
+// the web app ("Camera", "Live", "Local network only"…) aren't repeated here: they come from src/texts.
+//
+// Style: follows the glossary in src/texts/en.ts: "camera", "viewer", "device" (never "phone"; "iPhone" is
+// the product name), "streams", "live", "pair", "Wi-Fi", "app"; sentence case, no exclamation marks,
+// quotes “…”.
+//
+// Every sentence about the web version is a public promise, checked against the README and the code; if
+// they change, change this too. About the iPhone app, only what its design has settled is said
+// (docs/superpowers/specs/2026-12-04-apps-nativas-design.md, on the `construccion` branch), as an intention
+// and not as a fact: it isn't published yet.
+export const en = {
+  'meta title': 'Baby monitor: live video and sound that stay on your Wi-Fi',
+  'meta description':
     'Use the devices you already own as a baby monitor. Live, encrypted video and sound, never recorded and never off your Wi-Fi. No accounts and nothing to install.',
 
-  'nav nombre': 'Sections',
-  'nav cómo': 'How it works',
-  'nav privacidad': 'Privacy',
-  'nav versiones': 'iPhone app',
-  'nav abrir': 'Open the web version',
-  'otro idioma': 'Español',
-  'otro idioma aviso': 'Esta página está disponible en español.',
-  'otro idioma ir': 'Leer en español',
+  'nav name': 'Sections',
+  'nav how': 'How it works',
+  'nav privacy': 'Privacy',
+  'nav versions': 'iPhone app',
+  'nav open': 'Open the web version',
+  'other language': 'Español',
+  'other language notice': 'Esta página está disponible en español.',
+  'other language go': 'Leer en español',
 
-  'portada antetítulo': 'Private · Local · No accounts',
-  'portada título': 'The baby monitor that never leaves your Wi-Fi',
-  'portada texto':
+  'hero eyebrow': 'Private · Local · No accounts',
+  'hero title': 'The baby monitor that never leaves your Wi-Fi',
+  'hero text':
     'Leave one device with the baby and watch and listen live from another. Video and sound travel encrypted, directly between your devices: never recorded, never through a server.',
-  'portada usar': 'Use the web version',
-  'portada aplicación': 'iPhone app',
-  'portada nota': 'Free, with nothing to install and no accounts.',
-  'portada imagen': 'Illustration: a viewer watching live and, behind it, the camera streaming.',
+  'hero use': 'Use the web version',
+  'hero app': 'iPhone app',
+  'hero note': 'Free, with nothing to install and no accounts.',
+  'hero image': 'Illustration: a viewer watching live and, behind it, the camera streaming.',
 
-  'pasos título': 'Three steps and you’re set',
-  'pasos texto': 'With two devices on the same Wi-Fi. Nothing to install and nothing to sign up for.',
-  'paso 1 título': 'Leave one device with the baby',
-  'paso 1 texto':
+  'steps title': 'Three steps and you’re set',
+  'steps text': 'With two devices on the same Wi-Fi. Nothing to install and nothing to sign up for.',
+  'step 1 title': 'Leave one device with the baby',
+  'step 1 text':
     'Open the web version, tap “Camera” and allow the camera and the microphone. Leave it plugged in: the screen dims by itself and streaming continues.',
-  'paso 2 título': 'Scan the QR code with the other',
-  'paso 2 texto':
+  'step 2 title': 'Scan the QR code with the other',
+  'step 2 text':
     'The camera shows a QR code. Scan it with the device you will watch from, or send it the link. Only needed the first time.',
-  'paso 3 título': 'Watch and listen live',
-  'paso 3 texto': 'After that, just open the page and tap “Viewer”.',
-  'flujo imagen':
+  'step 3 title': 'Watch and listen live',
+  'step 3 text': 'After that, just open the page and tap “Viewer”.',
+  // The pairing animation: its description (for those who can't see it) and the label of the internet step.
+  'flow image':
     'Animation: the camera starts streaming and shows a QR code; the other device scans it; the two find each other over the internet with encrypted messages; after that, video and sound go directly from one to the other over the Wi-Fi.',
-  'flujo internet': 'Only to find each other',
+  'flow internet': 'Only to find each other',
 
-  'funciones título': 'Made for the night',
-  'funciones texto': 'Just enough for peace of mind in the next room, and nothing more.',
-  'función alarma título': 'It tells you when the signal is lost',
-  'función alarma texto':
+  'features title': 'Made for the night',
+  'features text': 'Just enough for peace of mind in the next room, and nothing more.',
+  'feature alarm title': 'It tells you when the signal is lost',
+  'feature alarm text':
     'If the camera stops responding, stops streaming or the sound stops, the viewer turns red and an alarm sounds.',
-  'función sonido título': 'Noise at a glance',
-  'función sonido texto':
+  'feature sound title': 'Noise at a glance',
+  'feature sound text':
     'Bars show the sound of the last 12 seconds, and an amber glow around the video lights up with noise.',
-  'función noche título': 'Night mode',
-  'función noche texto':
+  'feature night title': 'Night mode',
+  'feature night text':
     'Asks the camera for more light in each frame and brightens the image. It is experimental and it is not night vision: in total darkness nothing can be seen.',
-  'función red título': 'You know where it goes',
-  'función red texto':
+  'feature network title': 'You know where it goes',
+  'feature network text':
     'A pill over the video says “Local network only” when the stream travels only over your Wi-Fi. A route that leaves it is closed.',
-  'función espectadores título': 'More than one viewer',
-  'función espectadores texto':
+  'feature viewers title': 'More than one viewer',
+  'feature viewers text':
     'Add viewers with the same QR code. From a computer too: copy the link and open it in its browser.',
-  'función cámara título': 'The camera looks after itself',
-  'función cámara texto': 'It keeps the screen on and dimmed, and reopens the camera if streaming stops.',
+  'feature camera title': 'The camera looks after itself',
+  'feature camera text': 'It keeps the screen on and dimmed, and reopens the camera if streaming stops.',
 
-  'privacidad título': 'What happens on your Wi-Fi stays on your Wi-Fi',
-  'privacidad texto': 'It doesn’t rest on a promise: it is how it is built, and it can be checked.',
-  'privacidad nada título': 'Nothing is recorded',
-  'privacidad nada texto':
+  'privacy title': 'What happens on your Wi-Fi stays on your Wi-Fi',
+  'privacy text': 'It doesn’t rest on a promise: it is how it is built, and it can be checked.',
+  'privacy nothing title': 'Nothing is recorded',
+  'privacy nothing text':
     'Video and sound are never recorded or stored. No accounts, no cookies, no analytics and no ads.',
-  'privacidad directo título': 'Directly between your devices',
-  'privacidad directo texto':
+  'privacy direct title': 'Directly between your devices',
+  'privacy direct text':
     'Video and sound travel encrypted, from one device to the other over your Wi-Fi. Any route that leaves the local network is rejected.',
-  'privacidad internet título': 'The internet, only to find each other',
-  'privacidad internet texto':
+  'privacy internet title': 'The internet, only to find each other',
+  'privacy internet text':
     'In the web version, for the devices to find each other, a few encrypted pairing messages pass through public third-party servers. Those servers, and the host of this page, see your IP address, like any website. They receive no video or sound.',
-  'privacidad código título': 'The code is public',
-  'privacidad código texto': 'Anyone can read it and check what it does.',
-  'privacidad código enlace': 'See the code on GitHub',
+  'privacy code title': 'The code is public',
+  'privacy code text': 'Anyone can read it and check what it does.',
+  'privacy code link': 'See the code on GitHub',
 
-  'versiones título': 'Web today, apps on the way',
-  'versiones texto':
+  'versions title': 'Web today, apps on the way',
+  'versions text':
     'The web version is the one you can use today. The iPhone app is in development, to go where a browser can’t; the Android app will come later.',
-  'web nombre': 'Web version',
-  'web etiqueta': 'Lite · Available',
-  'web texto': 'Runs in the browser, with nothing to install.',
-  'web punto 1': 'Camera and viewer in Safari, on iOS 16.4 or later; the viewer, in a computer’s browser too.',
-  'web punto 2': 'The internet only to connect; after that, video and sound stay on your Wi-Fi.',
-  'web punto 3': 'On the camera, the page open and in the foreground.',
-  'web punto 4': 'Free, with no ads and no purchases.',
-  'web abrir': 'Open the web version',
-  'aplicación nombre': 'iPhone app',
-  'aplicación etiqueta': 'In development',
-  'aplicación etiqueta disponible': 'Available',
-  'aplicación texto': 'A native app, for what a browser doesn’t allow. This is what we are aiming for:',
-  'aplicación punto 1': 'A better image in the dark: direct control of the camera’s exposure and sensitivity.',
-  'aplicación punto 2': 'Pairing without the internet: devices find each other on your Wi-Fi, with no third-party servers.',
-  'aplicación punto 3': 'Sound keeps playing with the viewer locked or the app in the background.',
-  'aplicación punto 4': 'A notification on the lock screen if the alarm goes off.',
-  'aplicación nota': 'It isn’t available yet, and these features may change.',
-  'aplicación aparte': 'The app and the web version don’t pair with each other.',
-  'aplicación seguir': 'Follow development on GitHub',
-  'aplicación descargar': 'Download on the App Store',
-  'android nombre': 'Android app',
-  'android etiqueta': 'Future development',
-  'android texto': 'It will come after the iPhone app, and the two will work with each other.',
-  'android punto 1': 'First the viewer; later, the camera too.',
-  'android punto 2': 'A viewer on Android will see a camera on iPhone, and the other way round.',
-  'android punto 3': 'As on iPhone: no internet needed to pair and no third-party servers.',
-  'android nota': 'Its development hasn’t started yet and it has no date.',
+  'web name': 'Web version',
+  'web tag': 'Lite · Available',
+  'web text': 'Runs in the browser, with nothing to install.',
+  'web point 1': 'Camera and viewer in Safari, on iOS 16.4 or later; the viewer, in a computer’s browser too.',
+  'web point 2': 'The internet only to connect; after that, video and sound stay on your Wi-Fi.',
+  'web point 3': 'On the camera, the page open and in the foreground.',
+  'web point 4': 'Free, with no ads and no purchases.',
+  'web open': 'Open the web version',
+  'app name': 'iPhone app',
+  'app tag': 'In development',
+  'app tag available': 'Available',
+  'app text': 'A native app, for what a browser doesn’t allow. This is what we are aiming for:',
+  'app point 1': 'A better image in the dark: direct control of the camera’s exposure and sensitivity.',
+  'app point 2': 'Pairing without the internet: devices find each other on your Wi-Fi, with no third-party servers.',
+  'app point 3': 'Sound keeps playing with the viewer locked or the app in the background.',
+  'app point 4': 'A notification on the lock screen if the alarm goes off.',
+  // Only while it isn't published; the second sentence ('app separate'), always.
+  'app note': 'It isn’t available yet, and these features may change.',
+  'app separate': 'The app and the web version don’t pair with each other.',
+  'app follow': 'Follow development on GitHub',
+  'app download': 'Download on the App Store',
+  // Android: settled in the same design (phases 2 and 3, after iPhone), not started and with no date.
+  'android name': 'Android app',
+  'android tag': 'Future development',
+  'android text': 'It will come after the iPhone app, and the two will work with each other.',
+  'android point 1': 'First the viewer; later, the camera too.',
+  'android point 2': 'A viewer on Android will see a camera on iPhone, and the other way round.',
+  'android point 3': 'As on iPhone: no internet needed to pair and no third-party servers.',
+  'android note': 'Its development hasn’t started yet and it has no date.',
 
-  'requisitos título': 'What you need',
-  'requisito 1': 'Every device on the same Wi-Fi. Guest networks, and networks that isolate devices from each other, don’t work.',
-  'requisito 2': 'The camera device, plugged in.',
-  'requisito 3': 'On iPhone, Safari with iOS 16.4 or later.',
-  'requisito 4': 'The internet at the moment of connecting.',
+  'requirements title': 'What you need',
+  'requirement 1': 'Every device on the same Wi-Fi. Guest networks, and networks that isolate devices from each other, don’t work.',
+  'requirement 2': 'The camera device, plugged in.',
+  'requirement 3': 'On iPhone, Safari with iOS 16.4 or later.',
+  'requirement 4': 'The internet at the moment of connecting.',
 
-  'preguntas título': 'Frequently asked questions',
-  'pregunta fuera': 'Can I watch the baby from outside the home?',
-  'respuesta fuera':
+  'faq title': 'Frequently asked questions',
+  'question away': 'Can I watch the baby from outside the home?',
+  'answer away':
     'No. Video and sound only travel over your Wi-Fi: that is what keeps them private. From another network, the viewer can’t find the camera.',
-  'pregunta graba': 'Is anything recorded or stored?',
-  'respuesta graba':
+  'question recording': 'Is anything recorded or stored?',
+  'answer recording':
     'No. There are no recordings, no accounts and no history. Each device keeps only the pairing code and the brightness setting, and “Unpair this device” deletes the code.',
-  'pregunta internet': 'Does it need the internet?',
-  'respuesta internet':
+  'question internet': 'Does it need the internet?',
+  'answer internet':
     'The web version does, only for the devices to find each other when connecting. Once connected, video and sound continue even if the internet goes down; reconnecting needs it again.',
-  'pregunta corte': 'What happens if it cuts out?',
-  'respuesta corte':
+  'question dropout': 'What happens if it cuts out?',
+  'answer dropout':
     'The viewer raises the alarm: a red screen, the reason and a chime that repeats. It goes off after 8 seconds without news from the camera, if the camera stops streaming or disconnects, or if the sound on your device has been stopped for 5 seconds. Keep the viewer’s page open: with the device locked, the system may pause it.',
-  'pregunta precio': 'How much does it cost?',
-  'respuesta precio': 'The web version is free, with no ads and no purchases.',
-  'pregunta fecha': 'When is the iPhone app coming out?',
-  'respuesta fecha': 'There is no date. It is in development; when it is available, the link will be on this page.',
-  'respuesta fecha disponible': 'It is already available on the App Store.',
-  'pregunta android': 'Will there be an Android app?',
-  'respuesta android':
+  'question price': 'How much does it cost?',
+  'answer price': 'The web version is free, with no ads and no purchases.',
+  'question date': 'When is the iPhone app coming out?',
+  'answer date': 'There is no date. It is in development; when it is available, the link will be on this page.',
+  'answer date available': 'It is already available on the App Store.',
+  'question android': 'Will there be an Android app?',
+  'answer android':
     'It is planned as future development, after the iPhone app, and still without a date. The viewer will come first and the camera later.',
-  'pregunta supervisión': 'Does it replace watching the baby?',
-  'respuesta supervisión':
+  'question supervision': 'Does it replace watching the baby?',
+  'answer supervision':
     'No. It is an aid, not a medical device or a certified safety device: it doesn’t replace adult supervision.',
 
-  'cierre título': 'Try it with two devices',
-  'cierre texto': 'Open the web version on the one that stays with the baby and tap “Camera”.',
+  'closing title': 'Try it with two devices',
+  'closing text': 'Open the web version on the one that stays with the baby and tap “Camera”.',
 
-  'pie código': 'Code on GitHub',
-  'pie licencia': 'License',
-  'pie derechos': '© 2026 Dobra Tech Labs SL',
-}
+  'footer code': 'Code on GitHub',
+  'footer license': 'License',
+  'footer rights': '© 2026 Dobra Tech Labs SL',
+} as const satisfies Record<string, string>
+
+export type LandingKey = keyof typeof en

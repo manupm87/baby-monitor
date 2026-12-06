@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Las claves sencillas van en los ajustes del proyecto (INFOPLIST_KEY_*); aquí, las listas. -->
+	<!-- Simple keys live in the project build settings (INFOPLIST_KEY_*); lists go here. -->
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_babymonitor._tcp</string>
@@ -18,12 +18,12 @@
 			</array>
 		</dict>
 	</array>
-	<!-- El espectador sigue sonando y vigilando con el móvil bloqueado. -->
+	<!-- The viewer keeps playing sound and monitoring with the phone locked. -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
 	</array>
-	<!-- Solo cifrado estándar (TLS/DTLS-SRTP de WebRTC y AES-GCM de CryptoKit): exento. -->
+	<!-- Standard encryption only (WebRTC's TLS/DTLS-SRTP and CryptoKit's AES-GCM): exempt. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

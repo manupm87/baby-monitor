@@ -1,14 +1,14 @@
-// Comprueba de verdad que cada relé de src/relays.ts sirve para emparejar: dos navegadores aislados
-// (sin nada compartido, como dos dispositivos) abren scripts/relays/index.html y se unen a una sala
-// nueva usando solo ese relé, con el mismo código de la web (joinHouse). Sirve si los dos reciben el
-// saludo del otro antes de TIMEOUT_MS. Igual con los rastreadores de la vía de reserva (TRACKERS), con
-// la cámara pasiva como en la web.
+// Checks for real that each relay in src/relays.ts works for pairing: two isolated browsers (sharing
+// nothing, like two devices) open scripts/relays/index.html and join a new room using only that relay,
+// with the same code as the web app (joinHouse). It works if both receive the other's hello before
+// TIMEOUT_MS. The same with the trackers of the fallback route (TRACKERS), with the camera passive as in
+// the web app.
 //
-//   npm run relays:check            los relés y rastreadores de la lista
-//   npm run relays:check -- --todos también los de la librería (para renovar la lista)
+//   npm run relays:check            the relays and trackers in the list
+//   npm run relays:check -- --all   also the library's own (to renew the list)
 //
-// Sale con código 1 si los relés Nostr sanos de la lista son menos que MIN_HEALTHY (src/relays.ts).
-// Los rastreadores se enseñan pero no cuentan para el código de salida: son solo la reserva.
+// Exits with code 1 if the healthy Nostr relays in the list are fewer than MIN_HEALTHY (src/relays.ts).
+// Trackers are shown but don't count towards the exit code: they are only the fallback.
 import { createServer } from 'vite'
 import { chromium } from '@playwright/test'
 import { defaultRelayUrls as nostrDefaults } from '@trystero-p2p/nostr'
@@ -19,7 +19,7 @@ import { MIN_HEALTHY, RELAYS, TRACKERS } from '../../src/relays.ts'
 const TIMEOUT_MS = 25_000
 const PARALLEL = 6
 
-const all = process.argv.includes('--todos')
+const all = process.argv.includes('--all')
 const withExtra = (listed, extra) => [...listed, ...(all ? extra.filter((u) => !listed.includes(u)) : [])]
 const candidates = [
   ...withExtra(RELAYS, nostrDefaults).map((url) => ({ kind: 'nostr', url, listed: RELAYS.includes(url) })),
@@ -35,14 +35,14 @@ const server = await createServer({
 await server.listen()
 const base = server.resolvedUrls.local[0]
 
-// Las mismas opciones que las pruebas e2e: direcciones IP reales, cámara y micrófono falsos.
+// The same options as the e2e tests: real IP addresses, fake camera and microphone.
 const browser = await chromium.launch({
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns'],
 })
 
 const code = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('')
 
-// Un lado: un contexto propio (ni almacenamiento ni identidad compartidos con el otro lado).
+// One side: its own context (no storage or identity shared with the other side).
 async function side(c, room, role) {
   const context = await browser.newContext()
   try {
@@ -78,17 +78,17 @@ await server.close()
 const order = new Map(candidates.map((c, i) => [c.url, i]))
 results.sort((x, y) => order.get(x.url) - order.get(y.url))
 const width = Math.max(...candidates.map((c) => c.url.length))
-console.log(`${'relé'.padEnd(width)}  vía      sirve  tiempo   en la lista`)
+console.log(`${'relay'.padEnd(width)}  route     works  time     listed`)
 for (const r of results) {
   const time = r.ok ? `${(r.ms / 1000).toFixed(1)} s` : '-'
-  const via = r.kind === 'nostr' ? 'nostr' : 'reserva'
-  console.log(`${r.url.padEnd(width)}  ${via.padEnd(7)}  ${(r.ok ? 'sí' : 'no').padEnd(5)}  ${time.padEnd(7)}  ${r.listed ? 'sí' : 'no'}`)
+  const route = r.kind === 'nostr' ? 'nostr' : 'fallback'
+  console.log(`${r.url.padEnd(width)}  ${route.padEnd(8)}  ${(r.ok ? 'yes' : 'no').padEnd(5)}  ${time.padEnd(7)}  ${r.listed ? 'yes' : 'no'}`)
 }
 const healthy = results.filter((r) => r.ok && r.listed && r.kind === 'nostr').length
 const spare = results.filter((r) => r.ok && r.listed && r.kind === 'torrent').length
-console.log(`\nRelés Nostr sanos de la lista: ${healthy} de ${RELAYS.length} (mínimo ${MIN_HEALTHY}).`)
-console.log(`Rastreadores de reserva sanos: ${spare} de ${TRACKERS.length}.`)
+console.log(`\nHealthy listed Nostr relays: ${healthy} of ${RELAYS.length} (minimum ${MIN_HEALTHY}).`)
+console.log(`Healthy fallback trackers: ${spare} of ${TRACKERS.length}.`)
 if (healthy < MIN_HEALTHY) {
-  console.log('Por debajo del mínimo: hay que renovar la lista (npm run relays:check -- --todos).')
+  console.log('Below the minimum: the list needs renewing (npm run relays:check -- --all).')
   process.exit(1)
 }

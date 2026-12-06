@@ -3,7 +3,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// La extensión de la app: solo la Live Activity del espectador (pantalla de bloqueo y Dynamic Island).
+/// The app's extension: only the viewer's Live Activity (Lock Screen and Dynamic Island).
 @main
 struct MonitorWidgets: WidgetBundle {
     var body: some Widget {
@@ -76,7 +76,7 @@ private struct LockScreenView: View {
     }
 }
 
-/// La última foto de la cámara (o un icono si aún no hay ninguna).
+/// The camera's latest snapshot (or an icon if there's none yet).
 private struct Snapshot: View {
     let version: Int
 
@@ -111,7 +111,7 @@ private struct StatusLine: View {
                     .font(.caption)
                     .foregroundStyle(Colors.foreground.opacity(0.85))
             } else if state.night {
-                Label("Modo noche", systemImage: "moon.fill")
+                Label("Night mode", systemImage: "moon.fill")
                     .font(.caption)
                     .foregroundStyle(Colors.foreground.opacity(0.85))
             }
@@ -120,7 +120,7 @@ private struct StatusLine: View {
     }
 }
 
-/// Noche y Nana (con "siguiente" mientras suena una). Se ejecutan en la app, sin abrirla.
+/// Night and Lullaby (with "next" while one is playing). They run in the app, without opening it.
 private struct Controls: View {
     let state: MonitorActivityAttributes.ContentState
 
@@ -168,21 +168,21 @@ private func signalColor(_ signal: MonitorActivityAttributes.ContentState.Signal
 }
 
 private func longText(_ state: MonitorActivityAttributes.ContentState, stale: Bool) -> String {
-    if stale { return "Sin noticias del espectador" }
+    if stale { return String(localized: "No updates from the viewer") }
     switch state.signal {
-    case .live: return "En directo"
-    case .soundOnly: return "Solo sonido"
-    case .lost: return "Sin señal"
-    case .searching: return "Buscando la cámara…"
+    case .live: return String(localized: "Live")
+    case .soundOnly: return String(localized: "Sound only")
+    case .lost: return String(localized: "No signal")
+    case .searching: return String(localized: "Looking for the camera…")
     }
 }
 
 private func shortText(_ state: MonitorActivityAttributes.ContentState, stale: Bool) -> String {
     if stale { return "—" }
     switch state.signal {
-    case .live: return "Directo"
-    case .soundOnly: return "Sonido"
-    case .lost: return "Sin señal"
-    case .searching: return "Buscando"
+    case .live: return String(localized: "live.compact", defaultValue: "Live", comment: "Compact Dynamic Island label")
+    case .soundOnly: return String(localized: "Sound", comment: "Compact Dynamic Island label: sound only")
+    case .lost: return String(localized: "No signal")
+    case .searching: return String(localized: "Searching", comment: "Compact Dynamic Island label")
     }
 }

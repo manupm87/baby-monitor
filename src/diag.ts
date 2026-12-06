@@ -1,15 +1,15 @@
-// Diagnóstico: qué par de candidatos ICE se eligió y si el vídeo va solo por la red local.
-// Se juzga por el tipo de candidato y por la dirección del OTRO lado (remoteVerdict en lan.ts):
-// - lanOnly true: los dos tipos son host/prflx y la dirección remota se ve y es local (privada,
-//   ".local", o en la misma /64 que la local);
-// - false: algún tipo es srflx/relay, o la dirección remota se ve y no es local;
-// - null ("sin comprobar"): lo demás (p. ej. el navegador oculta la dirección remota).
-// Una dirección local global sola (la IPv6 propia emparejada con un ".local") no lo hace false.
+// Diagnostics: which ICE candidate pair was selected and whether the video stays on the local network.
+// Judged by the candidate type and by the address of the OTHER side (remoteVerdict in lan.ts):
+// - lanOnly true: both types are host/prflx and the remote address is visible and local (private,
+//   ".local", or in the same /64 as the local one);
+// - false: some type is srflx/relay, or the remote address is visible and not local;
+// - null ("unverified"): everything else (e.g. the browser hides the remote address).
+// A global local address alone (our own IPv6 paired with a ".local") doesn't make it false.
 
 import { remoteVerdict } from './lan'
 
 export type Route = { local: string; remote: string; lanOnly: boolean | null }
-// El par elegido, con las direcciones que el navegador enseña (null si las oculta).
+// The selected pair, with the addresses the browser shows (null if it hides them).
 export type Pair = { local: string; remote: string; localAddress: string | null; remoteAddress: string | null }
 
 type Report = Record<string, unknown>
@@ -17,8 +17,8 @@ type Report = Record<string, unknown>
 const LAN_TYPES = ['host', 'prflx']
 const WAN_TYPES = ['srflx', 'relay']
 
-// La dirección que enseña el candidato (`address`; Safari antiguo usa `ip`), o null si la oculta.
-// Chrome pone "0.0.0.0" o "::" en candidatos que no enseña: tampoco cuentan como visibles.
+// The address the candidate shows (`address`; old Safari uses `ip`), or null if it hides it.
+// Chrome puts "0.0.0.0" or "::" in candidates it doesn't reveal: those don't count as visible either.
 const HIDDEN = ['', '0.0.0.0', '::']
 const addressOf = (c: Report | undefined): string | null => {
   const a = c?.address ?? c?.ip
@@ -26,11 +26,11 @@ const addressOf = (c: Report | undefined): string | null => {
 }
 
 export function selectedPair(reports: Iterable<Report>): Pair | null {
-  const all = [...reports] // puede ser un iterador de un solo uso, como stats.values()
+  const all = [...reports] // it may be a single-use iterator, like stats.values()
   const byId = new Map(all.filter((r) => typeof r.id === 'string').map((r) => [r.id as string, r]))
 
   const transport = all.find((r) => r.type === 'transport' && typeof r.selectedCandidatePairId === 'string')
-  // Safari no siempre da el informe transport: entonces vale el par nominado y con éxito.
+  // Safari doesn't always provide the transport report: then the nominated, succeeded pair is used.
   const pair = transport
     ? byId.get(transport.selectedCandidatePairId as string)
     : all.find((r) => r.type === 'candidate-pair' && r.nominated === true && r.state === 'succeeded')
@@ -56,11 +56,12 @@ export function summarizeStats(reports: Iterable<Report>): Route | null {
   return { local, remote, lanOnly }
 }
 
-// La píldora de red sobre el vídeo: la clave de su texto en `T` y su tono.
-export function routeBadge(lanOnly: boolean | null): { key: 'red local' | 'red fuera' | 'red sin comprobar'; tone: 'ok' | 'alert' | 'muted' } {
-  if (lanOnly === true) return { key: 'red local', tone: 'ok' }
-  if (lanOnly === false) return { key: 'red fuera', tone: 'alert' }
-  return { key: 'red sin comprobar', tone: 'muted' }
+// The network pill over the video: the key of its text in `T` and its tone.
+
+export function routeBadge(lanOnly: boolean | null): { key: 'network local' | 'network outside' | 'network unverified'; tone: 'ok' | 'alert' | 'muted' } {
+  if (lanOnly === true) return { key: 'network local', tone: 'ok' }
+  if (lanOnly === false) return { key: 'network outside', tone: 'alert' }
+  return { key: 'network unverified', tone: 'muted' }
 }
 
 async function statsOf(pc: RTCPeerConnection): Promise<Iterable<Report> | null> {

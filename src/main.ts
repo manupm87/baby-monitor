@@ -1,6 +1,6 @@
-// Lo primero: lo que le falta a Safari de iOS 16.4–17.3 para que Trystero funcione.
+// First of all: what Safari on iOS 16.4–17.3 is missing for Trystero to work.
 import './polyfills'
-// Fuentes empaquetadas con la web (nada se carga de fuera): Fraunces para títulos, Figtree para el resto.
+// Fonts bundled with the site (nothing is loaded from elsewhere): Fraunces for headings, Figtree for the rest.
 import '@fontsource-variable/fraunces'
 import '@fontsource-variable/figtree'
 import './style.css'
@@ -11,12 +11,12 @@ import { mountSetup } from './setup/screen'
 import { LANG, T } from './texts'
 import { mountViewer } from './viewer/screen'
 
-// El idioma elegido al cargar (texts.ts), también para el documento: lectores de pantalla y título de la pestaña.
+// The language chosen on load (texts.ts), for the document too: screen readers and the tab title.
 document.documentElement.lang = LANG
-document.title = T['título']
+document.title = T['title']
 
-// localStorage puede lanzar (Safari privado, almacenamiento bloqueado): entonces vale el
-// código del fragmento, si lo hay, y vive solo en memoria durante esta sesión.
+// localStorage can throw (Safari private mode, blocked storage): then the code from the fragment, if
+// any, is used, and lives only in memory for this session.
 function initialCode(hash: string): string | null {
   try {
     return resolveCode(hash, localStorage)
@@ -28,15 +28,15 @@ function initialCode(hash: string): string | null {
 const root = document.getElementById('app')!
 const hash = location.hash
 let code = initialCode(hash)
-// El enlace del QR (#casa=…&modo=ver) abre directamente el espectador. Solo con un código válido en
-// el propio enlace: un código inválido se ignora como siempre, diga lo que diga `modo`.
-const startOn: ScreenName = codeFromHash(hash) && modeFromHash(hash) === 'ver' ? 'viewer' : 'setup'
-// El código no debe quedarse en la barra de direcciones ni en el historial.
+// The QR link (#house=…&mode=view, or the legacy #casa=…&modo=ver) opens the viewer directly. Only with
+// a valid code in the link itself: an invalid code is ignored as always, whatever `mode` says.
+const startOn: ScreenName = codeFromHash(hash) && modeFromHash(hash) === 'view' ? 'viewer' : 'setup'
+// The code must not stay in the address bar or in the history.
 history.replaceState(null, '', location.pathname)
 
 let unmount = () => {}
 
-// `firstRun` solo cuando "Cámara" acaba de crear el código en este dispositivo.
+// `firstRun` only when "Camera" has just created the code on this device.
 function show(to: ScreenName, firstRun = false): void {
   unmount()
   const current = code

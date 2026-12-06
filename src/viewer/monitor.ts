@@ -1,34 +1,34 @@
-// ¿Hay señal de la cámara? Máquina de estados pura: sin DOM ni temporizadores, con el reloj inyectado.
-// Una señal perdida nunca debe parecer "el bebé duerme": desde `en-directo`, cualquier duda es `sin-senal`.
+// Is there a signal from the camera? A pure state machine: no DOM or timers, with the clock injected.
+// A lost signal must never look like "the baby is asleep": from `live`, any doubt is `no-signal`.
 
 export const BEAT_TIMEOUT_MS = 8000
 export const SEARCH_TIMEOUT_MS = 30000
-// Un tick() que llega más de RESUME_GAP_MS después del anterior es una reanudación: la página estuvo
-// congelada o frenada (iPhone bloqueado) y los latidos en cola pueden llegar justo después.
+// A tick() arriving more than RESUME_GAP_MS after the previous one is a resume: the page was frozen or
+// throttled (iPhone locked) and queued beats may arrive right after.
 export const RESUME_GAP_MS = 3000
 export const RESUME_GRACE_MS = 5000
 
-export type SignalState = 'buscando' | 'en-directo' | 'sin-senal'
-export type LostReason = 'sin-latido' | 'camara-parada' | 'camara-salio'
+export type SignalState = 'searching' | 'live' | 'no-signal'
+export type LostReason = 'no-beat' | 'camera-stopped' | 'camera-left'
 
 type Handler = (state: SignalState, reason: LostReason | null) => void
 
 export class SignalMonitor {
   private readonly now: () => number
-  private readonly since: number // inicio de la búsqueda
-  private _state: SignalState = 'buscando'
+  private readonly since: number // start of the search
+  private _state: SignalState = 'searching'
   private _reason: LostReason | null = null
   private _searchingTooLong = false
   private camera: string | null = null
-  // Cámaras que saludaron, en orden, y no se han ido: si la elegida se va, la siguiente la sustituye
-  // (no volverá a saludar).
+  // Cameras that said hello, in order, and haven't left: if the chosen one leaves, the next one replaces
+  // it (it won't say hello again).
   private readonly cameras: string[] = []
-  // Pares de los que llegó un stream: puede llegar antes que su saludo.
+  // Peers a stream arrived from: it may arrive before their hello.
   private readonly streams = new Set<string>()
   private lastBeat: { at: number; captureOk: boolean } | null = null
   private lastTick: number
-  // Prórroga de "sin latido" al reanudar: se gasta al usarla y solo la rearma un latido nuevo,
-  // para que unos ticks muy espaciados sin latidos nunca la alarguen sin fin.
+  // Grace period for "no beat" on resume: used up once used, and only a new beat re-arms it, so that
+  // widely spaced ticks without beats never extend it endlessly.
   private graceArmed = true
   private graceUntil: number | null = null
   private handlers: Handler[] = []
@@ -55,9 +55,9 @@ export class SignalMonitor {
     return this._searchingTooLong
   }
 
-  // Mientras se busca: la cámara elegida ya ha dicho en su último latido que no emite.
+  // While searching: the chosen camera has already said in its last beat that it isn't streaming.
   get cameraStopped(): boolean {
-    return this._state === 'buscando' && this.lastBeat !== null && !this.lastBeat.captureOk
+    return this._state === 'searching' && this.lastBeat !== null && !this.lastBeat.captureOk
   }
 
   onChange(h: Handler): void {
@@ -75,8 +75,9 @@ export class SignalMonitor {
     const i = this.cameras.indexOf(peerId)
     if (i >= 0) this.cameras.splice(i, 1)
     if (peerId === this.camera) {
-      // La salida se avisa aunque haya otra cámara: esa tiene que demostrar con un latido que está viva.
-      if (this._state !== 'buscando') this.set('sin-senal', 'camara-salio')
+      // The departure is reported even if there is another camera: that one has to prove with a beat
+      // that it is alive.
+      if (this._state !== 'searching') this.set('no-signal', 'camera-left')
       this.choose(this.cameras[0] ?? null)
     }
     this.evaluate()
@@ -100,7 +101,7 @@ export class SignalMonitor {
     const t = this.now()
     const resumed = t - this.lastTick > RESUME_GAP_MS
     this.lastTick = t
-    if (resumed && this.graceArmed && this._state === 'en-directo' && this.beatExpired(t)) {
+    if (resumed && this.graceArmed && this._state === 'live' && this.beatExpired(t)) {
       this.graceArmed = false
       this.graceUntil = t + RESUME_GRACE_MS
     }
@@ -113,28 +114,28 @@ export class SignalMonitor {
 
   private choose(peerId: string | null) {
     this.camera = peerId
-    this.lastBeat = null // los latidos de otra cámara no cuentan
+    this.lastBeat = null // another camera's beats don't count
     this.graceUntil = null
   }
 
-  // Por qué no hay directo ahora mismo, o null si lo hay.
+  // Why there is no live feed right now, or null if there is.
   private missing(): LostReason | null {
-    if (this.camera === null || !this.streams.has(this.camera)) return 'camara-salio'
-    if (this.lastBeat === null) return 'sin-latido'
+    if (this.camera === null || !this.streams.has(this.camera)) return 'camera-left'
+    if (this.lastBeat === null) return 'no-beat'
     const t = this.now()
     const postponed = this.graceUntil !== null && t < this.graceUntil
-    if (this.beatExpired(t) && !postponed) return 'sin-latido'
-    if (!this.lastBeat.captureOk) return 'camara-parada'
+    if (this.beatExpired(t) && !postponed) return 'no-beat'
+    if (!this.lastBeat.captureOk) return 'camera-stopped'
     return null
   }
 
   private evaluate() {
     const missing = this.missing()
-    if (missing === null) this.set('en-directo', null)
-    else if (this._state === 'buscando') this._searchingTooLong = this.now() - this.since >= SEARCH_TIMEOUT_MS
-    // Tras irse la cámara, el motivo sigue siendo ese hasta volver a estar en directo.
-    else if (this._reason !== 'camara-salio') this.set('sin-senal', missing)
-    if (this._state !== 'buscando') this._searchingTooLong = false
+    if (missing === null) this.set('live', null)
+    else if (this._state === 'searching') this._searchingTooLong = this.now() - this.since >= SEARCH_TIMEOUT_MS
+    // After the camera leaves, that stays the reason until it is live again.
+    else if (this._reason !== 'camera-left') this.set('no-signal', missing)
+    if (this._state !== 'searching') this._searchingTooLong = false
   }
 
   private set(state: SignalState, reason: LostReason | null) {

@@ -6,18 +6,18 @@ import Testing
     @Test func linkRoundTrip() throws {
         let key = HouseKey.random()
         let url = PairingLink.url(for: key)
-        #expect(url.absoluteString.hasPrefix("babymonitor://casa#"))
+        #expect(url.absoluteString.hasPrefix("babymonitor://home#"))
         #expect(PairingLink.key(from: url) == key)
         #expect(PairingLink.key(from: "  \(url.absoluteString)\n") == key)
     }
 
     @Test func rejectsBadLinks() {
         let good = HouseKey.random().base64URL
-        #expect(PairingLink.key(from: "https://casa#\(good)") == nil)
-        #expect(PairingLink.key(from: "babymonitor://otra#\(good)") == nil)
-        #expect(PairingLink.key(from: "babymonitor://casa#") == nil)
-        #expect(PairingLink.key(from: "babymonitor://casa#abc") == nil)  // corta
-        #expect(PairingLink.key(from: "babymonitor://casa#\(good)+") == nil)  // no es base64url
+        #expect(PairingLink.key(from: "https://home#\(good)") == nil)
+        #expect(PairingLink.key(from: "babymonitor://other#\(good)") == nil)
+        #expect(PairingLink.key(from: "babymonitor://home#") == nil)
+        #expect(PairingLink.key(from: "babymonitor://home#abc") == nil)  // too short
+        #expect(PairingLink.key(from: "babymonitor://home#\(good)+") == nil)  // not base64url
     }
 
     @Test func serviceNameIsStableAndPerHouse() throws {
@@ -37,11 +37,11 @@ import Testing
         .candidate(Candidate(sdp: "candidate:1 1 udp 1 192.168.1.2 5000 typ host", sdpMid: "0", sdpMLineIndex: 0)),
         .candidate(Candidate(sdp: "candidate:x", sdpMid: nil, sdpMLineIndex: 1)),
         .beat(Beat(streaming: true, viewers: 2, night: false)),
-        .beat(Beat(streaming: false, viewers: 0, night: true, reason: "Cámara interrumpida")),
+        .beat(Beat(streaming: false, viewers: 0, night: true, reason: "Camera interrupted")),
         .beat(Beat(streaming: true, video: false, viewers: 1, night: false)),
         .night(on: true),
         .beat(Beat(streaming: true, viewers: 1, night: false, lullaby: "brahms")),
-        .lullaby("ruido"),
+        .lullaby("noise"),
         .lullaby(nil),
         .snapshot(nil),
         .snapshot(Data([0xFF, 0xD8, 0xFF, 0x00])),
@@ -54,20 +54,20 @@ import Testing
 
     @Test func wireNames() throws {
         let json = try #require(String(data: Message.hello(Hello(role: .camera, id: "x")).encoded(), encoding: .utf8))
-        #expect(json == #"{"id":"x","rol":"camara","t":"hola","v":1}"#)
+        #expect(json == #"{"id":"x","role":"camera","t":"hello","v":1}"#)
     }
 
     @Test func beatWithoutImageFieldMeansVideo() throws {
-        let beat = try Message.decode(Data(#"{"t":"latido","emitiendo":true,"espectadores":1,"noche":false}"#.utf8))
+        let beat = try Message.decode(Data(#"{"t":"heartbeat","streaming":true,"viewers":1,"night":false}"#.utf8))
         #expect(beat == .beat(Beat(streaming: true, video: true, viewers: 1, night: false)))
     }
 
     @Test func unknownTypeAndMalformed() throws {
-        #expect(try Message.decode(Data(#"{"t":"futuro","x":1}"#.utf8)) == .unknown("futuro"))
-        #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"noche","on":1}"#.utf8)) }
-        #expect(try Message.decode(Data(#"{"t":"nana"}"#.utf8)) == .lullaby(nil))
-        #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"nana","id":3}"#.utf8)) }
-        #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"hola","rol":"otro","id":"x","v":1}"#.utf8)) }
+        #expect(try Message.decode(Data(#"{"t":"future","x":1}"#.utf8)) == .unknown("future"))
+        #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"night","on":1}"#.utf8)) }
+        #expect(try Message.decode(Data(#"{"t":"lullaby"}"#.utf8)) == .lullaby(nil))
+        #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"lullaby","id":3}"#.utf8)) }
+        #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"hello","role":"other","id":"x","v":1}"#.utf8)) }
         #expect(throws: (any Error).self) { try Message.decode(Data("no json".utf8)) }
     }
 }
@@ -91,25 +91,25 @@ import Testing
         var stranger = SessionCrypto(house: .random(), role: .viewer, mine: viewerNonce, theirs: cameraNonce)
         var viewer = SessionCrypto(house: house, role: .viewer, mine: viewerNonce, theirs: cameraNonce)
 
-        let first = try camera.seal(Data("hola".utf8))
+        let first = try camera.seal(Data("hello".utf8))
         #expect(throws: (any Error).self) { try stranger.open(first) }
 
         _ = try viewer.open(first)
-        #expect(throws: (any Error).self) { try viewer.open(first) }  // repetido
+        #expect(throws: (any Error).self) { try viewer.open(first) }  // replayed
 
         var cameraCopy = SessionCrypto(house: house, role: .camera, mine: cameraNonce, theirs: viewerNonce)
-        #expect(throws: (any Error).self) { try cameraCopy.open(first) }  // devuelto a quien lo envió
+        #expect(throws: (any Error).self) { try cameraCopy.open(first) }  // reflected back to the sender
     }
 
     @Test func framing() throws {
-        let a = FrameCodec.encode(Data("uno".utf8))
+        let a = FrameCodec.encode(Data("one".utf8))
         let b = FrameCodec.encode(Data())
         let c = FrameCodec.encode(Data(repeating: 9, count: 300))
         var decoder = FrameDecoder()
         let stream = a + b + c
         var frames: [Data] = []
         for byte in stream { frames += try decoder.push(Data([byte])) }
-        #expect(frames == [Data("uno".utf8), Data(), Data(repeating: 9, count: 300)])
+        #expect(frames == [Data("one".utf8), Data(), Data(repeating: 9, count: 300)])
 
         var big = FrameDecoder()
         #expect(throws: (any Error).self) { try big.push(Data([0x7f, 0, 0, 0])) }
@@ -134,7 +134,7 @@ import Testing
         #expect(LocalNetwork.isAllowedCandidate("a=candidate:1 1 udp 2122260223 fe80::1 54321 typ host"))
         #expect(!LocalNetwork.isAllowedCandidate("candidate:1 1 udp 2122260223 2a01:4f8::1 54321 typ host"))
         #expect(!LocalNetwork.isAllowedCandidate("candidate:1 1 udp 1686052607 192.168.1.5 54321 typ srflx raddr 0.0.0.0"))
-        #expect(!LocalNetwork.isAllowedCandidate("basura"))
+        #expect(!LocalNetwork.isAllowedCandidate("garbage"))
     }
 
     @Test func sdpBodies() {
@@ -179,9 +179,9 @@ import Testing
         watch.beat(beat, at: t0)
         #expect(watch.status(at: t0.addingTimeInterval(4), audioStoppedSince: t0) == .live(beat))
         #expect(watch.status(at: t0.addingTimeInterval(5), audioStoppedSince: t0) == .lost(.audioStopped))
-        // Sin latidos manda el motivo de la cámara.
+        // Without heartbeats, the camera's reason takes precedence.
         #expect(watch.status(at: t0.addingTimeInterval(9), audioStoppedSince: t0) == .lost(.noBeat))
-        // Antes de ver la cámara no hay nada que perder.
+        // Before seeing the camera there's nothing to lose.
         #expect(SignalWatch().status(at: t0, audioStoppedSince: t0.addingTimeInterval(-60)) == .searching)
     }
 
@@ -191,9 +191,9 @@ import Testing
         let s2 = latch.update(.noBeat); #expect(s2)
         latch.silence()
         let s3 = latch.update(.noBeat); #expect(!s3)
-        let s4 = latch.update(.disconnected); #expect(s4)  // otro motivo: vuelve a sonar
+        let s4 = latch.update(.disconnected); #expect(s4)  // another reason: sounds again
         latch.silence()
         let s5 = latch.update(nil); #expect(!s5)
-        let s6 = latch.update(.disconnected); #expect(s6)  // otro episodio
+        let s6 = latch.update(.disconnected); #expect(s6)  // another episode
     }
 }

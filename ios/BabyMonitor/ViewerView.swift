@@ -6,10 +6,10 @@ import WebRTC
 struct ViewerView: View {
     let controller: ViewerController
     @Environment(AppModel.self) private var model
-    /// En segundo plano la imagen sigue en la ventana flotante, y el sonido sigue siempre.
+    /// In the background the picture carries on in the floating window, and the sound always carries on.
     @Environment(\.scenePhase) private var scenePhase
     @State private var flash = false
-    /// El selector de nanas, abierto sobre la fila de botones.
+    /// The lullaby picker, open above the row of buttons.
     @State private var showingLullabies = false
 
     var body: some View {
@@ -19,14 +19,14 @@ struct ViewerView: View {
                 RemoteVideo(view: controller.pip.view)
                     .ignoresSafeArea()
             }
-            // Sin imagen, el último fotograma se queda congelado: que no parezca en directo.
+            // With no picture, the last frame stays frozen: don't let it look live.
             if case let .live(beat) = controller.status, !beat.video {
                 Color.black.opacity(0.75).ignoresSafeArea()
                 Image(systemName: "speaker.wave.2.fill")
                     .font(.system(size: 56))
                     .foregroundStyle(Palette.foreground.opacity(0.7))
             }
-            // El destello de la foto.
+            // The photo flash.
             Color.white
                 .ignoresSafeArea()
                 .opacity(flash ? 0.7 : 0)
@@ -42,17 +42,17 @@ struct ViewerView: View {
                 HStack(spacing: 8) {
                     statusPill
                     if case .live = controller.status {
-                        Pill(text: "Solo red local", color: Palette.ok)
+                        Pill(text: String(localized: "Local network only"), color: Palette.ok)
                     }
                     Spacer()
                     OptionsMenu {
-                        Button("Usar este móvil como cámara", systemImage: "video") { model.useAsCamera() }
-                        Button("Pegar enlace de otra cámara", systemImage: "doc.on.clipboard") { model.pasteLink() }
-                        Button("Olvidar esta cámara", systemImage: "xmark.circle", role: .destructive) { model.unpair() }
+                        Button("Use This Phone as a Camera", systemImage: "video") { model.useAsCamera() }
+                        Button("Paste Link to Another Camera", systemImage: "doc.on.clipboard") { model.pasteLink() }
+                        Button("Forget This Camera", systemImage: "xmark.circle", role: .destructive) { model.unpair() }
                     }
                 }
                 if let problem = controller.versionMismatch
-                    ? "La cámara tiene otra versión de la app. Actualízala en los dos dispositivos."
+                    ? String(localized: "The camera has a different version of the app. Update it on both devices.")
                     : controller.searchProblem
                 {
                     Text(problem)
@@ -61,7 +61,7 @@ struct ViewerView: View {
                         .background(Palette.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
                 }
                 if case let .live(beat) = controller.status, !beat.video {
-                    Text(beat.reason.map { "Solo sonido: \($0.lowercased())." } ?? "Solo sonido, sin imagen.")
+                    Text(beat.reason.map { String(localized: "Sound only: \($0.lowercased()).") } ?? String(localized: "Sound only, no picture."))
                         .font(.subheadline)
                         .padding(10)
                         .background(Palette.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
@@ -78,7 +78,7 @@ struct ViewerView: View {
             withAnimation(.easeOut(duration: 0.35)) { flash = false }
         }
         .onChange(of: scenePhase) { _, phase in
-            // En segundo plano no llega imagen: lo grabado se guarda, y no se habla sin ver el botón.
+            // No picture arrives in the background: the recording is saved, and there's no talking without seeing the button.
             if phase == .background {
                 controller.media.stopVideo()
                 controller.talk(false)
@@ -110,16 +110,16 @@ struct ViewerView: View {
                     .transition(.opacity)
             }
             HStack(alignment: .top, spacing: 0) {
-                RoundControl(title: "Noche", symbol: beat.night ? "moon.fill" : "moon", active: beat.night) {
+                RoundControl(title: String(localized: "Night"), symbol: beat.night ? "moon.fill" : "moon", active: beat.night) {
                     controller.requestNight(!beat.night)
                 }
                 .disabled(!beat.video)
-                RoundControl(title: "Nana", symbol: "music.note", active: controller.lullaby != nil || showingLullabies) {
+                RoundControl(title: String(localized: "Lullaby"), symbol: "music.note", active: controller.lullaby != nil || showingLullabies) {
                     withAnimation(.snappy) { showingLullabies.toggle() }
                 }
                 TalkButton(talking: controller.talking) { controller.talk($0) }
                     .disabled(!controller.canTalk)
-                RoundControl(title: "Foto", symbol: "camera") { controller.media.takePhoto() }
+                RoundControl(title: String(localized: "Photo"), symbol: "camera") { controller.media.takePhoto() }
                     .disabled(!beat.video)
                 videoControl
                     .disabled(!beat.video && controller.media.recordingSince == nil)
@@ -129,11 +129,11 @@ struct ViewerView: View {
         .animation(.easeInOut(duration: 0.2), value: controlsLine)
     }
 
-    /// Una línea sobre los botones: un aviso, o lo que suena en la cámara.
+    /// A line above the buttons: a notice, or what's playing on the camera.
     private var controlsLine: String? {
         if let text = controller.toast.text { return text }
-        if controller.nightUnsupported { return "La cámara no admite el modo noche" }
-        if let lullaby = controller.lullaby { return "♪ \(lullaby.title) suena en la cámara" }
+        if controller.nightUnsupported { return String(localized: "The camera doesn’t support night mode") }
+        if let lullaby = controller.lullaby { return String(localized: "♪ \(lullaby.localizedTitle) is playing on the camera") }
         return nil
     }
 
@@ -141,7 +141,7 @@ struct ViewerView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let since = controller.media.recordingSince
             RoundControl(
-                title: since.map { Self.elapsed(context.date.timeIntervalSince($0)) } ?? "Vídeo",
+                title: since.map { Self.elapsed(context.date.timeIntervalSince($0)) } ?? String(localized: "Video"),
                 symbol: since == nil ? "record.circle" : "stop.fill",
                 active: since != nil,
                 tint: Palette.alert
@@ -156,9 +156,9 @@ struct ViewerView: View {
 
     @ViewBuilder private var statusPill: some View {
         switch controller.status {
-        case .searching: Pill(text: "Buscando la cámara…", color: Palette.muted)
-        case .live: Pill(text: "En directo", color: Palette.ok)
-        case .lost: Pill(text: "Sin señal", color: Palette.alert)
+        case .searching: Pill(text: String(localized: "Looking for the camera…"), color: Palette.muted)
+        case .live: Pill(text: String(localized: "Live"), color: Palette.ok)
+        case .lost: Pill(text: String(localized: "No signal"), color: Palette.alert)
         }
     }
 }
@@ -173,11 +173,11 @@ struct LostOverlay: View {
             Palette.alert.opacity(0.82).ignoresSafeArea()
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 48))
-                Text("Sin señal").font(.system(.largeTitle, design: .serif).weight(.semibold))
+                Text("No signal").font(.system(.largeTitle, design: .serif).weight(.semibold))
                 Text(reason).multilineTextAlignment(.center)
                 if sounding {
                     Button(action: onSilence) {
-                        Label("Silenciar alarma", systemImage: "bell.slash.fill")
+                        Label("Silence Alarm", systemImage: "bell.slash.fill")
                             .font(.headline)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 12)
@@ -192,7 +192,7 @@ struct LostOverlay: View {
     }
 }
 
-/// El vídeo que llega de la cámara: la vista de `ViewerPiP`, que es también la ventana flotante.
+/// The video coming from the camera: `ViewerPiP`'s view, which is also the floating window.
 struct RemoteVideo: UIViewRepresentable {
     let view: SampleView
 

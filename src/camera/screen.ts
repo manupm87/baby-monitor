@@ -14,9 +14,9 @@ export const BEAT_INTERVAL_MS = 2000
 export const DIM_AFTER_MS = 10000
 const TICK_MS = 1000
 const DIM_MOVE_MS = 60_000
-// El QR se cierra solo: abierto, la pantalla no se atenúa y podría quedarse encendida toda la noche.
+// The QR closes by itself: while open, the screen doesn't dim and could stay on all night.
 export const QR_CLOSE_MS = 60_000
-// Si enviar el vídeo a un espectador falla, se intenta otra vez (una) pasado este tiempo.
+// If sending the video to a viewer fails, it is tried again (once) after this time.
 export const SEND_RETRY_MS = 3000
 
 const stopTracks = (s: MediaStream) => s.getTracks().forEach((t) => t.stop())
@@ -26,49 +26,49 @@ const errorName = (err: unknown): string =>
     ? (err as { name: string }).name
     : String(err)
 
-// Acción de la bandeja: icono y rótulo corto a la vista; el nombre accesible es el completo.
+// Tray action: icon and short label on screen; the accessible name is the full one.
 const action = (glyph: IconName, short: string, name: string) => {
   const button = h('button', { type: 'button', className: 'act' }, icon(glyph), h('span', { textContent: short }))
   button.setAttribute('aria-label', name)
   return button
 }
 
-// La pantalla de la cámara (lo que se pinta; lo que decide es la captura, el vigilante y el modo noche):
-// - la tarjeta de la vista previa (`.feed`), con la proporción del vídeo; encima, volver, la píldora
-//   "Emitiendo"/"Detenida" y la de los espectadores;
-// - avisos en tarjetas bajo la vista previa, y la bandeja (girar, noche, añadir; la línea del modo noche,
-//   el aviso del atenuado y "Detalles técnicos");
-// - la capa negra del atenuado y la hoja del QR van al lado de la `.screen`, no dentro (su entrada usa
-//   `transform`, que haría de la pantalla el bloque contenedor de las capas fijas).
+// The camera screen (what gets painted; the decisions are made by the capture, the watchdog and night mode):
+// - the preview card (`.feed`), with the video's aspect ratio; on top, back, the "Streaming"/"Stopped"
+//   pill and the viewers pill;
+// - notices in cards below the preview, and the tray (flip, night, add; the night mode line, the dimming
+//   hint and "Technical details");
+// - the black dimming layer and the QR sheet go next to the `.screen`, not inside it (its entrance uses
+//   `transform`, which would make the screen the containing block of the fixed layers).
 export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDeps): () => void {
   const back = h('button', { type: 'button', className: 'round' }, icon('back'))
-  back.setAttribute('aria-label', T['volver'])
+  back.setAttribute('aria-label', T['back'])
   back.onclick = () => go('setup')
-  // "Iniciando la cámara…" hasta que se resuelve el primer intento; luego "Emitiendo" o "Detenida".
+  // "Starting the camera…" until the first attempt resolves; then "Streaming" or "Stopped".
   const recDot = h('span', { className: 'dot dot-muted' })
-  const recText = h('span', { textContent: T['cámara iniciando'] })
+  const recText = h('span', { textContent: T['camera starting'] })
   const status = h('p', { className: 'pill status pill-muted' }, recDot, recText)
   const viewersText = h('span', {})
   const viewersPill = h('p', { className: 'pill viewers', hidden: true }, icon('eye'), viewersText)
-  const captureNotice = h('p', { className: 'notice notice-error', hidden: true }) // por qué no emite
-  const duplicate = h('p', { className: 'notice notice-warn', textContent: T['cámara duplicada'], hidden: true })
+  const captureNotice = h('p', { className: 'notice notice-error', hidden: true }) // why it isn't streaming
+  const duplicate = h('p', { className: 'notice notice-warn', textContent: T['camera duplicate'], hidden: true })
   const linkError = h('p', { className: 'notice notice-error', hidden: true })
-  const wakeWarning = h('p', { className: 'notice notice-warn', textContent: T['sin wake lock'], hidden: true })
+  const wakeWarning = h('p', { className: 'notice notice-warn', textContent: T['no wake lock'], hidden: true })
   const preview = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
   const feed = h('div', { className: 'feed' }, preview, h('div', { className: 'feed-top' }, back, status, viewersPill))
-  const flip = action('flip', T['acción girar'], T['botón cambiar cámara'])
-  const share = action('qr', T['acción añadir'], T['botón qr'])
-  // Modo noche también desde aquí: hasta que hay captura no hay pista a la que pedírselo.
-  const nightButton = action('moon', T['acción noche'], T['botón noche'])
+  const flip = action('flip', T['action flip'], T['switch camera button'])
+  const share = action('qr', T['action add'], T['qr button'])
+  // Night mode from here too: until there is a capture there is no track to ask.
+  const nightButton = action('moon', T['action night'], T['night button'])
   nightButton.disabled = true
   const nightLabel = h('p', { className: 'night-label' })
-  const nightWarn = h('p', { className: 'tray-warn', textContent: T['noche no admitido cámara'], hidden: true })
-  const controls = h('p', { className: 'diag' }) // qué controles ofrece esta cámara (modo noche)
-  const captureLine = h('p', { className: 'diag' }) // lo que ve el vigilante de la captura (diagnóstico)
+  const nightWarn = h('p', { className: 'tray-warn', textContent: T['night unsupported camera'], hidden: true })
+  const controls = h('p', { className: 'diag' }) // which controls this camera offers (night mode)
+  const captureLine = h('p', { className: 'diag' }) // what the capture watchdog sees (diagnostics)
   const tech = h(
     'details',
     { className: 'tech' },
-    h('summary', {}, icon('chevron'), T['detalles técnicos']),
+    h('summary', {}, icon('chevron'), T['technical details']),
     controls,
     captureLine,
   )
@@ -81,7 +81,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
       { className: 'tray camera-tray' },
       h('div', { className: 'acts' }, flip, nightButton, share),
       h('div', { className: 'night-state' }, nightLabel, nightWarn),
-      h('p', { className: 'camera-hint', textContent: T['cámara atenuado'] }),
+      h('p', { className: 'camera-hint', textContent: T['camera dimmed'] }),
       tech,
     ),
   )
@@ -90,60 +90,60 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const qrSheet = createQrSheet({ url: () => shareUrl(location.href, code), onClose: () => qrClosed() })
   root.append(screen, dim, qrSheet.el)
 
-  // La tarjeta toma la proporción del vídeo de la cámara (y la cambia si cambia); antes, 3 / 4.
+  // The card takes the aspect ratio of the camera's video (and follows it if it changes); before that, 3 / 4.
   const fitFeed = () => {
     if (preview.videoWidth > 0 && preview.videoHeight > 0) feed.style.setProperty('--ar', `${preview.videoWidth} / ${preview.videoHeight}`)
   }
 
-  // La primera píldora y su aviso: `null` mientras se abre la cámara; luego emite o no, con su motivo.
+  // The first pill and its notice: `null` while the camera opens; then streaming or not, with the reason.
   const showRecording = (state: null | { ok: true } | { ok: false; reason: string }) => {
     const tone = !state ? 'muted' : state.ok ? 'rec' : 'alert'
     status.className = `pill status pill-${tone}`
     recDot.className = `dot ${tone === 'muted' ? 'dot-muted' : 'dot-alert'}`
     recDot.hidden = tone === 'alert'
-    recText.textContent = !state ? T['cámara iniciando'] : state.ok ? T['cámara emitiendo'] : T['cámara parada']
+    recText.textContent = !state ? T['camera starting'] : state.ok ? T['camera streaming'] : T['camera stopped']
     captureNotice.textContent = state && !state.ok ? state.reason : ''
     captureNotice.hidden = !state || state.ok
-    // Parada sin haber tenido nunca imagen: la tarjeta vacía se queda baja, para que el aviso y la bandeja
-    // se vean sin desplazarse. Mientras se abre, 3 / 4; con imagen, la proporción del vídeo.
+    // Stopped without ever having had a picture: the empty card stays short, so the notice and the tray
+    // are visible without scrolling. While opening, 3 / 4; with a picture, the video's aspect ratio.
     feed.classList.toggle('feed-short', !!state && !state.ok && !stream)
   }
 
-  // Atenuado: la capa negra es el estado (`dim.hidden`); con ella puesta, la pantalla de debajo lleva
-  // `dimmed`, que para todas sus animaciones (nada se mueve en toda la noche).
+  // Dimming: the black layer is the state (`dim.hidden`); while it is up, the screen underneath carries
+  // `dimmed`, which stops all its animations (nothing moves all night).
   const setDimmed = (on: boolean) => {
     dim.hidden = !on
     screen.classList.toggle('dimmed', on)
   }
 
   let stopped = false
-  const listeners = new AbortController() // los de la pantalla, hasta unmount()
+  const listeners = new AbortController() // the screen's, until unmount()
   preview.addEventListener('loadedmetadata', fitFeed, { signal: listeners.signal })
   preview.addEventListener('resize', fitFeed, { signal: listeners.signal })
-  let trackListeners = new AbortController() // los de las pistas del stream actual
+  let trackListeners = new AbortController() // those on the current stream's tracks
   const timers: ReturnType<typeof setInterval>[] = []
   let dimTimer: ReturnType<typeof setTimeout> | undefined
   let qrTimer: ReturnType<typeof setTimeout> | undefined
-  const retryTimers = new Set<ReturnType<typeof setTimeout>>() // reintentos de sendStream
+  const retryTimers = new Set<ReturnType<typeof setTimeout>>() // sendStream retries
 
   let link: Link | null = null
-  let watchdog: CaptureWatchdog | null = null // existe desde que hay captura
+  let watchdog: CaptureWatchdog | null = null // exists once there is a capture
   let stream: MediaStream | null = null
   let facing: Facing = 'environment'
-  let busy = true // hay un getUserMedia en curso
+  let busy = true // a getUserMedia is in progress
   let lastAttemptAt = performance.now()
   let captureError: string | null = null
-  // Pistas que pueden estar en los emisores de las conexiones; replaceTrack parte de ellas.
+  // Tracks that may be on the connections' senders; replaceTrack starts from them.
   let sending = new Set<MediaStreamTrack>()
-  const present = new Map<string, object>() // espectadores que saludaron y no se han ido
-  const viewers = new Set<string>() // los que además ya reciben el vídeo
-  const cameras = new Set<string>() // otras cámaras en la misma casa
-  const viewerPeers = new Set<string>() // pares que saludaron como espectador: los únicos que piden el modo noche
-  let nightWanted = false // lo último que se pidió (un espectador o el botón de esta pantalla)
-  let nightOn = false // lo que dicen los latidos: true solo si el último intento de encenderlo salió bien
-  let nightTry = 0 // para descartar respuestas de intentos ya superados
-  let nightDone = 0 // el intento más nuevo que ya terminó: si es nightTry, no hay ninguno pendiente
-  // Diagnóstico (solo se observa, no decide nada): reinicios automáticos de la captura y su motivo.
+  const present = new Map<string, object>() // viewers that said hello and haven't left
+  const viewers = new Set<string>() // those that also already receive the video
+  const cameras = new Set<string>() // other cameras in the same house
+  const viewerPeers = new Set<string>() // peers that said hello as a viewer: the only ones who ask for night mode
+  let nightWanted = false // the last thing asked for (by a viewer or by this screen's button)
+  let nightOn = false // what the beats say: true only if the last attempt to turn it on worked
+  let nightTry = 0 // to discard results from attempts already superseded
+  let nightDone = 0 // the newest attempt that has finished: if it is nightTry, none is pending
+  // Diagnostics (only observed, decides nothing): automatic capture restarts and their reason.
   let restarts = 0
   let lastReason: RestartReason | null = null
   let lastRestartError: string | null = null
@@ -161,12 +161,12 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
       visible: document.visibilityState === 'visible',
     })
 
-  // Captura buena: el tiempo de la vista previa avanza y las pistas están en vivo y sin silenciar.
-  // Una pista silenciada (iOS: llamada, Siri, app Cámara) la hace mala al momento, y vuelve a
-  // ser buena sola cuando deja de estarlo.
+  // Good capture: the preview's time moves forward and the tracks are live and unmuted.
+  // A muted track (iOS: a call, Siri, the Camera app) makes it bad at once, and it becomes good
+  // again by itself when it is unmuted.
   const captureOk = () => !!watchdog && watchdog.ok && !!stream && tracksAlive(stream.getTracks())
 
-  // Botón y línea del modo noche: lo aplicado de verdad, lo mismo que llevan los latidos.
+  // Night mode button and line: what is actually applied, the same as the beats carry.
   const showNight = () => {
     const shown = nightDisplay({ wanted: nightWanted, on: nightOn, settled: nightDone === nightTry })
     nightButton.disabled = !stream
@@ -174,31 +174,31 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     nightLabel.textContent = T[shown.label]
     nightWarn.hidden = !shown.warn
   }
-  showNight() // antes de la captura: desactivado y el botón sin poder pulsarse
+  showNight() // before the capture: off, and the button can't be pressed
 
   const render = () => {
     const ok = captureOk()
     showNight()
     showWakeWarning()
-    const reason = captureError ?? T['motivo camara-parada']
+    const reason = captureError ?? T['reason camera-stopped']
     showRecording(ok ? { ok: true } : { ok: false, reason })
-    viewersText.textContent = fill(T['cámara viendo'], { n: viewers.size })
+    viewersText.textContent = fill(T['camera viewers'], { n: viewers.size })
     viewersPill.hidden = false
-    // El texto tenue del atenuado lo dice en una línea, como antes.
-    const line = ok ? fill(T['cámara estado'], { n: viewers.size }) : reason
+    // The faint text on the dimmed screen says it in one line, as before.
+    const line = ok ? fill(T['camera status'], { n: viewers.size }) : reason
     duplicate.hidden = cameras.size === 0
     dimText.textContent = duplicate.hidden ? line : `${line} · ${duplicate.textContent}`
     captureLine.textContent = captureDiagLine()
     dimText.textContent += `\n${captureLine.textContent}`
   }
 
-  // Pantalla encendida.
+  // Screen kept on.
   const keeper = new WakeKeeper({
     request: 'wakeLock' in navigator ? () => navigator.wakeLock.request('screen') : null,
     isVisible: () => document.visibilityState === 'visible',
   })
-  // Aviso si no hay soporte, o si no tenemos el bloqueo con la página a la vista
-  // (el navegador lo suelta en segundo plano y puede negarlo al volver).
+  // Warn if there is no support, or if we don't hold the lock with the page visible
+  // (the browser releases it in the background and may refuse it on return).
   const showWakeWarning = () => {
     const visible = document.visibilityState === 'visible'
     wakeWarning.hidden = keeper.supported && (keeper.held || !visible)
@@ -221,12 +221,12 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
       }),
     { signal: listeners.signal },
   )
-  // Un toque es también una ocasión de pedir otra vez el wake lock si no lo tenemos.
+  // A tap is also a chance to ask for the wake lock again if we don't have it.
   const retryWake = () => {
     if (keeper.supported && !keeper.held) acquireWake()
   }
 
-  // Atenuado: tras DIM_AFTER_MS sin tocar, capa negra con el estado muy tenue.
+  // Dimming: after DIM_AFTER_MS without a touch, a black layer with the status very faint.
   const moveDimText = () => {
     dimText.style.top = `${10 + Math.random() * 70}%`
     dimText.style.left = `${5 + Math.random() * 45}%`
@@ -243,15 +243,15 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   root.addEventListener(
     'pointerdown',
     () => {
-      // Con la pantalla atenuada, el toque lo atiende la capa en su `click`.
+      // With the screen dimmed, the layer handles the tap in its `click`.
       if (!dim.hidden) return
       retryWake()
       wake()
     },
     { capture: true, signal: listeners.signal },
   )
-  // La capa no se quita en pointerdown: iOS lanza el click donde acaba el toque, y si la capa
-  // ya no estuviera, pulsaría el botón de debajo (p. ej. "Volver", que para la emisión).
+  // The layer isn't removed on pointerdown: iOS fires the click where the touch ends, and if the layer
+  // were already gone, it would press the button underneath (e.g. "Back", which stops the stream).
   dim.addEventListener(
     'click',
     (e) => {
@@ -263,9 +263,9 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     { signal: listeners.signal },
   )
 
-  // QR para añadir dispositivos sin dejar de emitir, en una hoja. "Cerrar" o un toque fuera la cierran,
-  // y si no, se cierra sola a los QR_CLOSE_MS (después se atenúa como siempre). La primera vez (código
-  // recién creado) se abre sola en cuanto hay captura. Toda forma de cerrarla pasa por qrClosed().
+  // QR to add devices without stopping the stream, in a sheet. "Close" or a tap outside closes it,
+  // and otherwise it closes by itself after QR_CLOSE_MS (then it dims as usual). The first time (freshly
+  // created code) it opens by itself as soon as there is a capture. Every way of closing it goes through qrClosed().
   const closeQr = () => qrSheet.close()
   const qrClosed = () => {
     clearTimeout(qrTimer)
@@ -280,43 +280,43 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   }
   share.onclick = openQr
 
-  // Modo noche (experimental) sobre la pista de vídeo actual. Si el navegador no puede, se queda
-  // apagado y la captura sigue como estaba. Los latidos dicen `night` solo si la pista va de verdad
-  // a los fps pedidos.
+  // Night mode (experimental) on the current video track. If the browser can't do it, it stays off
+  // and the capture carries on as it was. The beats say `night` only if the track really runs at the
+  // requested fps.
   const tryNight = async (attempt: number) => {
-    // Ya hay un intento más nuevo (otra petición o una pista nueva): este no hace nada.
+    // There is already a newer attempt (another request or a new track): this one does nothing.
     if (stopped || attempt !== nightTry) return
     const track = stream?.getVideoTracks()[0]
     if (!track || typeof track.applyConstraints !== 'function') {
-      nightOn = false // esta pista no puede: los latidos no deben decir que sí
+      nightOn = false // this track can't: the beats must not say yes
       return
     }
     const on = nightWanted
     try {
       const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : undefined
       const wanted = nightConstraints(caps, on)
-      // applyConstraints sustituye todas las restricciones: se repiten las de la captura.
+      // applyConstraints replaces all constraints: the capture's are repeated.
       const base: MediaTrackConstraints = { ...videoConstraints(facing), frameRate: wanted.frameRate }
-      // Primero los fps solos: Chrome ignora frameRate si van en la misma llamada que la exposición.
+      // The fps on their own first: Chrome ignores frameRate if it goes in the same call as exposure.
       await track.applyConstraints(base)
-      // La exposición es un extra: si falla, se avisa en la consola y los fps ya puestos siguen.
+      // Exposure is an extra: if it fails, it is logged to the console and the fps already set stay.
       if (wanted.advanced)
-        await track.applyConstraints({ ...base, advanced: wanted.advanced }).catch(warn('No se pudo ajustar la exposición'))
+        await track.applyConstraints({ ...base, advanced: wanted.advanced }).catch(warn('Could not adjust the exposure'))
       if (stopped || attempt !== nightTry) return
       const settings = typeof track.getSettings === 'function' ? track.getSettings() : {}
       if (frameRateReached(settings, wanted)) nightOn = on
       else {
         nightOn = false
-        console.warn('La cámara no aplicó los fps del modo noche', settings.frameRate, wanted.frameRate)
+        console.warn('The camera did not apply the night mode fps', settings.frameRate, wanted.frameRate)
       }
     } catch (err) {
       if (!stopped && attempt === nightTry) nightOn = false
-      console.warn('No se pudo aplicar el modo noche', err)
+      console.warn('Could not apply night mode', err)
     }
   }
-  // Los intentos van de uno en uno: dos applyConstraints a la vez podrían acabar en otro orden.
-  // `nightOn` no cambia mientras se aplica: lo cambia el resultado (tryNight). Así, volver a aplicar lo
-  // mismo (reinicio de la captura, cambio de cámara, una petición repetida) no hace parpadear los latidos.
+  // Attempts go one at a time: two applyConstraints at once could finish in a different order.
+  // `nightOn` doesn't change while applying: the result (tryNight) changes it. That way, applying the same
+  // thing again (capture restart, camera switch, a repeated request) doesn't make the beats flicker.
   let nightChain = Promise.resolve()
   const applyNight = () => {
     const attempt = ++nightTry
@@ -328,7 +328,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
       })
     showNight()
   }
-  // Pide lo contrario de lo aplicado ahora, como el botón del espectador: gana la última pulsación.
+  // Asks for the opposite of what is applied now, like the viewer's button: the last press wins.
   nightButton.onclick = () => {
     if (!stream) return
     nightWanted = !nightOn
@@ -338,7 +338,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const useStream = (s: MediaStream) => {
     stream = s
     preview.srcObject = s
-    preview.play().catch(() => {}) // autoplay ya lo intenta; esto cubre el cambio de srcObject
+    preview.play().catch(() => {}) // autoplay already tries; this covers the srcObject change
     trackListeners.abort()
     trackListeners = new AbortController()
     for (const track of s.getTracks()) {
@@ -349,19 +349,19 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     }
     const video = s.getVideoTracks()[0]
     controls.textContent = describeControls(video && typeof video.getCapabilities === 'function' ? video.getCapabilities() : undefined)
-    // Una pista nueva (reinicio o "Cambiar cámara") empieza sin modo noche: se vuelve a aplicar si se
-    // quiere, y mientras tanto los latidos siguen diciendo lo que se quiere (sin parpadeo); si no se
-    // quiere, ya está apagado.
+    // A new track (restart or "Switch camera") starts without night mode: it is applied again if
+    // wanted, and meanwhile the beats keep saying what is wanted (no flicker); if not wanted, it is
+    // already off.
     nightTry++
     if (nightWanted) applyNight()
     else {
       nightOn = false
-      nightDone = nightTry // no queda nada por intentar
+      nightDone = nightTry // nothing left to try
       showNight()
     }
   }
 
-  // Pasa a `fresh` todas las pistas que se estén enviando. true si todas se cambiaron.
+  // Moves every track being sent over to `fresh`. true if all of them were replaced.
   const replaceAll = async (room: Link, fresh: MediaStream): Promise<boolean> => {
     const old = [...sending]
     const done = await Promise.all(
@@ -371,7 +371,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
         return room.replaceTrack(track, next).then(
           () => true,
           (err: unknown) => {
-            console.warn('No se pudo cambiar la pista enviada', err)
+            console.warn('Could not replace the sent track', err)
             return false
           },
         )
@@ -381,15 +381,15 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     return done.every(Boolean)
   }
 
-  // Nuevo getUserMedia (cámara parada o cambio de cámara).
-  // `auto`: reinicio del vigilante (no "Cambiar cámara"); solo sirve para el diagnóstico.
+  // New getUserMedia (camera stopped or camera switch).
+  // `auto`: a watchdog restart (not "Switch camera"); only used for diagnostics.
   const recapture = (next: Facing, auto = false) => {
     const room = link
     const dog = watchdog
     if (!room || !dog) return
     busy = true
     lastAttemptAt = performance.now()
-    // iOS solo deja una captura a la vez: soltamos la anterior antes de pedir otra.
+    // iOS only allows one capture at a time: release the previous one before asking for another.
     if (stream) stopTracks(stream)
     startCapture(next)
       .then(
@@ -401,7 +401,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
           useStream(fresh)
           const replaced = await replaceAll(room, fresh)
           if (stopped) return
-          // Si algún espectador sigue con la pista vieja, la captura no cuenta como buena.
+          // If any viewer is still on the old track, the capture doesn't count as good.
           if (replaced) dog.restarted()
           else dog.trackEnded()
         },
@@ -424,15 +424,15 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const tick = () => {
     if (!watchdog) return
     const tracks = stream?.getTracks() ?? []
-    // Una pista terminada sin evento también es parada. Mientras se reinicia, las viejas
-    // están paradas a propósito: el resultado lo decide recapture().
+    // A track that ended without an event also means stopped. While restarting, the old ones
+    // are stopped on purpose: recapture() decides the outcome.
     if (!busy && tracks.some((t) => t.readyState === 'ended')) watchdog.trackEnded()
-    // Con una pista silenciada no se cuenta el avance: si dura, el reinicio llega a los STALL_MS.
+    // With a muted track progress isn't counted: if it lasts, the restart comes after STALL_MS.
     else if (tracksAlive(tracks)) watchdog.frame(preview.currentTime)
-    // En segundo plano Safari no deja capturar: se reintenta al volver a primer plano.
+    // In the background Safari doesn't allow capturing: it is retried on returning to the foreground.
     const visible = document.visibilityState === 'visible'
     if (!watchdog.ok && !busy && visible && performance.now() - lastAttemptAt >= STALL_MS) {
-      // Diagnóstico: el motivo, con las pistas tal como están antes de que recapture() las pare.
+      // Diagnostics: the reason, with the tracks as they are before recapture() stops them.
       restarts++
       lastReason = restartReason(tracks)
       console.info(captureDiagLine())
@@ -450,28 +450,28 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     wake()
     if (firstRun) openQr()
     const room = (link = joinHouse(code, 'camera'))
-    // Envía el vídeo a un espectador. Si falla, se reintenta una vez a los SEND_RETRY_MS si el
-    // espectador sigue y la pantalla también (y un saludo posterior siempre puede volver a intentarlo).
+    // Sends the video to a viewer. If it fails, it is retried once after SEND_RETRY_MS if the viewer
+    // and the screen are still there (and a later hello can always try again).
     const sendTo = (peerId: string, retry: boolean) => {
-      // Un saludo repetido de quien ya recibe (o está recibiendo) el vídeo no lo vuelve a enviar.
+      // A repeated hello from someone who already receives (or is receiving) the video doesn't resend it.
       if (stopped || present.has(peerId) || !stream) return
       const visit = {}
       present.set(peerId, visit)
-      // Siempre el stream actual: tras reiniciar la captura, el que llega recibe el nuevo.
+      // Always the current stream: after a capture restart, a newcomer gets the new one.
       room.sendStream(stream, peerId).then(
         () => {
-          // Si se fue mientras tanto, o la pantalla ya no está, no cuenta.
+          // If it left in the meantime, or the screen is gone, it doesn't count.
           if (stopped || present.get(peerId) !== visit) return
           viewers.add(peerId)
-          // Un espectador recibe el vídeo: un error anterior del enlace ya no vale.
+          // A viewer is receiving the video: an earlier link error no longer applies.
           linkError.textContent = ''
           linkError.hidden = true
           render()
         },
         (err: unknown) => {
-          // Que un saludo posterior lo pueda volver a intentar.
+          // So that a later hello can try again.
           if (present.get(peerId) === visit) present.delete(peerId)
-          console.warn('No se pudo enviar el vídeo al espectador', peerId, err)
+          console.warn('Could not send the video to the viewer', peerId, err)
           if (!retry || stopped) return
           const timer = setTimeout(() => {
             retryTimers.delete(timer)
@@ -525,7 +525,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
 
   return () => {
     stopped = true
-    // Antes de quitarla: cerrada, no deja nada inerte ni su escucha de Escape.
+    // Before removing it: once closed, it leaves nothing inert and no Escape listener.
     qrSheet.close()
     listeners.abort()
     trackListeners.abort()
@@ -534,7 +534,8 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     clearTimeout(qrTimer)
     retryTimers.forEach(clearTimeout)
     if (stream) stopTracks(stream)
-    link?.leave().catch((err: unknown) => console.warn('No se pudo salir de la sala', err))
+    link?.leave().catch((err: unknown) => console.warn('Could not leave the room', err))
+
     void keeper.release()
     preview.srcObject = null
     root.replaceChildren()

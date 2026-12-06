@@ -3,15 +3,15 @@ import os
 import UIKit
 import UserNotifications
 
-/// Sonidos hechos al vuelo, en WAV de 16 bits mono.
+/// Sounds generated on the fly, as 16-bit mono WAV.
 enum AudioClips {
     static let rate = 22_050
 
-    /// Un segundo de silencio.
+    /// One second of silence.
     static let silence = wav([Int16](repeating: 0, count: rate))
 
-    /// El timbre de "Sin señal", el mismo que en la web: 660 Hz y luego 880 Hz, cada 4 s.
-    /// Cada nota sube suave y baja en curva, sin chasquidos.
+    /// The "No signal" chime, the same as on the web: 660 Hz then 880 Hz, every 4 s.
+    /// Each note rises gently and falls off in a curve, without clicks.
     static let chime: Data = {
         let cycle = 4.0, peak = 0.35, attack = 0.02
         var samples = [Int16](repeating: 0, count: Int(cycle * Double(rate)))
@@ -44,11 +44,11 @@ enum AudioClips {
     }
 }
 
-/// El sonido propio del espectador, aparte del que llega de la cámara:
-/// - Silencio en bucle mientras está abierto, para que iOS no lo suspenda con la pantalla bloqueada
-///   (sin él, al cortarse la cámara se pararía todo el sonido y la app con él: ni alarma ni reconexión).
-/// - El timbre de la alarma.
-/// - Si una llamada u otra app le quita el sonido, desde cuándo (más de 5 s es "Sin señal").
+/// The viewer's own sound, separate from what comes from the camera:
+/// - Silence in a loop while it's open, so iOS doesn't suspend it with the screen locked (without it,
+///   when the camera cut out all sound would stop and the app with it: no alarm and no reconnecting).
+/// - The alarm chime.
+/// - If a call or another app takes the audio away, since when (more than 5 s is "No signal").
 @Observable @MainActor
 final class ViewerAudio {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "audio")
@@ -71,17 +71,17 @@ final class ViewerAudio {
                     guard let self, let type else { return }
                     switch type {
                     case .began:
-                        Self.log.info("Sonido interrumpido")
+                        Self.log.info("Audio interrupted")
                         self.stoppedSince = self.stoppedSince ?? Date()
                     case .ended:
-                        Self.log.info("Vuelve el sonido")
+                        Self.log.info("Audio is back")
                         self.resume()
                     @unknown default:
                         break
                     }
                 }
             },
-            // Por si el fin de la interrupción no llega (pasa con algunas apps): al volver a la app.
+            // In case the end of the interruption never arrives (it happens with some apps): when coming back to the app.
             center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, self.stoppedSince != nil else { return }
@@ -101,7 +101,7 @@ final class ViewerAudio {
         stoppedSince = nil
     }
 
-    /// Hace sonar o calla el timbre, que se repite solo cada 4 s.
+    /// Starts or silences the chime, which repeats on its own every 4 s.
     func alarm(_ on: Bool) {
         if on, chime == nil {
             chime = Self.player(AudioClips.chime)
@@ -123,7 +123,7 @@ final class ViewerAudio {
         do {
             try ViewerAudioSession.activate()
         } catch {
-            Self.log.error("No se puede activar el sonido: \(error.localizedDescription, privacy: .public)")
+            Self.log.error("Can't activate audio: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -134,10 +134,10 @@ final class ViewerAudio {
     }
 }
 
-/// Notificaciones locales de "Sin señal", por si el espectador está en silencio o iOS ha cerrado la app.
-/// - Al perder la señal con la app en segundo plano, una al momento.
-/// - Mientras hay señal se programa otra para dentro de 30 s, que se va aplazando: si iOS suspende o
-///   cierra la app, nadie la aplaza y salta sola.
+/// Local "No signal" notifications, in case the viewer is muted or iOS has closed the app.
+/// - When the signal is lost with the app in the background, one right away.
+/// - While there's a signal, another is scheduled 30 s ahead and keeps being postponed: if iOS
+///   suspends or closes the app, nobody postpones it and it fires on its own.
 @MainActor
 final class SignalNotifier {
     private static let watchdogID = "bm.watchdog"
@@ -152,7 +152,7 @@ final class SignalNotifier {
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    /// En cada segundo del espectador.
+    /// On every viewer tick (once a second).
     func update(live: Bool) {
         guard live else {
             if lastRefresh != nil { cancelWatchdog() }
@@ -161,17 +161,17 @@ final class SignalNotifier {
         if let lastRefresh, Date().timeIntervalSince(lastRefresh) < Self.refreshEvery { return }
         lastRefresh = Date()
         center.removeDeliveredNotifications(withIdentifiers: [Self.lostID, Self.watchdogID])
-        post(id: Self.watchdogID, body: "El espectador ha dejado de vigilar. Ábrelo para volver a oír al bebé.",
+        post(id: Self.watchdogID, body: String(localized: "The viewer has stopped monitoring. Open it to hear your baby again."),
              after: Self.watchdogDelay)
     }
 
-    /// La señal se ha perdido (un motivo nuevo). Si la app no está a la vista, se avisa ya.
+    /// The signal was lost (a new reason). If the app isn't on screen, notify right away.
     func lost(_ reason: String) {
         guard UIApplication.shared.applicationState != .active else { return }
         post(id: Self.lostID, body: reason, after: nil)
     }
 
-    /// Se sale del espectador a propósito: nada que vigilar.
+    /// Leaving the viewer on purpose: nothing to monitor.
     func stop() {
         cancelWatchdog()
         center.removeDeliveredNotifications(withIdentifiers: [Self.lostID, Self.watchdogID])
@@ -184,7 +184,7 @@ final class SignalNotifier {
 
     private func post(id: String, body: String, after delay: TimeInterval?) {
         let content = UNMutableNotificationContent()
-        content.title = "Sin señal"
+        content.title = String(localized: "No signal")
         content.body = body
         content.sound = .default
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }

@@ -1,14 +1,14 @@
 import AVFoundation
 import WebRTC
 
-/// Modo noche: cada fotograma recibe más luz.
-/// - La exposición automática puede alargarse hasta 1/5 s (5 fotogramas por segundo con poca luz;
-///   con luz sigue hasta 15).
-/// - Se sube el objetivo de exposición (+2 EV, o lo que admita la cámara).
-/// - El realce de poca luz del sistema, en las cámaras que lo tienen.
-/// No es visión nocturna: sin nada de luz, no se ve.
+/// Night mode: each frame gets more light.
+/// - Auto exposure can stretch up to 1/5 s (5 frames per second in low light; with enough light it
+///   keeps going up to 15).
+/// - The exposure target is raised (+2 EV, or whatever the camera allows).
+/// - The system's low-light boost, on cameras that have it.
+/// It isn't night vision: with no light at all, nothing shows.
 enum NightMode {
-    /// Aplica o quita el modo noche. Devuelve si la cámara lo ha aceptado.
+    /// Turns night mode on or off. Returns whether the camera accepted it.
     static func apply(_ on: Bool, to device: AVCaptureDevice) -> Bool {
         do {
             try device.lockForConfiguration()
@@ -41,10 +41,10 @@ enum NightMode {
     }
 }
 
-/// Mantiene viva la app de la cámara en segundo plano: reproduce silencio en bucle.
-/// iOS solo deja seguir en segundo plano a una app con audio activo; mientras un espectador está
-/// conectado ya lo hay (el micrófono), pero sin espectadores la app se suspendería y dejaría de
-/// escuchar en la wifi: nadie podría conectarse hasta volver a abrirla.
+/// Keeps the camera app alive in the background by playing silence in a loop.
+/// iOS only lets an app keep running in the background if it has active audio. While a viewer is
+/// connected there already is some (the microphone), but with no viewers the app would be suspended
+/// and stop listening on the Wi-Fi: nobody could connect until it was opened again.
 @MainActor
 final class BackgroundKeepAlive {
     private var player: AVAudioPlayer?

@@ -2,12 +2,13 @@ import BabyMonitorKit
 import Foundation
 import Security
 
-/// Las claves en el llavero, solo en este dispositivo (no viajan a iCloud ni a copias de otro iPhone).
+/// The keys in the keychain, on this device only (they don't go to iCloud or to another iPhone's backups).
 enum Keychain {
     private static let service = "com.dobratechlabs.babymonitor"
 
-    /// Cada dispositivo tiene su clave de cámara (la de su QR) y la de la cámara que mira como espectador.
-    /// Separadas, un móvil que pasa de espectador a cámara nunca emite con el QR de otra cámara.
+    /// Each device has its own camera key (the one in its QR code) and the key of the camera it watches
+    /// as a viewer. Kept apart, a phone that goes from viewer to camera never streams with another
+    /// camera's QR code.
     enum Slot: String {
         case camera = "camera"
         case watched = "watched"
@@ -36,7 +37,7 @@ enum Keychain {
         SecItemDelete(query(slot) as CFDictionary)
         var item = query(slot)
         item[kSecValueData as String] = key.data
-        // Disponible tras el primer desbloqueo: la cámara puede volver a abrirse con el móvil bloqueado.
+        // Available after first unlock: the camera can reopen while the phone is locked.
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
     }

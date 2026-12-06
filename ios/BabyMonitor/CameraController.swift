@@ -4,30 +4,30 @@ import os
 import UIKit
 import WebRTC
 
-/// Modo cámara: captura, anuncio por Bonjour y una conexión WebRTC por espectador.
+/// Camera mode: capture, Bonjour advertising, and one WebRTC connection per viewer.
 @Observable @MainActor
 final class CameraController {
-    /// La imagen. El sonido va aparte (el micrófono lo lleva WebRTC) y sigue aunque la imagen pare.
+    /// The picture. Sound is separate (WebRTC handles the microphone) and carries on even if the picture stops.
     enum Capture: Equatable {
         case starting
         case running
-        /// Sin imagen: la app está en segundo plano o bloqueada, otra app tiene la cámara, calor…
+        /// No picture: the app is in the background or locked, another app has the camera, overheating…
         case stopped(String)
     }
 
     private(set) var capture: Capture = .starting
-    /// Una llamada u otra app se ha quedado el micrófono: no llega nada a los espectadores.
+    /// A call or another app has taken the microphone: nothing reaches the viewers.
     private(set) var microphoneInterrupted = false
-    /// Lo que se ha pedido (aquí o desde un espectador) y lo que la cámara ha aplicado de verdad.
+    /// What was requested (here or from a viewer) and what the camera actually applied.
     private(set) var nightRequested = UserDefaults.standard.bool(forKey: CameraController.nightKey)
     private(set) var nightApplied = false
     private(set) var viewers = 0
     private(set) var position: AVCaptureDevice.Position = .back
-    /// Un problema de la red o del anuncio, para el aviso bajo las píldoras.
+    /// A network or advertising problem, for the notice below the pills.
     private(set) var networkProblem: String?
-    /// Lo que suena en este móvil, pedido por un espectador.
+    /// What's playing on this phone, requested by a viewer.
     let lullaby = LullabyPlayer()
-    /// La cámara ha visto el QR de otra cámara (sin espectadores propios): este móvil pasa a mirarla.
+    /// The camera saw another camera's QR code (with no viewers of its own): this phone switches to watching it.
     var onScannedKey: ((HouseKey) -> Void)?
 
     let capturer: RTCCameraVideoCapturer
@@ -42,14 +42,14 @@ final class CameraController {
     private var running = false
     private var device: AVCaptureDevice?
     private let keepAlive = BackgroundKeepAlive()
-    /// El último fotograma, para las fotos pequeñas que piden los espectadores.
+    /// The latest frame, for the small snapshots viewers ask for.
     private let frames = FrameTap()
     private let scanner = AVCaptureMetadataOutput()
     private let scanDelegate = ScanDelegate()
     private static let nightKey = "bm.night"
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "camera")
 
-    /// Un espectador: su canal y, cuando ha saludado, su conexión WebRTC.
+    /// A viewer: its channel and, once it has said hello, its WebRTC connection.
     private final class Viewer {
         let channel: ControlChannel
         var link: PeerLink?
@@ -79,8 +79,8 @@ final class CameraController {
             guard let self else { return }
             switch state {
             case .advertising: networkProblem = nil
-            case .duplicate: networkProblem = "Ya hay otra cámara emitiendo con el mismo QR."
-            case let .failed(error): networkProblem = "No se puede anunciar la cámara en la wifi (\(error))."
+            case .duplicate: networkProblem = String(localized: "Another camera is already streaming with the same QR code.")
+            case let .failed(error): networkProblem = String(localized: "Can’t advertise the camera on the Wi-Fi network (\(error)).")
             }
         }
         advertiser.onChannel = { [weak self] channel in self?.accept(channel) }
@@ -125,7 +125,7 @@ final class CameraController {
         startCapture()
     }
 
-    /// Gana la última pulsación, aquí o en cualquier espectador. Todos ven lo aplicado en el latido.
+    /// The last tap wins, here or on any viewer. Everyone sees what was applied in the heartbeat.
     func setNight(_ on: Bool) {
         nightRequested = on
         UserDefaults.standard.set(on, forKey: Self.nightKey)
@@ -142,26 +142,26 @@ final class CameraController {
         nightApplied = accepted && nightRequested
     }
 
-    // MARK: Captura
+    // MARK: Capture
 
     private func startCapture() {
         guard let device = RTCCameraVideoCapturer.captureDevices().first(where: { $0.position == position })
             ?? RTCCameraVideoCapturer.captureDevices().first,
             let format = Self.bestFormat(for: device)
         else {
-            capture = .stopped("Este dispositivo no tiene cámara.")
+            capture = .stopped(String(localized: "This device has no camera."))
             return
         }
         capture = .starting
         nightApplied = false
         let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-        Self.log.info("Formato: \(size.width, privacy: .public)×\(size.height, privacy: .public), binned \(format.isVideoBinned, privacy: .public), ISO máx \(format.maxISO, privacy: .public)")
+        Self.log.info("Format: \(size.width, privacy: .public)×\(size.height, privacy: .public), binned \(format.isVideoBinned, privacy: .public), max ISO \(format.maxISO, privacy: .public)")
         capturer.startCapture(with: device, format: format, fps: 30) { [weak self] error in
             DispatchQueue.main.async {
                 guard let self else { return }
-                Self.log.info("Cámara abierta: \(error == nil ? "sí" : "no", privacy: .public)")
+                Self.log.info("Camera opened: \(error == nil ? "yes" : "no", privacy: .public)")
                 if let error {
-                    self.capture = .stopped("No se pudo abrir la cámara: \(error.localizedDescription)")
+                    self.capture = .stopped(String(localized: "Couldn’t open the camera: \(error.localizedDescription)"))
                 } else {
                     self.device = device
                     self.capture = .running
@@ -173,8 +173,9 @@ final class CameraController {
         }
     }
 
-    /// Busca QR en la misma captura que se emite (no abre la cámara otra vez). Solo se usa sin
-    /// espectadores: una cámara que vigila no cambia de modo porque pase un QR por delante.
+    /// Looks for QR codes in the same capture that's being streamed (it doesn't open the camera again).
+    /// Only used with no viewers: a camera that's monitoring doesn't switch modes because a QR code
+    /// passes in front of it.
     private func startScanning() {
         let session = capturer.captureSession
         if !session.outputs.contains(scanner) {
@@ -187,47 +188,47 @@ final class CameraController {
         scanDelegate.onCode = { [weak self] code in
             MainActor.assumeIsolated {
                 guard let self, self.running, self.viewers == 0, let key = PairingLink.key(from: code), key != self.house else { return }
-                Self.log.info("QR de otra cámara: pasa a espectador")
+                Self.log.info("Another camera's QR code: switching to viewer")
                 self.onScannedKey?(key)
             }
         }
         scanner.setMetadataObjectsDelegate(scanDelegate, queue: .main)
     }
 
-    /// Las notificaciones de la captura pueden llegar en otro orden (al desbloquear llegan casi a la
-    /// vez la vuelta al primer plano y el fin de la interrupción, y cada una vuelve a abrir la
-    /// cámara). En cada latido se mira la sesión de verdad y se corrige lo que se dice.
+    /// Capture notifications can arrive out of order (on unlock, the return to the foreground and the
+    /// end of the interruption arrive almost together, and each one reopens the camera). On every
+    /// heartbeat the real session is checked and what's reported is corrected.
     private func checkCapture() {
         let session = capturer.captureSession
         let working = session.isRunning && !session.isInterrupted
         switch capture {
         case .stopped where working && device != nil:
-            Self.log.info("La captura funciona aunque constaba parada: se corrige")
+            Self.log.info("Capture is running although it was marked stopped: correcting")
             capture = .running
             applyNight()
         case .stopped where !working && UIApplication.shared.applicationState == .active && Self.cameraUsable:
-            Self.log.info("Captura parada en primer plano: se vuelve a abrir")
+            Self.log.info("Capture stopped in the foreground: reopening")
             startCapture()
         case .running where !working && UIApplication.shared.applicationState == .active:
-            Self.log.info("La sesión de captura se ha parado: se vuelve a abrir")
+            Self.log.info("The capture session stopped: reopening")
             startCapture()
         default:
             break
         }
     }
 
-    /// Hay cámara y permiso para usarla: si no, reintentar no sirve de nada.
+    /// There's a camera and permission to use it: otherwise retrying is pointless.
     private static var cameraUsable: Bool {
         AVCaptureDevice.authorizationStatus(for: .video) == .authorized && !RTCCameraVideoCapturer.captureDevices().isEmpty
     }
 
-    /// 1920×1080 a 30 fps, de preferencia "binned" (junta píxeles vecinos: mucha más luz por píxel,
-    /// lo que más se nota a oscuras). Si no hay, el más cercano a ese tamaño.
+    /// 1920×1080 at 30 fps, preferably "binned" (it combines neighboring pixels: much more light per
+    /// pixel, which matters most in the dark). If there's none, the closest to that size.
     private static func bestFormat(for device: AVCaptureDevice) -> AVCaptureDevice.Format? {
         let formats = RTCCameraVideoCapturer.supportedFormats(for: device).filter { format in
             format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 }
         }
-        // "binned" solo cuenta desde 720p: nunca a cambio de una imagen diminuta.
+        // "binned" only counts from 720p up: never in exchange for a tiny picture.
         func binned(_ format: AVCaptureDevice.Format) -> Bool {
             format.isVideoBinned && CMVideoFormatDescriptionGetDimensions(format.formatDescription).height >= 720
         }
@@ -242,15 +243,15 @@ final class CameraController {
         return abs(Int(size.width) * Int(size.height) - 1920 * 1080)
     }
 
-    /// Si la captura se interrumpe (llamada, otra app con la cámara, multitarea) o falla, se dice
-    /// a los espectadores en el latido y se vuelve a abrir en cuanto se puede.
+    /// If capture is interrupted (a call, another app using the camera, multitasking) or fails, the
+    /// viewers are told in the heartbeat and it's reopened as soon as possible.
     private func observeCaptureSession() {
         let session = capturer.captureSession
         let center = NotificationCenter.default
         observers = [
             center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: .main) { [weak self] note in
                 let code = note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
-                Self.log.info("Captura interrumpida (\(code ?? -1, privacy: .public))")
+                Self.log.info("Capture interrupted (\(code ?? -1, privacy: .public))")
                 MainActor.assumeIsolated {
                     self?.capture = .stopped(Self.describe(code.flatMap(AVCaptureSession.InterruptionReason.init)))
                     self?.nightApplied = false
@@ -273,7 +274,7 @@ final class CameraController {
             },
             center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.capture = .stopped("La cámara ha fallado; se vuelve a abrir.")
+                    self?.capture = .stopped(String(localized: "The camera failed; reopening it."))
                     self?.sendBeats()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.startCapture() }
                 }
@@ -292,19 +293,19 @@ final class CameraController {
     private static func describe(_ reason: AVCaptureSession.InterruptionReason?) -> String {
         switch reason {
         case .videoDeviceNotAvailableInBackground:
-            "La cámara está en segundo plano o bloqueada"
+            String(localized: "The camera is in the background or locked")
         case .videoDeviceInUseByAnotherClient:
-            "Otra app está usando la cámara"
+            String(localized: "Another app is using the camera")
         case .videoDeviceNotAvailableWithMultipleForegroundApps:
-            "La cámara no está sola en pantalla"
+            String(localized: "The camera isn’t alone on screen")
         case .videoDeviceNotAvailableDueToSystemPressure:
-            "La cámara se ha calentado demasiado"
+            String(localized: "The camera has overheated")
         default:
-            "Cámara interrumpida"
+            String(localized: "Camera interrupted")
         }
     }
 
-    // MARK: Espectadores
+    // MARK: Viewers
 
     private func accept(_ channel: ControlChannel) {
         guard running else {
@@ -325,7 +326,7 @@ final class CameraController {
         switch message {
         case let .hello(hello):
             guard viewer.link == nil else { return }
-            // Otra versión: se le contesta con nuestro `hola` (ya enviado) y se cierra; el espectador lo dice.
+            // A different version: it gets our `hello` (already sent) and is closed; the viewer reports it.
             guard hello.role == .viewer, hello.version == protocolVersion,
                   let link = PeerLink(channel: viewer.channel, factory: RTC.cameraFactory)
             else {
@@ -352,7 +353,7 @@ final class CameraController {
         case .snapshot(nil):
             sendSnapshot(to: viewer.channel)
         case let .lullaby(id):
-            // Un identificador desconocido (de una versión nueva) no para lo que suena.
+            // An unknown identifier (from a newer version) doesn't stop what's playing.
             if let id, Lullaby(rawValue: id) == nil { return }
             lullaby.play(id.flatMap(Lullaby.init))
         case .offer, .beat, .snapshot, .unknown:
@@ -360,7 +361,7 @@ final class CameraController {
         }
     }
 
-    /// Una foto pequeña de lo que se ve ahora (sin imagen, nada: el espectador ya lo sabe por el latido).
+    /// A small snapshot of what's showing now (with no picture, nothing: the viewer already knows from the heartbeat).
     private func sendSnapshot(to channel: ControlChannel) {
         guard capture == .running, let frame = frames.latest else { return }
         Task {
@@ -381,10 +382,11 @@ final class CameraController {
     }
 
     private func sendBeats() {
-        // Sin imagen pero con micrófono, sigue emitiendo: el espectador oye y avisa de que no hay imagen.
-        // Sin micrófono, no llega nada: eso sí es dejar de emitir, y el espectador da la alarma.
+        // With no picture but with the microphone, it keeps streaming: the viewer hears it and says
+        // there's no picture. With no microphone, nothing arrives: that really is stopping, and the
+        // viewer raises the alarm.
         let reason: String? = if microphoneInterrupted {
-            "Una llamada u otra app tiene el micrófono"
+            String(localized: "A call or another app has the microphone")
         } else if case let .stopped(why) = capture {
             why
         } else {
@@ -404,7 +406,7 @@ final class CameraController {
     }
 }
 
-/// Recibe los QR que ve la cámara (en el hilo principal).
+/// Receives the QR codes the camera sees (on the main thread).
 private final class ScanDelegate: NSObject, AVCaptureMetadataOutputObjectsDelegate {
     var onCode: ((String) -> Void)?
 

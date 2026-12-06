@@ -4,7 +4,7 @@ import os
 import Photos
 import WebRTC
 
-/// Un aviso breve sobre los botones ("Foto guardada en Fotos").
+/// A short notice above the buttons ("Photo saved to Photos").
 @Observable @MainActor
 final class Toast {
     private(set) var text: String?
@@ -18,12 +18,12 @@ final class Toast {
     }
 }
 
-/// Fotos y vídeos de lo que llega de la cámara, a la app Fotos de este móvil.
+/// Photos and videos of what comes from the camera, into this phone's Photos app.
 @Observable @MainActor
 final class ViewerMedia {
-    /// Grabando un vídeo desde entonces.
+    /// Recording a video since then.
     private(set) var recordingSince: Date?
-    /// Sube en cada foto, para el destello.
+    /// Goes up with each photo, for the flash.
     private(set) var shots = 0
     let toast: Toast
 
@@ -36,7 +36,7 @@ final class ViewerMedia {
         self.toast = toast
     }
 
-    /// La pista de vídeo que llega (o ninguna: se ha cortado, y el vídeo que se grabe se guarda).
+    /// The incoming video track (or none: it was cut off, and any video being recorded is saved).
     func attach(_ track: RTCVideoTrack?) {
         guard track !== self.track else { return }
         if track == nil { stopVideo() }
@@ -47,18 +47,18 @@ final class ViewerMedia {
     }
 
     func takePhoto() {
-        guard let frame = tap.latest else { return toast.show("Aún no ha llegado imagen") }
+        guard let frame = tap.latest else { return toast.show(String(localized: "No picture has arrived yet")) }
         shots += 1
         Task {
             guard await PhotoLibrary.allowed() else { return toast.show(PhotoLibrary.deniedText) }
             let photo = await Task.detached { FrameImage.jpeg(frame) }.value
-            guard let photo else { return toast.show("No se ha podido hacer la foto") }
+            guard let photo else { return toast.show(String(localized: "Couldn’t take the photo")) }
             do {
                 try await PhotoLibrary.savePhoto(photo)
-                toast.show("Foto guardada en Fotos")
+                toast.show(String(localized: "Photo saved to Photos"))
             } catch {
-                Self.log.error("Foto: \(error.localizedDescription, privacy: .public)")
-                toast.show("No se ha podido guardar la foto")
+                Self.log.error("Photo: \(error.localizedDescription, privacy: .public)")
+                toast.show(String(localized: "Couldn’t save the photo"))
             }
         }
     }
@@ -79,11 +79,11 @@ final class ViewerMedia {
                 recorder.append(samples, count: count, hostTime: hostTime)
             }
             recordingSince = Date()
-            Self.log.info("Grabando vídeo")
+            Self.log.info("Recording video")
         }
     }
 
-    /// Para y guarda lo grabado (si hay algo).
+    /// Stops and saves the recording (if there is one).
     func stopVideo() {
         guard let recorder else { return }
         self.recorder = nil
@@ -91,21 +91,21 @@ final class ViewerMedia {
         tap.onFrame = nil
         ViewerAudioDevice.shared.setSink(nil)
         Task {
-            guard let url = await recorder.finish() else { return toast.show("No se ha podido grabar el vídeo") }
+            guard let url = await recorder.finish() else { return toast.show(String(localized: "Couldn’t record the video")) }
             do {
                 try await PhotoLibrary.saveVideo(url)
-                toast.show("Vídeo guardado en Fotos")
+                toast.show(String(localized: "Video saved to Photos"))
             } catch {
-                Self.log.error("Vídeo: \(error.localizedDescription, privacy: .public)")
-                toast.show("No se ha podido guardar el vídeo")
+                Self.log.error("Video: \(error.localizedDescription, privacy: .public)")
+                toast.show(String(localized: "Couldn’t save the video"))
             }
             try? FileManager.default.removeItem(at: url)
         }
     }
 }
 
-/// Se engancha a la pista de vídeo como una pantalla más: guarda el último fotograma y, al grabar,
-/// pasa cada uno. Llega en el hilo de WebRTC.
+/// Hooks onto the video track like one more screen: keeps the latest frame and, while recording,
+/// passes each one on. Called on the WebRTC thread.
 final class FrameTap: NSObject, RTCVideoRenderer, @unchecked Sendable {
     private let lock = NSLock()
     private var last: RTCVideoFrame?
@@ -134,11 +134,11 @@ final class FrameTap: NSObject, RTCVideoRenderer, @unchecked Sendable {
     }
 }
 
-/// Un fotograma de WebRTC como imagen.
+/// A WebRTC frame as an image.
 enum FrameImage {
     private static let context = CIContext()
 
-    /// En JPEG, girada como se ve. Con `maxSide`, reducida para que su lado mayor no pase de ahí.
+    /// As JPEG, rotated as it's seen. With `maxSide`, scaled down so its longer side doesn't exceed it.
     static func jpeg(_ frame: RTCVideoFrame, maxSide: CGFloat? = nil, quality: CGFloat = 0.92) -> Data? {
         guard let buffer = pixelBuffer(frame.buffer) else { return nil }
         var image = CIImage(cvPixelBuffer: buffer).oriented(orientation(frame.rotation))
@@ -160,7 +160,7 @@ enum FrameImage {
         }
     }
 
-    /// El vídeo por hardware ya llega como CVPixelBuffer; el resto (VP8) en I420, que se copia a NV12.
+    /// Hardware-decoded video already arrives as a CVPixelBuffer; the rest (VP8) as I420, which is copied to NV12.
     static func pixelBuffer(_ buffer: RTCVideoFrameBuffer) -> CVPixelBuffer? {
         if let native = buffer as? RTCCVPixelBuffer { return native.pixelBuffer }
         let i420 = buffer.toI420()
@@ -193,9 +193,9 @@ enum FrameImage {
     }
 }
 
-/// Graba los fotogramas y el sonido que llegan en un MP4 (H.264 + AAC). Todo pasa por su cola.
-/// Los tiempos son los del reloj del sistema: el de llegada de cada fotograma y el de reproducción
-/// de cada trozo de sonido. Empieza con el primer fotograma.
+/// Records the incoming frames and sound into an MP4 (H.264 + AAC). Everything goes through its queue.
+/// Times come from the system clock: each frame's arrival time and each chunk of sound's playback
+/// time. It starts with the first frame.
 final class VideoRecorder: @unchecked Sendable {
     private let url: URL
     private let queue = DispatchQueue(label: "com.dobratechlabs.babymonitor.recording")
@@ -204,8 +204,8 @@ final class VideoRecorder: @unchecked Sendable {
     private var audio: AVAssetWriterInput?
     private var audioFormat: CMAudioFormatDescription?
     private var start: CMTime?
-    /// El tiempo del último fotograma escrito (cada uno tiene que ir después del anterior).
-    /// Empieza en -∞: un CMTime inválido compara como mayor que cualquier otro.
+    /// The time of the last frame written (each one has to come after the previous one).
+    /// Starts at -∞: an invalid CMTime compares as greater than any other.
     private var lastVideo: CMTime = .negativeInfinity
     private var finished = false
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
@@ -236,7 +236,7 @@ final class VideoRecorder: @unchecked Sendable {
         }
     }
 
-    /// Cierra el archivo. Sin ningún fotograma, no hay vídeo.
+    /// Closes the file. With no frames at all, there's no video.
     func finish() async -> URL? {
         await withCheckedContinuation { continuation in
             queue.async { [self] in
@@ -246,7 +246,7 @@ final class VideoRecorder: @unchecked Sendable {
                 audio?.markAsFinished()
                 writer.finishWriting {
                     if writer.status != .completed {
-                        Self.log.error("Vídeo sin terminar: \(writer.error?.localizedDescription ?? "?", privacy: .public)")
+                        Self.log.error("Video not finished: \(writer.error?.localizedDescription ?? "?", privacy: .public)")
                     }
                     continuation.resume(returning: writer.status == .completed ? self.url : nil)
                 }
@@ -275,10 +275,10 @@ final class VideoRecorder: @unchecked Sendable {
         guard writer.canAdd(videoInput), writer.canAdd(audioInput) else { return }
         writer.add(videoInput)
         writer.add(audioInput)
-        // El adaptador tiene que existir antes de empezar a escribir (si no, AVFoundation aborta).
+        // The adaptor has to exist before writing starts (otherwise AVFoundation aborts).
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoInput, sourcePixelBufferAttributes: nil)
         guard writer.startWriting() else {
-            Self.log.error("No empieza el vídeo: \(writer.error?.localizedDescription ?? "?", privacy: .public)")
+            Self.log.error("Video won't start: \(writer.error?.localizedDescription ?? "?", privacy: .public)")
             return
         }
         writer.startSession(atSourceTime: time)
@@ -297,7 +297,7 @@ final class VideoRecorder: @unchecked Sendable {
         }
     }
 
-    /// 16 bits, mono, 48 kHz.
+    /// 16-bit, mono, 48 kHz.
     private func sampleBuffer(_ data: Data, frames: Int, at time: CMTime) -> CMSampleBuffer? {
         if audioFormat == nil {
             var description = AudioStreamBasicDescription(
@@ -330,9 +330,9 @@ final class VideoRecorder: @unchecked Sendable {
     }
 }
 
-/// La app Fotos: solo añadir (no ve lo que ya hay).
+/// The Photos app: add-only (it can't see what's already there).
 enum PhotoLibrary {
-    static let deniedText = "Sin permiso para guardar en Fotos. Actívalo en Ajustes."
+    static var deniedText: String { String(localized: "No permission to save to Photos. Turn it on in Settings.") }
 
     static func allowed() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)

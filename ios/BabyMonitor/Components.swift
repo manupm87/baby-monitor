@@ -37,7 +37,7 @@ struct ActionButton: View {
     }
 }
 
-/// Un botón redondo pequeño con su nombre debajo (la fila del espectador).
+/// A small round button with its name underneath (the viewer's row).
 struct RoundControl: View {
     let title: String
     let symbol: String
@@ -78,8 +78,8 @@ struct RoundControl: View {
     }
 }
 
-/// Mantener pulsado para hablar, como un walkie. Responde al tocar (vibración y color) sin esperar a
-/// que se abra el micrófono, y vibra otra vez al soltar.
+/// Press and hold to talk, like a walkie-talkie. It responds on touch (haptic and color) without
+/// waiting for the microphone to open, and vibrates again on release.
 struct TalkButton: View {
     let talking: Bool
     let onChange: (Bool) -> Void
@@ -93,8 +93,8 @@ struct TalkButton: View {
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
-                // Mientras se habla, un anillo que late. Fuera del árbol al soltar: así la animación
-                // (que se repite sin fin) se va con él.
+                // While talking, a pulsing ring. It leaves the view tree on release, so the animation
+                // (which repeats forever) goes with it.
                 if talking {
                     Circle()
                         .stroke(Palette.accent, lineWidth: 3)
@@ -113,7 +113,7 @@ struct TalkButton: View {
                     .scaleEffect(pressed ? 1.12 : 1)
                     .animation(.spring(response: 0.2, dampingFraction: 0.6), value: pressed)
             }
-            Text(lit ? "Hablando" : "Hablar")
+            Text(lit ? "Talking" : "Talk")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Palette.foreground)
         }
@@ -138,7 +138,7 @@ struct TalkButton: View {
                 }
         )
         .onAppear { press.prepare() }
-        .accessibilityLabel("Hablar")
-        .accessibilityHint("Mantén pulsado para hablar al bebé")
+        .accessibilityLabel("Talk")
+        .accessibilityHint("Press and hold to talk to your baby")
     }
 }

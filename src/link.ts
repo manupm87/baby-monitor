@@ -4,17 +4,18 @@ import { lanPeerConnection } from './lan-connection'
 import { RELAYS, TRACKERS } from './relays'
 
 export type Role = 'camera' | 'viewer'
-// night: la cámara tiene aplicado el modo noche (lo último que pidió un espectador y salió bien).
+// night: the camera has night mode applied (the last thing a viewer asked for, and it worked).
 export type Beat = { captureOk: boolean; viewers: number; night: boolean }
-// Súbelo (v3, v4…) cada vez que cambie el protocolo (mensajes, latidos) o lo que significa la alarma:
-// así una página nueva y una antigua en caché nunca se encuentran. Sin datos personales.
-export const APP_ID = 'bm-casa-v2'
-// Sin STUN ni TURN. Además, la conexión es LanPeerConnection (src/lan-connection.ts): solo ofrece y
-// acepta direcciones de la red local, y cierra una ruta que se ve que no lo es.
+// Bump it (v4, v5…) whenever the protocol (messages, beats) or the meaning of the alarm changes: that way
+// a new page and an old cached one never find each other. No personal data.
+// v3: the message names went from Spanish ('hola', 'latido', 'noche') to English.
+export const APP_ID = 'bm-house-v3'
+// No STUN or TURN. On top of that, the connection is LanPeerConnection (src/lan-connection.ts): it only
+// offers and accepts local network addresses, and closes a route that turns out not to be one.
 export const RTC_CONFIG: RTCConfiguration = { iceServers: [] }
 
 let lanClass: { base: typeof RTCPeerConnection; lan: typeof RTCPeerConnection } | null = null
-// Se crea al unirse (no al cargar el módulo): así las pruebas sin WebRTC pueden importar este archivo.
+// Created on joining (not when the module loads): that way tests without WebRTC can import this file.
 function lanRtc(): typeof RTCPeerConnection {
   const base = globalThis.RTCPeerConnection
   if (lanClass?.base !== base) lanClass = { base, lan: lanPeerConnection(base) }
@@ -36,8 +37,8 @@ export interface Link {
   leave(): Promise<void>
 }
 
-// id: el de esta página (uno por joinHouse). Así se reconoce al mismo dispositivo si llega por las dos
-// vías. Una página antigua saluda sin id: entonces cuenta su peerId.
+// id: this page's (one per joinHouse). It recognises the same device if it arrives by both routes. An
+// old page says hello without an id: then its peerId counts.
 type Hello = { role: Role; id?: string }
 type Night = { on: boolean }
 
@@ -48,8 +49,8 @@ const toHello = (x: unknown): Hello | null => {
   return typeof x.id === 'string' && x.id.length > 0 && x.id.length <= 64 ? { role: x.role, id: x.id } : { role: x.role }
 }
 
-// `night` solo vale true si es true; cualquier otra cosa (o nada) es false, y el latido se queda:
-// rechazarlo por `night` daría una falsa alarma a los 8 s.
+// `night` is only true if it is true; anything else (or nothing) is false, and the beat is kept:
+// rejecting it over `night` would raise a false alarm after 8 s.
 const toBeat = (x: unknown): Beat | null =>
   isObject(x) && typeof x.captureOk === 'boolean' && Number.isInteger(x.viewers) && (x.viewers as number) >= 0
     ? { captureOk: x.captureOk, viewers: x.viewers as number, night: x.night === true }
@@ -59,16 +60,16 @@ const toNight = (x: unknown): Night | null => (isObject(x) && typeof x.on === 'b
 
 const pageId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')
 
-// Si el saludo a un par falla, se repite una vez pasado este tiempo (si el par sigue en la sala).
+// If the hello to a peer fails, it is retried once after this time (if the peer is still in the room).
 export const HELLO_RETRY_MS = 3000
-// El espectador: si en este tiempo no aparece la cámara por la vía en la que está, prueba la otra.
-// Por Nostr, la cámara aparece en 0,3–2,5 s en un ordenador (comprobación de relés). En un móvil no está
-// medido: 20 s, para que cambiar de vía no corte un emparejamiento lento que iba a salir bien.
+// The viewer: if the camera doesn't show up on its current route within this time, it tries the other.
+// Over Nostr, the camera shows up in 0.3–2.5 s on a computer (relay check). On a phone it hasn't been
+// measured: 20 s, so that switching routes doesn't cut short a slow pairing that would have worked.
 export const SWITCH_AFTER_MS = 20_000
 
 export type Join = typeof joinRoom
-type RouteName = 'principal' | 'reserva'
-// Una vía abierta: su sala de Trystero y cómo enviar por ella a todos.
+type RouteName = 'primary' | 'fallback'
+// An open route: its Trystero room and how to send to everyone through it.
 type Route = {
   name: RouteName
   room: Room
@@ -77,15 +78,15 @@ type Route = {
   sendNight: (on: boolean) => void
 }
 
-// Dos vías para encontrarse, con la misma sala, la misma contraseña y la misma conexión solo de red local:
-// - principal: relés Nostr (src/relays.ts);
-// - reserva: rastreadores de WebTorrent (`fallback`; null, sin reserva).
-// La cámara está en las dos desde el principio; en la de reserva, pasiva: no anuncia ni prepara ofertas,
-// solo responde a quien la busca (un mensaje cada 2 minutos por rastreador para seguir en la lista).
-// El espectador está en una sola a la vez: empieza por la principal y, si en SWITCH_AFTER_MS no aparece la
-// cámara (o no llega a ningún relé), sale de ella y prueba la otra, y así hasta encontrarla.
-// Si aun así el mismo dispositivo llega por las dos (el saludo lleva el id de su página), solo cuenta la
-// primera conexión; la otra espera, sin vídeo, a que la primera caiga.
+// Two routes to find each other, with the same room, the same password and the same LAN-only connection:
+// - primary: Nostr relays (src/relays.ts);
+// - fallback: WebTorrent trackers (`fallback`; null, no fallback).
+// The camera is on both from the start; on the fallback one, passive: it neither announces nor prepares
+// offers, it only answers whoever looks for it (one message every 2 minutes per tracker to stay listed).
+// The viewer is on only one at a time: it starts with the primary and, if the camera doesn't show up
+// within SWITCH_AFTER_MS (or no relay is reached), it leaves it and tries the other, and so on until found.
+// If the same device still arrives by both (the hello carries its page id), only the first connection
+// counts; the other waits, without video, for the first one to drop.
 export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallback: Join | null = joinTorrent): Link {
   const id = pageId()
   const peerHandlers: ((peerId: string, role: Role) => void)[] = []
@@ -95,36 +96,36 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
   const nightHandlers: ((on: boolean, peerId: string) => void)[] = []
   const errorHandlers: ((code: string) => void)[] = []
 
-  // Pares que han saludado. waiting: el mismo dispositivo ya está por otra conexión.
+  // Peers that have said hello. waiting: the same device is already here through another connection.
   type Peer = { route: Route; id: string; role: Role; waiting: boolean }
   const peers = new Map<string, Peer>()
   const routes: Route[] = []
-  const failed = new Set<RouteName>() // vías que no han llegado a ningún relé
+  const failed = new Set<RouteName>() // routes that haven't reached any relay
   const retries = new Set<ReturnType<typeof setTimeout>>()
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   let left = false
 
   const isWaiting = (peerId: string) => peers.get(peerId)?.waiting === true
 
-  // Sin turnConfig: si estuviera, Trystero añadiría sus servidores STUN.
-  // identity 'none': sin la clave de usuario que Trystero guarda por defecto en IndexedDB
-  // (`trystero_identity_v1`, la misma cada noche). Va en memoria, nueva en cada página; no la usamos
-  // (el mismo dispositivo se reconoce por el id del saludo).
+  // No turnConfig: if it were there, Trystero would add its STUN servers.
+  // identity 'none': without the user key Trystero stores in IndexedDB by default
+  // (`trystero_identity_v1`, the same every night). It stays in memory, new on every page; we don't use it
+  // (the same device is recognised by the hello's id).
   const configFor = (name: RouteName) => ({
     appId: APP_ID,
     identity: 'none' as const,
     password: code,
     rtcConfig: RTC_CONFIG,
     rtcPolyfill: lanRtc(),
-    relayConfig: { urls: [...(name === 'principal' ? RELAYS : TRACKERS)] },
-    ...(name === 'reserva' && role === 'camera' ? { passive: true } : {}),
+    relayConfig: { urls: [...(name === 'primary' ? RELAYS : TRACKERS)] },
+    ...(name === 'fallback' && role === 'camera' ? { passive: true } : {}),
   })
 
   function open(name: RouteName): Route {
-    const room = (name === 'principal' ? join : fallback!)(configFor(name), code)
-    const hello = room.makeAction<Hello>('hola')
-    const beat = room.makeAction<Beat>('latido')
-    const night = room.makeAction<Night>('noche')
+    const room = (name === 'primary' ? join : fallback!)(configFor(name), code)
+    const hello = room.makeAction<Hello>('hello')
+    const beat = room.makeAction<Beat>('beat')
+    const night = room.makeAction<Night>('night')
     const route: Route = {
       name,
       room,
@@ -135,10 +136,11 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
     routes.push(route)
     const live = () => !left && !route.closed
 
-    // Sin saludo, el otro no sabe nuestro rol y se queda en "Buscando…": un fallo se avisa y se repite una vez.
+    // Without a hello, the other side doesn't know our role and stays on "Looking for…": a failure is
+    // reported and retried once.
     const greet = (peerId: string, retry: boolean) =>
       void hello.send({ role, id }, { target: peerId }).catch((err: unknown) => {
-        console.warn('No se pudo saludar al par', peerId, err)
+        console.warn('Could not say hello to peer', peerId, err)
         if (!retry || !live()) return
         const timer = setTimeout(() => {
           retries.delete(timer)
@@ -153,7 +155,7 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
     hello.onMessage((data: unknown, { peerId }) => {
       const msg = toHello(data)
       if (!msg || !live()) return
-      // Otro saludo del mismo par: se avisa otra vez, como siempre (salvo si espera).
+      // Another hello from the same peer: reported again, as always (unless it is waiting).
       const known = peers.get(peerId)
       if (known) {
         if (known.waiting) return
@@ -186,17 +188,18 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
     room.onError(({ code: err }) => {
       if (!live()) return
       if (err !== 'relay-failed') return errorHandlers.forEach((h) => h(err))
-      const otherFailed = failed.has(name === 'principal' ? 'reserva' : 'principal')
+      const otherFailed = failed.has(name === 'primary' ? 'fallback' : 'primary')
       failed.add(name)
-      // El aviso solo si no queda ninguna vía por la que emparejar.
+      // Reported only if there is no route left to pair through.
       if (failed.size === (fallback ? 2 : 1)) errorHandlers.forEach((h) => h(err))
-      // A la otra, al momento; si la otra también falló, al plazo de siempre (sin saltar sin parar).
+      // To the other one, right away; if the other failed too, after the usual delay (no endless hopping).
       if (searching() && !otherFailed) switchRoute()
     })
     return route
   }
 
-  // Un par se va: se avisa (si contaba) y, si el mismo dispositivo esperaba por otra conexión, pasa a contar.
+  // A peer leaves: reported (if it counted) and, if the same device was waiting on another connection,
+  // that one starts counting.
   function gone(peerId: string) {
     const peer = peers.get(peerId)
     peers.delete(peerId)
@@ -209,11 +212,11 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
       p.waiting = false
       peerHandlers.forEach((h) => h(nextId, p.role))
     }
-    // Solo si se ha ido una cámara empieza a contar el plazo para probar la otra vía.
+    // Only when a camera has left does the countdown to try the other route start.
     if (peer.role === 'camera') startSearch()
   }
 
-  // Solo el espectador busca, y solo si hay otra vía y ninguna cámara.
+  // Only the viewer searches, and only if there is another route and no camera.
   const searching = () =>
     !left && role === 'viewer' && fallback !== null && ![...peers.values()].some((p) => p.role === 'camera' && !p.waiting)
 
@@ -227,7 +230,7 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
     if (searching()) searchTimer = setTimeout(switchRoute, SWITCH_AFTER_MS)
   }
 
-  // El espectador deja la vía en la que está (los pares que tenía en ella se dan por idos) y entra en la otra.
+  // The viewer leaves its current route (the peers it had there are taken as gone) and joins the other.
   function switchRoute() {
     stopSearch()
     const current = routes.pop()
@@ -241,13 +244,13 @@ export function joinHouse(code: string, role: Role, join: Join = joinRoom, fallb
       peers.delete(peerId)
       if (!p.waiting) goneHandlers.forEach((h) => h(peerId))
     }
-    void current.room.leave().catch((err: unknown) => console.warn('No se pudo salir de la sala', err))
-    open(current.name === 'principal' ? 'reserva' : 'principal')
+    void current.room.leave().catch((err: unknown) => console.warn('Could not leave the room', err))
+    open(current.name === 'primary' ? 'fallback' : 'primary')
     startSearch()
   }
 
-  open('principal')
-  if (fallback && role === 'camera') open('reserva')
+  open('primary')
+  if (fallback && role === 'camera') open('fallback')
   startSearch()
 
   const routeOf = (peerId: string) =>

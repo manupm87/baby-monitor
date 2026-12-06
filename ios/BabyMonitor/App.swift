@@ -20,26 +20,27 @@ enum Screen {
     case camera, viewer
 }
 
-/// Estado de la app. Sin pantalla de inicio: abre en el último modo usado, y la primera vez en cámara
-/// con su QR a la vista. Una cámara sin espectadores que ve el QR de otra cámara pasa a mirarla.
+/// App state. There is no home screen: the app opens in the last mode used, and the first time as a
+/// camera with its QR code showing. A camera with no viewers that sees another camera's QR code
+/// switches to watching it.
 @Observable @MainActor
 final class AppModel {
-    /// La clave del QR de este dispositivo como cámara.
+    /// This device's QR key as a camera.
     let cameraKey: HouseKey
-    /// La clave de la cámara que mira como espectador.
+    /// The key of the camera this device watches as a viewer.
     private(set) var house: HouseKey?
     private(set) var screen: Screen
     private(set) var camera: CameraController?
     private(set) var viewer: ViewerController?
-    /// Un aviso breve arriba (un enlace que no vale, el portapapeles vacío…).
+    /// A short notice at the top (an invalid link, an empty clipboard…).
     private(set) var notice: String?
-    /// Un enlace que espera confirmación: cambiaría de cámara o dejaría sin cámara a sus espectadores.
+    /// A link awaiting confirmation: it would switch cameras or leave this camera's viewers without one.
     var pendingKey: HouseKey?
 
     private static let modeKey = "bm.mode"
     private var noticeTask: Task<Void, Never>?
 
-    /// Identificador de este dispositivo, el mismo en cada conexión.
+    /// This device's identifier, the same on every connection.
     let deviceID: String = {
         let key = "bm.device"
         if let id = UserDefaults.standard.string(forKey: key) { return id }
@@ -54,7 +55,7 @@ final class AppModel {
         if let key = Keychain.loadHouseKey(.camera) {
             cameraKey = key
         } else {
-            // Hasta ahora había una sola clave: si este móvil ya era cámara, conserva su QR.
+            // There used to be a single key: if this phone was already a camera, it keeps its QR code.
             let key = UserDefaults.standard.string(forKey: Self.modeKey) == nil ? watched ?? .random() : .random()
             Keychain.saveHouseKey(key, .camera)
             cameraKey = key
@@ -63,18 +64,18 @@ final class AppModel {
         start()
     }
 
-    /// Un enlace `babymonitor://casa#…`: de la cámara del sistema, de un mensaje o pegado.
+    /// A `babymonitor://` pairing link: from the system Camera app, from a message, or pasted.
     func open(_ url: URL) {
         open(text: url.absoluteString)
     }
 
     func open(text: String) {
         guard let key = PairingLink.key(from: text) else {
-            show("Ese enlace no es de una cámara del monitor.")
+            show(String(localized: "That link isn’t from a monitor camera."))
             return
         }
         guard key != cameraKey else {
-            show("Ese es el QR de este mismo móvil.")
+            show(String(localized: "That’s this phone’s own QR code."))
             return
         }
         switch screen {
@@ -89,7 +90,7 @@ final class AppModel {
 
     func pasteLink() {
         guard let text = UIPasteboard.general.string else {
-            show("No hay ningún enlace copiado.")
+            show(String(localized: "There’s no link on the clipboard."))
             return
         }
         open(text: text)
@@ -101,14 +102,14 @@ final class AppModel {
         watch(key)
     }
 
-    /// Mirar la cámara de esa clave: este dispositivo pasa a espectador.
+    /// Watch the camera with that key: this device becomes a viewer.
     func watch(_ key: HouseKey) {
         Keychain.saveHouseKey(key, .watched)
         house = key
         switchTo(.viewer)
     }
 
-    /// Volver a mirar la última cámara vinculada (sin escanear de nuevo).
+    /// Watch the last paired camera again (without scanning again).
     func watchAgain() {
         guard house != nil else { return }
         if (camera?.viewers ?? 0) > 0, let house {
@@ -122,7 +123,7 @@ final class AppModel {
         switchTo(.camera)
     }
 
-    /// Olvida la cámara que mira y vuelve a ser cámara.
+    /// Forgets the watched camera and goes back to being a camera.
     func unpair() {
         Keychain.deleteHouseKey(.watched)
         house = nil
@@ -188,21 +189,21 @@ struct RootView: View {
             }
         }
         .animation(.default, value: model.notice)
-        .alert(model.screen == .camera ? "¿Dejar de ser cámara?" : "¿Cambiar de cámara?", isPresented: Binding(
+        .alert(model.screen == .camera ? "Stop being a camera?" : "Switch cameras?", isPresented: Binding(
             get: { model.pendingKey != nil },
             set: { if !$0 { model.pendingKey = nil } }
         )) {
-            Button(model.screen == .camera ? "Ver la otra cámara" : "Cambiar", role: .destructive) { model.confirmPendingKey() }
-            Button("Cancelar", role: .cancel) { model.pendingKey = nil }
+            Button(model.screen == .camera ? "Watch the Other Camera" : "Switch", role: .destructive) { model.confirmPendingKey() }
+            Button("Cancel", role: .cancel) { model.pendingKey = nil }
         } message: {
             Text(model.screen == .camera
-                 ? "Este móvil tiene espectadores conectados. Si pasas a ver la otra cámara, se quedan sin imagen ni sonido."
-                 : "Este enlace es de otra cámara. Si cambias, este dispositivo deja de ver la cámara de ahora.")
+                 ? "This phone has viewers connected. If you switch to watching the other camera, they’ll lose video and sound."
+                 : "This link is for a different camera. If you switch, this device stops watching the current camera.")
         }
     }
 }
 
-/// El menú discreto de arriba a la derecha: cambiar de modo, pegar un enlace…
+/// The low-key menu at the top right: switch modes, paste a link…
 struct OptionsMenu<Content: View>: View {
     @ViewBuilder let content: Content
     @State private var showsAbout = false
@@ -211,7 +212,7 @@ struct OptionsMenu<Content: View>: View {
         Menu {
             content
             Divider()
-            Button("Acerca de", systemImage: "info.circle") { showsAbout = true }
+            Button("About", systemImage: "info.circle") { showsAbout = true }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.headline)
@@ -219,7 +220,7 @@ struct OptionsMenu<Content: View>: View {
                 .frame(width: 40, height: 40)
                 .background(.black.opacity(0.55), in: Circle())
         }
-        .accessibilityLabel("Opciones")
+        .accessibilityLabel("Options")
         .sheet(isPresented: $showsAbout) { AboutView() }
     }
 }
@@ -232,6 +233,6 @@ enum Palette {
     static let accent = Color(red: 0xf4 / 255, green: 0xb5 / 255, blue: 0x6a / 255)
     static let ok = Color(red: 0x9a / 255, green: 0xd7 / 255, blue: 0xae / 255)
     static let alert = Color(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255)
-    /// El texto sobre el color de acento.
+    /// Text on top of the accent color.
     static let onAccent = Color(red: 0x2b / 255, green: 0x1a / 255, blue: 0x04 / 255)
 }

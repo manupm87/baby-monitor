@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Acerca de": el aviso de que no es un producto sanitario, qué pasa con los datos y las licencias.
+/// "About": the notice that this isn't a medical device, what happens to data, and the licenses.
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -15,33 +15,37 @@ struct AboutView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Es una ayuda para oír y ver al bebé desde otra habitación. No es un producto sanitario ni un dispositivo de seguridad certificado, y no sustituye a vigilar al bebé.")
+                    Text("It’s an aid for hearing and seeing your baby from another room. It isn’t a medical device or a certified safety device, and it doesn’t replace watching over your baby.")
                 } header: {
-                    Text("Aviso")
+                    Text("Notice")
                 }
                 Section {
-                    Text("El vídeo y el sonido van directamente de un móvil a otro por la wifi de casa, cifrados. No pasan por ningún servidor ni salen de tu red.")
-                    Text("Nada se graba salvo las fotos y los vídeos que hagas tú, que se guardan en tu app Fotos.")
-                    Text("La app no tiene cuentas, anuncios ni analítica. La clave del QR se queda en el llavero de cada móvil.")
+                    Text("Video and sound go directly from one phone to another over your home Wi-Fi, encrypted. They don’t pass through any server or leave your network.")
+                    Text("Nothing is recorded except the photos and videos you take, which are saved to your Photos app.")
+                    Text("The app has no accounts, ads, or analytics. The QR code key stays in each phone’s keychain.")
                 } header: {
-                    Text("Privacidad")
+                    Text("Privacy")
                 }
                 Section {
-                    NavigationLink("WebRTC") { LicenseView(name: "WebRTC", text: Licenses.webRTC) }
+                    NavigationLink {
+                        LicenseView(name: "WebRTC", text: Licenses.webRTC)
+                    } label: {
+                        Text(verbatim: "WebRTC")
+                    }
                 } header: {
-                    Text("Licencias")
+                    Text("Licenses")
                 }
                 Section {
-                    LabeledContent("Versión", value: version)
-                    Text("© 2026 Dobra Tech Labs SL")
+                    LabeledContent("Version", value: version)
+                    Text(verbatim: "© 2026 Dobra Tech Labs SL")
                         .foregroundStyle(Palette.muted)
                 }
             }
-            .navigationTitle("Acerca de")
+            .navigationTitle("About")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Cerrar") { dismiss() }
+                    Button("Done") { dismiss() }
                 }
             }
         }
@@ -65,7 +69,7 @@ private struct LicenseView: View {
 }
 
 enum Licenses {
-    /// De https://github.com/stasel/WebRTC (LICENSE.md): la del empaquetado y la de Google WebRTC.
+    /// From https://github.com/stasel/WebRTC (LICENSE.md): the packaging's license and Google WebRTC's.
     static let webRTC = """
     BSD 3-Clause License
 

@@ -1,10 +1,10 @@
 import BabyMonitorKit
 import SwiftUI
 
-/// Elegir lo que suena en la cámara deslizando, como los modos de la app Cámara: la opción del centro
-/// es la elegida, con un toque de vibración en cada una. Se pide a la cámara al quedarse quieto.
+/// Choose what plays on the camera by swiping, like the modes in the Camera app: the option in the
+/// middle is the chosen one, with a haptic tick on each. The camera is asked once the swiping stops.
 struct LullabyPicker: View {
-    /// Lo que suena ahora en la cámara.
+    /// What's playing on the camera right now.
     let playing: Lullaby?
     let onPick: (Lullaby?) -> Void
 
@@ -18,8 +18,8 @@ struct LullabyPicker: View {
         let symbol: String
     }
 
-    private static let off = "apagado"
-    private static let choices: [Choice] = [Choice(id: off, lullaby: nil, title: "Apagado", symbol: "speaker.slash")]
+    private static let off = "off"
+    private static let choices: [Choice] = [Choice(id: off, lullaby: nil, title: String(localized: "Off", comment: "Lullaby picker: nothing playing"), symbol: "speaker.slash")]
         + Lullaby.allCases.map { Choice(id: $0.rawValue, lullaby: $0, title: $0.shortTitle, symbol: $0.symbol) }
 
     var body: some View {
@@ -42,7 +42,7 @@ struct LullabyPicker: View {
         .frame(height: 92)
         .sensoryFeedback(.selection, trigger: selection)
         .onAppear { selection = playing?.rawValue ?? Self.off }
-        // Se pide a la cámara cuando se deja de deslizar un momento.
+        // The camera is asked once the swiping pauses for a moment.
         .task(id: selection) {
             guard let selection, selection != (playing?.rawValue ?? Self.off) else { return }
             try? await Task.sleep(for: .milliseconds(450))
@@ -72,22 +72,34 @@ struct LullabyPicker: View {
     }
 }
 
+/// The names shown on screen. They live in the app (not in `BabyMonitorKit`) so they can be localized.
 extension Lullaby {
+    /// The full name, for "♪ … is playing" and the Live Activity.
+    var localizedTitle: String {
+        switch self {
+        case .brahms: String(localized: "Brahms", comment: "Lullaby name: Brahms' Lullaby")
+        case .twinkle: String(localized: "Twinkle, Twinkle", comment: "Lullaby name: Twinkle, Twinkle, Little Star")
+        case .moonlight: String(localized: "By the Light of the Moon", comment: "Lullaby name: Au clair de la lune")
+        case .noise: String(localized: "White noise", comment: "Lullaby name: white noise")
+        }
+    }
+
+    /// A one-word name, for the picker.
     var shortTitle: String {
         switch self {
-        case .brahms: "Brahms"
-        case .estrellita: "Estrellita"
-        case .luna: "Luna"
-        case .ruido: "Ruido"
+        case .brahms: String(localized: "Brahms", comment: "Lullaby name: Brahms' Lullaby")
+        case .twinkle: String(localized: "Twinkle", comment: "Short lullaby name: Twinkle, Twinkle, Little Star")
+        case .moonlight: String(localized: "Moon", comment: "Short lullaby name: Au clair de la lune")
+        case .noise: String(localized: "Noise", comment: "Short lullaby name: white noise")
         }
     }
 
     var symbol: String {
         switch self {
         case .brahms: "music.note"
-        case .estrellita: "star"
-        case .luna: "moon.stars"
-        case .ruido: "wind"
+        case .twinkle: "star"
+        case .moonlight: "moon.stars"
+        case .noise: "wind"
         }
     }
 }

@@ -1,8 +1,8 @@
 import Foundation
 
-/// Lo que el espectador sabe de la señal de la cámara, a partir de los latidos.
-/// Un corte nunca debe parecer "el bebé duerme": tras haber visto la cámara, cualquier
-/// silencio de más de 8 s es una pérdida, no una búsqueda.
+/// What the viewer knows about the camera's signal, based on the heartbeats.
+/// A dropout must never look like "the baby is asleep": once the camera has been seen, any
+/// silence longer than 8 s is a loss, not a search.
 public struct SignalWatch: Sendable {
     public static let beatTimeout: TimeInterval = 8
 
@@ -10,12 +10,12 @@ public struct SignalWatch: Sendable {
         case noBeat
         case cameraStopped(reason: String?)
         case disconnected
-        /// El sonido de este dispositivo lleva 5 s cortado (una llamada, Siri, otra app).
+        /// This device's audio has been cut for 5 s (a call, Siri, another app).
         case audioStopped
     }
 
     public enum Status: Equatable, Sendable {
-        /// Aún no ha visto la cámara en esta sesión.
+        /// Hasn't seen the camera yet in this session.
         case searching
         case live(Beat)
         case lost(Loss)
@@ -33,16 +33,16 @@ public struct SignalWatch: Sendable {
         everConnected = true
     }
 
-    /// El canal de control se ha cerrado.
+    /// The control channel has closed.
     public mutating func disconnected() {
         lastBeat = nil
         lastBeatAt = nil
     }
 
-    /// Cuánto puede estar cortado el sonido de este dispositivo antes de dar la señal por perdida.
+    /// How long this device's audio can be cut before the signal counts as lost.
     public static let audioTimeout: TimeInterval = 5
 
-    /// - Parameter audioStoppedSince: desde cuándo está cortado el sonido de este dispositivo, si lo está.
+    /// - Parameter audioStoppedSince: since when this device's audio has been cut, if it is.
     public func status(at now: Date, audioStoppedSince: Date? = nil) -> Status {
         let status = signalStatus(at: now)
         if case .live = status, let since = audioStoppedSince, now.timeIntervalSince(since) >= Self.audioTimeout {
@@ -61,15 +61,15 @@ public struct SignalWatch: Sendable {
     }
 }
 
-/// La alarma de un episodio de "Sin señal". Cada motivo nuevo (también dentro del mismo episodio)
-/// vuelve a sonar aunque se hubiera silenciado el anterior. "Silenciar alarma" calla solo el actual.
+/// The alarm for a "No signal" episode. Each new reason (even within the same episode) sounds again
+/// even if the previous one was silenced. "Silence alarm" only silences the current one.
 public struct AlarmLatch: Sendable {
     private var loss: SignalWatch.Loss?
     public private(set) var silenced = false
 
     public init() {}
 
-    /// La pérdida actual, o nil si hay señal. Devuelve si la alarma debe sonar.
+    /// The current loss, or nil if there is signal. Returns whether the alarm should sound.
     public mutating func update(_ loss: SignalWatch.Loss?) -> Bool {
         if loss != self.loss {
             self.loss = loss

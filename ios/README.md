@@ -1,73 +1,73 @@
-# App nativa de iOS
+# Native iOS app
 
-La misma idea que la web, sin internet: la cámara se anuncia por Bonjour en la
-wifi de casa, el saludo va cifrado con la clave del QR y el vídeo y el sonido
-viajan por WebRTC directamente entre los dispositivos. No habla con la web.
-Diseño: `docs/superpowers/specs/2026-12-05-app-nativa-design.md`. Protocolo
-(el contrato con la futura app de Android): `docs/protocolo.md`.
+The same idea as the web app, without the internet: the camera advertises itself over Bonjour on
+the home Wi-Fi, the handshake is encrypted with the QR code's key, and video and sound travel over
+WebRTC directly between the devices. It doesn't talk to the web app.
+Design: `docs/superpowers/specs/2026-12-05-native-app-design.md`. Protocol
+(the contract with the future Android app): `docs/protocol.md`.
 
-## Cómo se usa
+The UI is in English, with a Spanish translation: `BabyMonitor/Localizable.xcstrings`,
+`BabyMonitorWidget/Localizable.xcstrings` and, for the permission prompts and the app name,
+`BabyMonitor/InfoPlist.xcstrings`.
 
-Sin pantalla de inicio: la app abre en el último modo usado y, la primera
-vez, en cámara con su QR en una hoja a media altura (se baja deslizando; el botón
-`Emparejar`, con el icono del QR, la vuelve a sacar). Para mirar, abre la app en otro móvil y
-apunta su cámara a ese QR: al verlo, pasa sola a espectador de esa cámara
-(también vale escanearlo con la cámara del iPhone). Una cámara con
-espectadores conectados no hace caso a los QR. El menú `•••` de arriba a la
-derecha tiene lo demás: compartir el enlace, pegar un enlace (para
-probar), volver a ver la cámara de antes, usar el móvil como cámara u olvidar
-la cámara que mira. Cada móvil guarda su propia clave de cámara aparte de la
-de la cámara que mira, así que pasar de espectador a cámara nunca emite con
-el QR de otro.
+## How it's used
 
-## Estado
+There's no home screen: the app opens in the last mode used and, the first time, as a camera with
+its QR code in a half-height sheet (swipe it down; the `Pair` button, with the QR icon, brings it
+back). To watch, open the app on another phone and point its camera at that QR code: when it sees
+it, it switches on its own to being a viewer of that camera (scanning it with the iPhone's Camera
+app works too). A camera with viewers connected ignores QR codes. The `•••` menu at the top right
+has everything else: share the link, paste a link (for testing), watch the previous camera again,
+use the phone as a camera, or forget the watched camera. Each phone keeps its own camera key
+separate from the key of the camera it watches, so going from viewer to camera never streams with
+someone else's QR code.
 
-El espectador tiene abajo una fila: Noche, Nana (suena en la cámara: tres
-nanas de caja de música o ruido blanco, hasta 30 min; se eligen deslizando,
-como los modos de la app Cámara), Hablar (mantener pulsado, como un walkie:
-vibra al pulsar y al soltar, y mientras tanto calla al bebé en tu móvil), Foto
-y Vídeo (de lo que llega, a la app Fotos). Al salir de la app, la imagen sigue
-en una ventana flotante (Picture in Picture, como un vídeo de Safari: con X
-para cerrarla y pausa), con "Sin señal" en rojo si se pierde. Mientras mira, hay una Live Activity en la pantalla de bloqueo y la
-Dynamic Island: el estado, una foto de la cámara que se renueva cada 10 s y
-botones de Noche y Nana (poner/parar y siguiente), que funcionan sin abrir la
-app. La extensión (`BabyMonitorWidget/`) comparte con la app `Shared/` y la
-carpeta del App Group `group.com.dobratechlabs.babymonitor`. Una cámara sin espectadores enseña un visor de QR: ahí se pone el QR
-de otra cámara para pasar a mirarla.
+## Status
 
-Hace: cámara → espectador con vídeo, sonido, QR, latidos, "Sin señal" en
-pantalla y reconexión sola; modo noche (exposición larga y más brillo en la
-cámara, pedido desde cualquier lado); y la cámara puede ir a segundo plano o
-bloquearse: sigue el sonido, sin imagen (iOS no deja usar la cámara entonces),
-y el espectador lo dice sin dar la alarma. Una llamada que se queda el
-micrófono de la cámara sí da "Sin señal". El espectador sigue oyendo con la
-pantalla bloqueada; si pierde la señal suena el timbre de la web (con
-"Silenciar alarma") y, si no está a la vista, manda una notificación. Si iOS lo
-suspende o lo cierra, una notificación programada que se va aplazando salta
-sola a los 30 s.
+The viewer has a row at the bottom: Night, Lullaby (it plays on the camera: three music-box
+lullabies or white noise, for up to 30 min; you pick by swiping, like the modes in the Camera app),
+Talk (press and hold, like a walkie-talkie: it vibrates on press and on release, and meanwhile
+mutes the baby on your phone), Photo and Video (of what comes in, to the Photos app). When you
+leave the app, the picture carries on in a floating window (Picture in Picture, like a Safari
+video: with an X to close it and pause), with "No signal" in red if the signal is lost. While
+watching, there's a Live Activity on the Lock Screen and in the Dynamic Island: the status, a
+snapshot from the camera that refreshes every 10 s, and Night and Lullaby buttons (play/stop and
+next) that work without opening the app. The extension (`BabyMonitorWidget/`) shares `Shared/`
+with the app, and the App Group folder `group.com.dobratechlabs.babymonitor`. A camera with no
+viewers shows a QR viewfinder: put another camera's QR code there to switch to watching it.
 
-Falta: barras de sonido, brillo del espectador, aviso de caducidad. Falta probarlo todo en dos dispositivos
-de verdad.
+Done: camera → viewer with video, sound, QR code, heartbeats, an on-screen "No signal" and
+automatic reconnection; night mode (long exposure and more brightness on the camera, requested
+from either side); and the camera can go to the background or be locked: the sound continues,
+without the picture (iOS doesn't allow using the camera then), and the viewer says so without
+raising the alarm. A call that takes the camera's microphone does trigger "No signal". The viewer
+keeps listening with the screen locked; if it loses the signal it plays the web app's chime (with
+"Silence Alarm") and, if it isn't on screen, sends a notification. If iOS suspends or closes it, a
+scheduled notification that keeps being postponed fires on its own after 30 s.
 
-## Instalar en un iPhone (cuenta gratuita)
+To do: sound level bars, viewer brightness, expiry warning. Everything still needs testing on two
+real devices.
 
-1. Conecta el iPhone al Mac por cable, desbloquéalo y confía en el Mac.
-2. Abre `ios/BabyMonitor.xcodeproj` en Xcode, elige el iPhone arriba y pulsa
-   ▶︎. Xcode crea el perfil de instalación con tu Apple ID.
-3. La primera vez, en el iPhone: Ajustes › General › VPN y gestión de
-   dispositivos › tu Apple ID › Confiar. Y activa el modo desarrollador si lo
-   pide (Ajustes › Privacidad y seguridad).
-4. La app caduca a los 7 días: repite el paso 2 en cada iPhone.
+## Installing on an iPhone (free account)
 
-## Desarrollo
+1. Connect the iPhone to the Mac with a cable, unlock it, and trust the Mac.
+2. Open `ios/BabyMonitor.xcodeproj` in Xcode, choose the iPhone at the top and press ▶︎. Xcode
+   creates the provisioning profile with your Apple ID.
+3. The first time, on the iPhone: Settings › General › VPN & Device Management › your Apple ID ›
+   Trust. And turn on Developer Mode if asked (Settings › Privacy & Security).
+4. The app expires after 7 days: repeat step 2 on each iPhone.
+
+## Development
 
 ```sh
-cd ios/BabyMonitorKit && swift test   # protocolo, cifrado, red local, canal por localhost
+cd ios/BabyMonitorKit && swift test   # protocol, encryption, local network, channel over localhost
 ```
 
-El simulador no tiene cámara: sirve para el espectador y las pantallas. La
-prueba de verdad necesita dos dispositivos en la misma wifi.
+The simulator has no camera: it's useful for the viewer and the screens. Real testing needs two
+devices on the same Wi-Fi.
 
-`BabyMonitorKit` (paquete Swift) tiene todo lo que no toca la cámara ni
-WebRTC; `BabyMonitor/` es la app (SwiftUI + WebRTC de
-[stasel/WebRTC](https://github.com/stasel/WebRTC), licencia BSD).
+`BabyMonitorKit` (a Swift package) has everything that doesn't touch the camera or WebRTC;
+`BabyMonitor/` is the app (SwiftUI + WebRTC from
+[stasel/WebRTC](https://github.com/stasel/WebRTC), BSD license).
+
+To publish on the App Store, see `AppStore/listing.md`.

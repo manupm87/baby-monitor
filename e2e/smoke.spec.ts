@@ -4,11 +4,11 @@ import { routeBadge } from '../src/diag'
 import { STORAGE_KEY, generateCode, isValidCode, shareUrl } from '../src/house'
 import { isLanCandidate } from '../src/lan'
 import { fill } from '../src/texts'
-// Estas pruebas van en español: el navegador, con `locale: 'es-ES'` (playwright.config.ts); los textos
-// esperados, del diccionario español (no de `T`, que en Node sigue el idioma de la máquina).
+// These tests run in Spanish: the browser with `locale: 'es-ES'` (playwright.config.ts); the expected
+// texts from the Spanish dictionary (not from `T`, which in Node follows the machine's language).
 import { es as T } from '../src/texts/es'
 
-// = DIM_AFTER_MS y QR_CLOSE_MS de src/camera/screen.ts (ese módulo carga Trystero y el DOM; aquí no se importa).
+// = DIM_AFTER_MS and QR_CLOSE_MS from src/camera/screen.ts (that module loads Trystero and the DOM; not imported here).
 const DIM_AFTER_MS = 10_000
 const QR_CLOSE_MS = 60_000
 
@@ -16,19 +16,19 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 
 const storedCode = (page: Page) => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
 
-// La cámara emite: la píldora "Emitiendo" y la de los espectadores (antes, una sola línea "Emitiendo · Espectadores: n").
-async function expectRecording(page: Page, n: number) {
-  await expect(page.locator('.status')).toHaveText(T['cámara emitiendo'])
-  await expect(page.locator('.viewers')).toHaveText(fill(T['cámara viendo'], { n }))
+// The camera streams: the "Emitiendo" pill and the viewers one (formerly a single line "Emitiendo · Espectadores: n").
+async function expectStreaming(page: Page, n: number) {
+  await expect(page.locator('.status')).toHaveText(T['camera streaming'])
+  await expect(page.locator('.viewers')).toHaveText(fill(T['camera viewers'], { n }))
 }
 
-// La hoja del QR de la cámara (la misma que la del inicio).
-const qrSheet = (page: Page) => page.getByRole('dialog', { name: T['qr título'] })
-// La hoja de "Espectador" en un dispositivo sin vincular.
-const linkSheet = (page: Page) => page.getByRole('dialog', { name: T['vincular título'] })
+// The camera's QR sheet (the same as the home one).
+const qrSheet = (page: Page) => page.getByRole('dialog', { name: T['qr title'] })
+// The "Espectador" sheet on an unpaired device.
+const linkSheet = (page: Page) => page.getByRole('dialog', { name: T['pair title'] })
 
-// Abre "Detalles técnicos" en la cámara. Un toque primero: si la pantalla ya se atenuó, solo la despierta
-// (y no pulsa nada); si no, vuelve a contar los DIM_AFTER_MS. `force`: el toque cae donde esté.
+// Opens "Detalles técnicos" on the camera. A tap first: if the screen has already dimmed, it only wakes it
+// (and presses nothing); otherwise, it restarts the DIM_AFTER_MS count. `force`: the tap lands wherever.
 async function openTech(page: Page) {
   await page.locator('.camera-hint').click({ force: true })
   await expect(page.locator('.dim')).toBeHidden()
@@ -37,13 +37,13 @@ async function openTech(page: Page) {
   await expect(tech).toHaveAttribute('open', '')
 }
 
-// Ni el documento ni #app (lo que se desplaza) tienen nada más ancho que la pantalla.
+// Neither the document nor #app (what scrolls) has anything wider than the screen.
 const noSideScrollOf = (page: Page) =>
   page.evaluate(() => {
     const app = document.getElementById('app')!
     return document.documentElement.scrollWidth <= window.innerWidth && app.scrollWidth <= app.clientWidth && app.clientWidth <= window.innerWidth
   })
-// Botones y píldoras visibles cuyo texto no cabe (recortado o desbordado).
+// Visible buttons and pills whose text doesn't fit (clipped or overflowing).
 const clippedLabels = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('button, .pill')]
@@ -52,147 +52,147 @@ const clippedLabels = (page: Page) =>
       .map((b) => b.textContent),
   )
 
-test('un dispositivo nuevo enseña "Cámara" y "Espectador" y no habla de "casa"', async ({ page }) => {
+test('a new device shows "Cámara" and "Espectador" and doesn\'t talk about "casa"', async ({ page }) => {
   await page.goto('/app/')
-  await expect(button(page, T['botón cámara'])).toBeVisible()
-  await expect(button(page, T['botón ver'])).toBeVisible()
+  await expect(button(page, T['camera button'])).toBeVisible()
+  await expect(button(page, T['viewer button'])).toBeVisible()
   await expect(page.locator('#app')).not.toContainText(/casa/i)
-  // "Espectador" va primero: es lo que se abre cada noche.
+  // "Espectador" comes first: it is what gets opened every night.
   const top = async (name: string) => (await button(page, name).boundingBox())!.y
-  expect(await top(T['botón ver'])).toBeLessThan(await top(T['botón cámara']))
-  // Sin código, nada que compartir ni que desvincular.
-  await expect(button(page, T['botón qr'])).toHaveCount(0)
-  await expect(button(page, T['botón desvincular'])).toHaveCount(0)
+  expect(await top(T['viewer button'])).toBeLessThan(await top(T['camera button']))
+  // Without a code, nothing to share or unpair.
+  await expect(button(page, T['qr button'])).toHaveCount(0)
+  await expect(button(page, T['unpair button'])).toHaveCount(0)
 })
 
-test('un dispositivo nuevo que pulsa "Espectador" no abre el espectador: una hoja explica cómo vincularlo', async ({ page }) => {
+test('a new device that taps "Espectador" doesn\'t open the viewer: a sheet explains how to pair it', async ({ page }) => {
   await page.goto('/app/')
-  await button(page, T['botón ver']).click()
+  await button(page, T['viewer button']).click()
   const sheet = linkSheet(page)
   await expect(sheet).toBeVisible()
-  await expect(sheet).toContainText(T['inicio sin vincular'])
-  // El campo para pegar el enlace: sin ampliar la página al enfocarlo en iOS, sin correcciones.
-  const field = sheet.getByRole('textbox', { name: T['vincular pegar'] })
+  await expect(sheet).toContainText(T['home unpaired'])
+  // The field to paste the link: no page zoom when focused on iOS, no corrections.
+  const field = sheet.getByRole('textbox', { name: T['pair paste'] })
   await expect(field).toBeVisible()
   await expect(field).toHaveAttribute('inputmode', 'url')
   await expect(field).toHaveAttribute('autocapitalize', 'off')
   await expect(field).toHaveAttribute('autocorrect', 'off')
   await expect(field).toHaveAttribute('spellcheck', 'false')
   expect(await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
-  await expect(sheet.getByRole('button', { name: T['vincular botón'], exact: true })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: T['pair button'], exact: true })).toBeVisible()
   await expect(page.locator('video')).toHaveCount(0)
-  await expect(button(page, T['ver inicio'])).toHaveCount(0)
-  // "Cerrar" la cierra y deja el inicio como estaba.
-  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await expect(button(page, T['viewer start'])).toHaveCount(0)
+  // "Cerrar" closes it and leaves home as it was.
+  await sheet.getByRole('button', { name: T['close'], exact: true }).click()
   await expect(sheet).toBeHidden()
-  await expect(button(page, T['botón cámara'])).toBeVisible()
+  await expect(button(page, T['camera button'])).toBeVisible()
   expect(await storedCode(page)).toBeNull()
 })
 
-test('"Espectador" dice qué hace falta solo mientras el dispositivo no está vinculado', async ({ page }) => {
+test('"Espectador" says what is needed only while the device is unpaired', async ({ page }) => {
   await page.goto('/app/')
-  await expect(button(page, T['botón ver'])).toHaveAccessibleDescription(T['ver descripción sin vincular'])
-  await expect(page.getByText(T['ver descripción sin vincular'])).toBeVisible()
+  await expect(button(page, T['viewer button'])).toHaveAccessibleDescription(T['viewer description unpaired'])
+  await expect(page.getByText(T['viewer description unpaired'])).toBeVisible()
   await page.goto('about:blank')
-  await page.goto(`/app/#casa=${generateCode()}`)
-  await expect(button(page, T['botón ver'])).toHaveAccessibleDescription(T['ver descripción'])
-  await expect(page.getByText(T['ver descripción sin vincular'])).toHaveCount(0)
+  await page.goto(`/app/#house=${generateCode()}`)
+  await expect(button(page, T['viewer button'])).toHaveAccessibleDescription(T['viewer description'])
+  await expect(page.getByText(T['viewer description unpaired'])).toHaveCount(0)
 })
 
-// Los tres pasos para empezar, solo sin vincular; "¿Cómo funciona?" siempre, en el pie.
-const steps = (page: Page) => page.getByRole('list', { name: T['pasos nombre'] })
-const helpSheet = (page: Page) => page.getByRole('dialog', { name: T['ayuda título'] })
+// The three getting-started steps, only when unpaired; "¿Cómo funciona?" always, in the footer.
+const steps = (page: Page) => page.getByRole('list', { name: T['steps name'] })
+const helpSheet = (page: Page) => page.getByRole('dialog', { name: T['help title'] })
 
-test('sin vincular, el inicio enseña los tres pasos y "¿Cómo funciona?", sin "Añadir espectador" ni "Desvincular"', async ({ page }) => {
+test('unpaired, home shows the three steps and "¿Cómo funciona?", without "Añadir espectador" or "Desvincular"', async ({ page }) => {
   await page.goto('/app/')
   await expect(steps(page)).toBeVisible()
-  await expect(steps(page).getByRole('listitem')).toContainText([T['paso 1'], T['paso 2'], T['paso 3']])
+  await expect(steps(page).getByRole('listitem')).toContainText([T['step 1'], T['step 2'], T['step 3']])
   await expect(steps(page).getByRole('listitem')).toHaveCount(3)
-  await expect(button(page, T['ayuda enlace'])).toBeVisible()
-  await expect(button(page, T['botón qr'])).toHaveCount(0)
-  await expect(button(page, T['botón desvincular'])).toHaveCount(0)
-  // Los pasos van entre la marca y las tarjetas.
+  await expect(button(page, T['help link'])).toBeVisible()
+  await expect(button(page, T['qr button'])).toHaveCount(0)
+  await expect(button(page, T['unpair button'])).toHaveCount(0)
+  // The steps sit between the brand and the cards.
   const top = async (l: ReturnType<typeof button>) => (await l.boundingBox())!.y
-  expect(await top(steps(page))).toBeLessThan(await top(button(page, T['botón ver'])))
+  expect(await top(steps(page))).toBeLessThan(await top(button(page, T['viewer button'])))
 })
 
-test('vinculado, el inicio no enseña los pasos; el pie tiene "Añadir espectador" y "Desvincular", y debajo "¿Cómo funciona?" y "Privacidad"', async ({ page }) => {
-  await page.goto(`/app/#casa=${generateCode()}`)
-  await expect(button(page, T['botón ver'])).toBeVisible()
+test('paired, home doesn\'t show the steps; the footer has "Añadir espectador" and "Desvincular", and below, "¿Cómo funciona?" and "Privacidad"', async ({ page }) => {
+  await page.goto(`/app/#house=${generateCode()}`)
+  await expect(button(page, T['viewer button'])).toBeVisible()
   await expect(steps(page)).toHaveCount(0)
-  const foot = [T['botón qr'], T['botón desvincular'], T['ayuda enlace'], T['privacidad enlace']]
+  const foot = [T['qr button'], T['unpair button'], T['help link'], T['privacy link']]
   for (const name of foot) await expect(button(page, name)).toBeVisible()
   await expect(page.locator('.setup-foot button')).toHaveText(foot)
-  // Las acciones de este dispositivo, en una fila; las de información, en otra debajo. Se mide con la
-  // entrada escalonada ya acabada (mientras sube, cada pieza está en otro sitio).
-  await expect(page.locator('.foot-row').nth(0).getByRole('button')).toHaveText([T['botón qr'], T['botón desvincular']])
-  await expect(page.locator('.foot-row').nth(1).getByRole('button')).toHaveText([T['ayuda enlace'], T['privacidad enlace']])
+  // This device's actions on one row; the information ones on another below. Measured once the staggered
+  // entrance has finished (while it rises, each piece is somewhere else).
+  await expect(page.locator('.foot-row').nth(0).getByRole('button')).toHaveText([T['qr button'], T['unpair button']])
+  await expect(page.locator('.foot-row').nth(1).getByRole('button')).toHaveText([T['help link'], T['privacy link']])
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished)))
   const top = async (name: string) => (await button(page, name).boundingBox())!.y
-  expect(await top(T['ayuda enlace'])).toBeGreaterThan(await top(T['botón desvincular']))
-  expect(await top(T['ayuda enlace'])).toBe(await top(T['privacidad enlace']))
+  expect(await top(T['help link'])).toBeGreaterThan(await top(T['unpair button']))
+  expect(await top(T['help link'])).toBe(await top(T['privacy link']))
 })
 
-// El aviso de que es un apoyo, antes de usar la aplicación: la última línea del inicio, o en el cuadro del
-// toque del espectador. En la pantalla, no en la hoja de ayuda (que también lo lleva).
-const supportNote = (page: Page) => page.locator('.screen').getByText(T['aviso apoyo'], { exact: true })
+// The notice that it is an aid, before using the app: the last line of home, or in the viewer's tap box.
+// On the screen, not in the help sheet (which carries it too).
+const aidNotice = (page: Page) => page.locator('.screen').getByText(T['aid notice'], { exact: true })
 
-test('el aviso de que es un apoyo es la última línea del inicio, sin vincular y vinculado', async ({ page }) => {
-  for (const hash of ['', `#casa=${generateCode()}`]) {
+test('the aid notice is the last line of home, unpaired and paired', async ({ page }) => {
+  for (const hash of ['', `#house=${generateCode()}`]) {
     await page.goto('about:blank')
     await page.goto(`/app/${hash}`)
-    await expect(button(page, T['botón ver'])).toBeVisible()
-    await supportNote(page).scrollIntoViewIfNeeded()
-    await expect(supportNote(page)).toBeVisible()
+    await expect(button(page, T['viewer button'])).toBeVisible()
+    await aidNotice(page).scrollIntoViewIfNeeded()
+    await expect(aidNotice(page)).toBeVisible()
     const last = await page.locator('.screen.setup > :last-child').textContent()
-    expect(last).toBe(T['aviso apoyo'])
+    expect(last).toBe(T['aid notice'])
   }
 })
 
-const privacySheet = (page: Page) => page.getByRole('dialog', { name: T['privacidad título'] })
-const PRIVACY_ROWS = ['privacidad nada', 'privacidad dispositivo', 'privacidad red', 'privacidad servidores'] as const
+const privacySheet = (page: Page) => page.getByRole('dialog', { name: T['privacy title'] })
+const PRIVACY_ROWS = ['privacy nothing', 'privacy device', 'privacy network', 'privacy servers'] as const
 
-test('"Privacidad" abre una hoja con cuatro filas; "Cerrar" y Escape la cierran (sin vincular y vinculado)', async ({ page }) => {
-  for (const hash of ['', `#casa=${generateCode()}`]) {
+test('"Privacidad" opens a sheet with four rows; "Cerrar" and Escape close it (unpaired and paired)', async ({ page }) => {
+  for (const hash of ['', `#house=${generateCode()}`]) {
     await page.goto('about:blank')
     await page.goto(`/app/${hash}`)
     const sheet = privacySheet(page)
     await expect(sheet).toHaveCount(0)
-    await button(page, T['privacidad enlace']).click()
+    await button(page, T['privacy link']).click()
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('listitem')).toHaveCount(4)
     for (const key of PRIVACY_ROWS) await expect(sheet.getByText(T[key], { exact: true })).toBeVisible()
-    await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+    await sheet.getByRole('button', { name: T['close'], exact: true }).click()
     await expect(sheet).toBeHidden()
-    await button(page, T['privacidad enlace']).click()
+    await button(page, T['privacy link']).click()
     await expect(sheet).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(sheet).toBeHidden()
-    await expect(button(page, T['botón cámara'])).toBeVisible()
+    await expect(button(page, T['camera button'])).toBeVisible()
   }
 })
 
-test('en un móvil estrecho (320×568), el pie, el aviso y la hoja de "Privacidad" caben y "Cerrar" se alcanza', async ({ browser }) => {
+test('on a narrow phone (320×568), the footer, the notice and the "Privacidad" sheet fit and "Cerrar" is reachable', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {
     const page = await context.newPage()
-    for (const hash of ['', `#casa=${generateCode()}`]) {
+    for (const hash of ['', `#house=${generateCode()}`]) {
       await page.goto('about:blank')
       await page.goto(`/app/${hash}`)
-      await expect(button(page, T['botón ver'])).toBeVisible()
+      await expect(button(page, T['viewer button'])).toBeVisible()
       expect(await noSideScrollOf(page)).toBe(true)
       expect(await clippedLabels(page)).toEqual([])
-      const links = hash ? [T['botón qr'], T['botón desvincular'], T['ayuda enlace'], T['privacidad enlace']] : [T['ayuda enlace'], T['privacidad enlace']]
-      for (const target of [...links.map((name) => button(page, name)), supportNote(page)]) {
+      const links = hash ? [T['qr button'], T['unpair button'], T['help link'], T['privacy link']] : [T['help link'], T['privacy link']]
+      for (const target of [...links.map((name) => button(page, name)), aidNotice(page)]) {
         await target.scrollIntoViewIfNeeded()
         await expect(target).toBeInViewport({ ratio: 1 })
       }
-      await button(page, T['privacidad enlace']).click()
+      await button(page, T['privacy link']).click()
       const sheet = privacySheet(page)
       await expect(sheet).toBeVisible()
       expect(await noSideScrollOf(page)).toBe(true)
       expect(await clippedLabels(page)).toEqual([])
-      const close = sheet.getByRole('button', { name: T['cerrar'], exact: true })
+      const close = sheet.getByRole('button', { name: T['close'], exact: true })
       await close.scrollIntoViewIfNeeded()
       await expect(close).toBeInViewport({ ratio: 1 })
       await close.click()
@@ -203,44 +203,44 @@ test('en un móvil estrecho (320×568), el pie, el aviso y la hoja de "Privacida
   }
 })
 
-test('"¿Cómo funciona?" abre una hoja que lo explica; "Cerrar" y Escape la cierran', async ({ page }) => {
+test('"¿Cómo funciona?" opens a sheet that explains it; "Cerrar" and Escape close it', async ({ page }) => {
   await page.goto('/app/')
   const sheet = helpSheet(page)
   await expect(sheet).toHaveCount(0)
-  await button(page, T['ayuda enlace']).click()
+  await button(page, T['help link']).click()
   await expect(sheet).toBeVisible()
-  for (const key of ['ayuda cámara', 'ayuda ver', 'ayuda alarma', 'ayuda red', 'aviso apoyo'] as const)
+  for (const key of ['help camera', 'help viewer', 'help alarm', 'help network', 'aid notice'] as const)
     await expect(sheet.getByText(T[key], { exact: true })).toBeVisible()
   await expect(sheet.getByRole('listitem')).toHaveCount(4)
-  // "Cerrar" la cierra y, sin esperar a que acabe la salida, las tarjetas de detrás funcionan.
-  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
-  await button(page, T['botón ver']).click({ timeout: 150 })
+  // "Cerrar" closes it and, without waiting for the exit to finish, the cards behind work.
+  await sheet.getByRole('button', { name: T['close'], exact: true }).click()
+  await button(page, T['viewer button']).click({ timeout: 150 })
   await expect(linkSheet(page)).toBeVisible()
   await expect(sheet).toBeHidden()
-  await linkSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await linkSheet(page).getByRole('button', { name: T['close'], exact: true }).click()
   await expect(linkSheet(page)).toBeHidden()
-  // Escape también.
-  await button(page, T['ayuda enlace']).click()
+  // Escape too.
+  await button(page, T['help link']).click()
   await expect(sheet).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(sheet).toBeHidden()
-  await expect(button(page, T['botón cámara'])).toBeVisible()
+  await expect(button(page, T['camera button'])).toBeVisible()
   expect(await storedCode(page)).toBeNull()
 })
 
-test('en un móvil estrecho (320×568), la hoja de "¿Cómo funciona?" se desplaza y "Cerrar" se alcanza', async ({ browser }) => {
+test('on a narrow phone (320×568), the "¿Cómo funciona?" sheet scrolls and "Cerrar" is reachable', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {
     const page = await context.newPage()
-    await page.goto(`/app/#casa=${generateCode()}`)
-    const help = button(page, T['ayuda enlace'])
+    await page.goto(`/app/#house=${generateCode()}`)
+    const help = button(page, T['help link'])
     await help.scrollIntoViewIfNeeded()
     await help.click()
     const sheet = helpSheet(page)
     await expect(sheet).toBeVisible()
     expect(await noSideScrollOf(page)).toBe(true)
     expect(await clippedLabels(page)).toEqual([])
-    const close = sheet.getByRole('button', { name: T['cerrar'], exact: true })
+    const close = sheet.getByRole('button', { name: T['close'], exact: true })
     await close.scrollIntoViewIfNeeded()
     await expect(close).toBeInViewport({ ratio: 1 })
     await close.click()
@@ -250,118 +250,118 @@ test('en un móvil estrecho (320×568), la hoja de "¿Cómo funciona?" se despla
   }
 })
 
-test('pegar en "Espectador" el enlace de una cámara que emite vincula el dispositivo y llega a "En directo"', async ({ browser }) => {
+test('pasting the link of a streaming camera into "Espectador" pairs the device and reaches "En directo"', async ({ browser }) => {
   const cameraContext = await browser.newContext()
   const viewerContext = await browser.newContext()
   try {
     const camera = await cameraContext.newPage()
     await camera.goto('/app/')
-    await button(camera, T['botón cámara']).click()
+    await button(camera, T['camera button']).click()
     await expect(qrSheet(camera)).toBeVisible()
     const link = (await qrSheet(camera).locator('canvas').getAttribute('data-url'))!
-    const code = link.match(/#casa=([a-z2-9]{20})/)![1]
+    const code = link.match(/#house=([a-z2-9]{20})/)![1]
 
     const viewer = await viewerContext.newPage()
     await viewer.goto('/app/')
-    await button(viewer, T['botón ver']).click()
+    await button(viewer, T['viewer button']).click()
     const sheet = linkSheet(viewer)
-    // Con espacios alrededor, como puede llegar al pegarlo de un mensaje.
-    await sheet.getByRole('textbox', { name: T['vincular pegar'] }).fill(`  ${link} `)
-    await sheet.getByRole('button', { name: T['vincular botón'], exact: true }).click()
+    // With surrounding spaces, as it may arrive when pasted from a message.
+    await sheet.getByRole('textbox', { name: T['pair paste'] }).fill(`  ${link} `)
+    await sheet.getByRole('button', { name: T['pair button'], exact: true }).click()
     await expect(sheet).toHaveCount(0)
     expect(await storedCode(viewer)).toBe(code)
-    await button(viewer, T['ver inicio']).click()
-    await expect(viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 60_000 })
-    await expectRecording(camera, 1)
-    // Ya vinculado: al volver, el inicio tiene "Desvincular".
-    await button(viewer, T['volver']).click()
-    await expect(button(viewer, T['botón desvincular'])).toBeVisible()
+    await button(viewer, T['viewer start']).click()
+    await expect(viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 60_000 })
+    await expectStreaming(camera, 1)
+    // Now paired: going back, home has "Desvincular".
+    await button(viewer, T['back']).click()
+    await expect(button(viewer, T['unpair button'])).toBeVisible()
   } finally {
     await cameraContext.close()
     await viewerContext.close()
   }
 })
 
-test('pegar algo que no es un enlace del QR avisa, no guarda nada y la hoja se queda', async ({ page }) => {
+test('pasting something that isn\'t a QR link warns, stores nothing and the sheet stays', async ({ page }) => {
   await page.goto('/app/')
-  await button(page, T['botón ver']).click()
+  await button(page, T['viewer button']).click()
   const sheet = linkSheet(page)
-  const field = sheet.getByRole('textbox', { name: T['vincular pegar'] })
-  const link = sheet.getByRole('button', { name: T['vincular botón'], exact: true })
+  const field = sheet.getByRole('textbox', { name: T['pair paste'] })
+  const link = sheet.getByRole('button', { name: T['pair button'], exact: true })
   const error = sheet.getByRole('alert')
   await expect(error).toBeHidden()
-  for (const text of ['', 'hola', 'https://example.com/#casa=nope&modo=ver']) {
+  for (const text of ['', 'hello', 'https://example.com/#house=nope&mode=view', 'https://example.com/#casa=nope&modo=ver']) {
     await field.fill(text)
     await link.click()
     await expect(error).toBeVisible()
-    await expect(error).toHaveText(T['vincular no vale'])
+    await expect(error).toHaveText(T['pair invalid'])
     await expect(field).toHaveAttribute('aria-invalid', 'true')
     await expect(sheet).toBeVisible()
-    // Al cambiar el campo, el aviso se va.
+    // Changing the field clears the warning.
     await field.pressSequentially('x')
     await expect(error).toBeHidden()
   }
   expect(await storedCode(page)).toBeNull()
   await expect(page.locator('video')).toHaveCount(0)
-  await expect(button(page, T['ver inicio'])).toHaveCount(0)
-  // Al cerrar y volver a abrir, la hoja empieza limpia.
-  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  await expect(button(page, T['viewer start'])).toHaveCount(0)
+  // Closing and reopening, the sheet starts clean.
+  await sheet.getByRole('button', { name: T['close'], exact: true }).click()
   await expect(sheet).toBeHidden()
-  await button(page, T['botón ver']).click()
+  await button(page, T['viewer button']).click()
   await expect(field).toHaveValue('')
   await expect(error).toBeHidden()
 })
 
-test('sin localStorage, pegar el enlace en "Espectador" funciona con el código en memoria', async ({ browser }) => {
+test('without localStorage, pasting the link into "Espectador" works with the code in memory', async ({ browser }) => {
   const context = await browser.newContext()
   try {
     await context.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', {
         get() {
-          throw new DOMException('bloqueado', 'SecurityError')
+          throw new DOMException('blocked', 'SecurityError')
         },
       })
     })
     const page = await context.newPage()
     await page.goto('/app/')
-    await button(page, T['botón ver']).click()
-    await linkSheet(page).getByRole('textbox', { name: T['vincular pegar'] }).fill(shareUrl(page.url(), generateCode()))
-    await linkSheet(page).getByRole('button', { name: T['vincular botón'], exact: true }).click()
-    await expect(button(page, T['ver inicio'])).toBeVisible()
+    await button(page, T['viewer button']).click()
+    await linkSheet(page).getByRole('textbox', { name: T['pair paste'] }).fill(shareUrl(page.url(), generateCode()))
+    await linkSheet(page).getByRole('button', { name: T['pair button'], exact: true }).click()
+    await expect(button(page, T['viewer start'])).toBeVisible()
   } finally {
     await context.close()
   }
 })
 
-test('un dispositivo nuevo que pulsa "Cámara" emite, guarda un código y enseña el QR', async ({ page }) => {
+test('a new device that taps "Cámara" streams, stores a code and shows the QR', async ({ page }) => {
   await page.goto('/app/')
-  await button(page, T['botón ver']).click()
-  await linkSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
-  await button(page, T['botón cámara']).click()
-  await expect(page.getByText(T['inicio sin vincular'])).toHaveCount(0)
-  await expectRecording(page, 0)
+  await button(page, T['viewer button']).click()
+  await linkSheet(page).getByRole('button', { name: T['close'], exact: true }).click()
+  await button(page, T['camera button']).click()
+  await expect(page.getByText(T['home unpaired'])).toHaveCount(0)
+  await expectStreaming(page, 0)
   const sheet = qrSheet(page)
   await expect(sheet).toBeVisible()
-  await expect(sheet.getByText(T['qr escanear'])).toBeVisible()
+  await expect(sheet.getByText(T['qr scan'])).toBeVisible()
   const code = await storedCode(page)
   expect(isValidCode(code)).toBe(true)
-  // El QR lleva el enlace que abre el espectador con ese código.
+  // The QR carries the link that opens the viewer with that code.
   expect(await sheet.locator('canvas').getAttribute('data-url')).toBe(shareUrl(page.url(), code!))
-  // "Cerrar" lo cierra y la emisión sigue.
-  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  // "Cerrar" closes it and streaming continues.
+  await sheet.getByRole('button', { name: T['close'], exact: true }).click()
   await expect(sheet).toBeHidden()
-  await expectRecording(page, 0)
-  // Con el código ya creado, volver a entrar en "Cámara" no abre el QR solo.
-  await button(page, T['volver']).click()
-  await expect(button(page, T['botón desvincular'])).toBeVisible()
-  await button(page, T['botón cámara']).click()
-  await expectRecording(page, 0)
+  await expectStreaming(page, 0)
+  // With the code already created, entering "Cámara" again doesn't open the QR by itself.
+  await button(page, T['back']).click()
+  await expect(button(page, T['unpair button'])).toBeVisible()
+  await button(page, T['camera button']).click()
+  await expectStreaming(page, 0)
   await expect(sheet).toBeHidden()
   expect(await storedCode(page)).toBe(code)
 })
 
-test('si se niega el permiso de cámara, sale el error y el QR no se abre', async ({ browser }) => {
-  // Un móvil normal: sin imagen, la tarjeta vacía no empuja el aviso fuera de la pantalla.
+test('if camera permission is denied, the error shows and the QR doesn\'t open', async ({ browser }) => {
+  // A regular phone: with no image, the empty card doesn't push the notice off screen.
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   try {
     await context.addInitScript(() => {
@@ -369,13 +369,13 @@ test('si se niega el permiso de cámara, sale el error y el QR no se abre', asyn
     })
     const page = await context.newPage()
     await page.goto('/app/')
-    await button(page, T['botón cámara']).click()
-    // La píldora dice "Detenida" y el motivo sale en una tarjeta de aviso.
-    await expect(page.locator('.status')).toHaveText(T['cámara parada'])
+    await button(page, T['camera button']).click()
+    // The pill says "Detenida" and the reason shows in a notice card.
+    await expect(page.locator('.status')).toHaveText(T['camera stopped'])
     await expect(page.locator('.notice').getByText(T['NotAllowedError'], { exact: true })).toBeVisible()
     await page.waitForTimeout(500)
     await expect(qrSheet(page)).toBeHidden()
-    // La píldora, el aviso y la bandeja caben sin desplazarse.
+    // The pill, the notice and the tray fit without scrolling.
     await expect(page.locator('.status')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.notice').getByText(T['NotAllowedError'], { exact: true })).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.camera-tray')).toBeInViewport({ ratio: 1 })
@@ -384,166 +384,174 @@ test('si se niega el permiso de cámara, sale el error y el QR no se abre', asyn
   }
 })
 
-test('mientras la cámara se abre, la píldora no dice "Detenida"', async ({ browser }) => {
+test('while the camera opens, the pill doesn\'t say "Detenida"', async ({ browser }) => {
   const context = await browser.newContext()
   try {
-    // getUserMedia que no termina nunca: el primer intento de captura no se resuelve.
+    // getUserMedia that never finishes: the first capture attempt doesn't resolve.
     await context.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => new Promise(() => {})
     })
     const page = await context.newPage()
     await page.goto('/app/')
-    await button(page, T['botón cámara']).click()
-    await expect(page.locator('.status')).toHaveText(T['cámara iniciando'])
+    await button(page, T['camera button']).click()
+    await expect(page.locator('.status')).toHaveText(T['camera starting'])
     await page.waitForTimeout(1500)
-    await expect(page.locator('.status')).toHaveText(T['cámara iniciando'])
-    await expect(page.getByText(T['cámara parada'], { exact: true })).toHaveCount(0)
-    // Ningún aviso de captura (el de la pantalla encendida puede salir: Chromium sin pantalla lo niega).
+    await expect(page.locator('.status')).toHaveText(T['camera starting'])
+    await expect(page.getByText(T['camera stopped'], { exact: true })).toHaveCount(0)
+    // No capture notice (the screen-on one may show: headless Chromium refuses it).
     await expect(page.locator('.notice-error:not([hidden])')).toHaveCount(0)
   } finally {
     await context.close()
   }
 })
 
-test('sin localStorage, "Cámara" funciona igual con el código en memoria', async ({ browser }) => {
+test('without localStorage, "Cámara" works just the same with the code in memory', async ({ browser }) => {
   const context = await browser.newContext()
   try {
     await context.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', {
         get() {
-          throw new DOMException('bloqueado', 'SecurityError')
+          throw new DOMException('blocked', 'SecurityError')
         },
       })
     })
     const page = await context.newPage()
     await page.goto('/app/')
-    await button(page, T['botón cámara']).click()
-    await expectRecording(page, 0)
+    await button(page, T['camera button']).click()
+    await expectStreaming(page, 0)
     await expect(qrSheet(page)).toBeVisible()
-    expect(await qrSheet(page).locator('canvas').getAttribute('data-url')).toMatch(/#casa=[a-z2-9]{20}&modo=ver$/)
+    expect(await qrSheet(page).locator('canvas').getAttribute('data-url')).toMatch(/#house=[a-z2-9]{20}&mode=view$/)
   } finally {
     await context.close()
   }
 })
 
-test('un enlace antiguo (sin modo) se guarda, se borra de la barra y deja en el inicio', async ({ page }) => {
+test('an old link (#casa=…, no mode) is stored, cleared from the address bar and leaves you at home', async ({ page }) => {
   await page.goto('/app/#casa=abcdefghjkmnpqrstuvw')
-  await expect(button(page, T['botón cámara'])).toBeVisible()
+  await expect(button(page, T['camera button'])).toBeVisible()
   expect(page.url()).not.toContain('casa=')
   await page.reload()
-  await expect(button(page, T['botón cámara'])).toBeVisible()
-  await expect(button(page, T['botón ver'])).toBeVisible()
-  await expect(button(page, T['botón desvincular'])).toBeVisible()
+  await expect(button(page, T['camera button'])).toBeVisible()
+  await expect(button(page, T['viewer button'])).toBeVisible()
+  await expect(button(page, T['unpair button'])).toBeVisible()
 })
 
-test('el enlace del QR abre directamente el espectador', async ({ page }) => {
+test('the QR link opens the viewer directly', async ({ page }) => {
+  const code = generateCode()
+  await page.goto(`/app/#house=${code}&mode=view`)
+  await expect(button(page, T['viewer start'])).toBeVisible()
+  expect(page.url()).not.toContain('house=')
+  expect(await storedCode(page)).toBe(code)
+})
+
+test('an old QR link (#casa=…&modo=ver) still opens the viewer directly', async ({ page }) => {
   const code = generateCode()
   await page.goto(`/app/#casa=${code}&modo=ver`)
-  await expect(button(page, T['ver inicio'])).toBeVisible()
+  await expect(button(page, T['viewer start'])).toBeVisible()
   expect(page.url()).not.toContain('casa=')
   expect(await storedCode(page)).toBe(code)
 })
 
-// Safari (Audio Session API): con la sesión de audio en "playback", pedir el micro falla con
-// InvalidStateError. El espectador la pone así para que el silenciador no calle la alarma; al salir
-// tiene que dejarla como estaba, o el mismo móvil ya no puede hacer de cámara sin recargar la página.
-test('después de haber sido espectador, el mismo dispositivo puede hacer de cámara', async ({ page }) => {
+// Safari (Audio Session API): with the audio session set to "playback", asking for the mic fails with
+// InvalidStateError. The viewer sets it like that so the silent switch doesn't mute the alarm; on leaving
+// it has to restore it, or the same phone can no longer act as a camera without reloading the page.
+test('after being a viewer, the same device can act as a camera', async ({ page }) => {
   await page.addInitScript(() => {
     const session = { type: 'auto' }
     Object.defineProperty(navigator, 'audioSession', { value: session, configurable: true })
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getUserMedia = (constraints) =>
       constraints?.audio && session.type !== 'auto' && session.type !== 'play-and-record'
-        ? Promise.reject(new DOMException('La sesión de audio no deja capturar', 'InvalidStateError'))
+        ? Promise.reject(new DOMException('The audio session does not allow capture', 'InvalidStateError'))
         : real(constraints)
   })
   const sessionType = () => page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)
-  await page.goto(`/app/#casa=${generateCode()}&modo=ver`)
-  await button(page, T['ver inicio']).click()
+  await page.goto(`/app/#house=${generateCode()}&mode=view`)
+  await button(page, T['viewer start']).click()
   expect(await sessionType()).toBe('playback')
-  await button(page, T['volver']).click()
+  await button(page, T['back']).click()
   expect(await sessionType()).toBe('auto')
-  await button(page, T['botón cámara']).click()
-  await expectRecording(page, 0)
+  await button(page, T['camera button']).click()
+  await expectStreaming(page, 0)
 })
 
-test('modo=ver con un código inválido o sin código deja en el inicio', async ({ page }) => {
-  for (const hash of ['#casa=nope&modo=ver', '#modo=ver']) {
-    // Desde otra página: si no, cambiar solo el fragmento no vuelve a cargar la web.
+test('mode=view with an invalid code or no code leaves you at home (also the legacy modo=ver)', async ({ page }) => {
+  for (const hash of ['#house=nope&mode=view', '#mode=view', '#casa=nope&modo=ver', '#modo=ver']) {
+    // From another page: otherwise, changing only the fragment doesn't reload the app.
     await page.goto('about:blank')
     await page.goto(`/app/${hash}`)
-    await expect(button(page, T['botón cámara'])).toBeVisible()
-    await expect(button(page, T['ver inicio'])).toHaveCount(0)
-    expect(page.url()).not.toContain('modo=')
+    await expect(button(page, T['camera button'])).toBeVisible()
+    await expect(button(page, T['viewer start'])).toHaveCount(0)
+    expect(page.url()).not.toMatch(/mode=|modo=/)
   }
   expect(await storedCode(page)).toBeNull()
 })
 
-test('desvincular pide confirmación en una hoja: "Cancelar" conserva el código y "Desvincular" lo borra; explica qué olvida este dispositivo', async ({ page }) => {
+test('unpairing asks for confirmation in a sheet: "Cancelar" keeps the code and "Desvincular" deletes it; it explains what this device forgets', async ({ page }) => {
   const code = generateCode()
-  await page.goto(`/app/#casa=${code}`)
-  // Ya no hay confirm() del navegador: si saliera, la prueba falla.
+  await page.goto(`/app/#house=${code}`)
+  // No more browser confirm(): if one showed up, the test fails.
   page.on('dialog', (d) => {
-    throw new Error(`diálogo del navegador inesperado: ${d.message()}`)
+    throw new Error(`unexpected browser dialog: ${d.message()}`)
   })
-  const sheet = page.getByRole('dialog', { name: T['desvincular título'] })
+  const sheet = page.getByRole('dialog', { name: T['unpair title'] })
   await expect(sheet).toHaveCount(0)
-  await button(page, T['botón desvincular']).click()
+  await button(page, T['unpair button']).click()
   await expect(sheet).toBeVisible()
-  await expect(sheet).toContainText(T['desvincular título'])
-  await expect(sheet).toContainText(T['desvincular confirmar'])
-  await expect(sheet).toContainText(T['desvincular nota'])
-  await expect(sheet.locator('.sheet-note')).toHaveText(T['desvincular nota'])
-  await sheet.getByRole('button', { name: T['cancelar'], exact: true }).click()
+  await expect(sheet).toContainText(T['unpair title'])
+  await expect(sheet).toContainText(T['unpair confirm'])
+  await expect(sheet).toContainText(T['unpair note'])
+  await expect(sheet.locator('.sheet-note')).toHaveText(T['unpair note'])
+  await sheet.getByRole('button', { name: T['cancel'], exact: true }).click()
   await expect(sheet).toBeHidden()
   expect(await storedCode(page)).toBe(code)
-  await expect(button(page, T['botón qr'])).toBeVisible()
+  await expect(button(page, T['qr button'])).toBeVisible()
 
-  await button(page, T['botón desvincular']).click()
+  await button(page, T['unpair button']).click()
   await expect(sheet).toBeVisible()
-  await sheet.getByRole('button', { name: T['desvincular botón'], exact: true }).click()
-  await expect(button(page, T['botón desvincular'])).toHaveCount(0)
-  await expect(button(page, T['botón qr'])).toHaveCount(0)
+  await sheet.getByRole('button', { name: T['unpair confirm button'], exact: true }).click()
+  await expect(button(page, T['unpair button'])).toHaveCount(0)
+  await expect(button(page, T['qr button'])).toHaveCount(0)
   expect(await storedCode(page)).toBeNull()
-  await button(page, T['botón ver']).click()
-  await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
+  await button(page, T['viewer button']).click()
+  await expect(page.getByText(T['home unpaired'])).toBeVisible()
 })
 
-test('en el inicio, "Añadir espectador" abre el QR en una hoja; tocar fuera la cierra sin pulsar lo de debajo', async ({ page }) => {
+test('on home, "Añadir espectador" opens the QR in a sheet; tapping outside closes it without pressing what is underneath', async ({ page }) => {
   const code = generateCode()
-  await page.goto(`/app/#casa=${code}`)
-  const sheet = page.getByRole('dialog', { name: T['qr título'] })
+  await page.goto(`/app/#house=${code}`)
+  const sheet = page.getByRole('dialog', { name: T['qr title'] })
   await expect(sheet).toHaveCount(0)
-  // Dónde está "Espectador": la hoja abierta lo tapa con el fondo oscurecido.
-  const under = (await button(page, T['botón ver']).boundingBox())!
-  await button(page, T['botón qr']).click()
+  // Where "Espectador" is: the open sheet covers it with the dimmed backdrop.
+  const under = (await button(page, T['viewer button']).boundingBox())!
+  await button(page, T['qr button']).click()
   await expect(sheet).toBeVisible()
-  await expect(sheet.getByText(T['qr escanear'])).toBeVisible()
+  await expect(sheet.getByText(T['qr scan'])).toBeVisible()
   expect(await sheet.locator('canvas').getAttribute('data-url')).toBe(shareUrl(page.url(), code))
-  // "Cerrar" la cierra.
-  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
+  // "Cerrar" closes it.
+  await sheet.getByRole('button', { name: T['close'], exact: true }).click()
   await expect(sheet).toBeHidden()
-  // Un toque fuera de la hoja, justo encima de "Espectador", la cierra y no abre el espectador.
-  await button(page, T['botón qr']).click()
+  // A tap outside the sheet, right over "Espectador", closes it and doesn't open the viewer.
+  await button(page, T['qr button']).click()
   await expect(sheet).toBeVisible()
   await page.mouse.click(under.x + under.width / 2, under.y + under.height / 2)
   await expect(sheet).toBeHidden()
   await page.waitForTimeout(300)
-  await expect(button(page, T['ver inicio'])).toHaveCount(0)
+  await expect(button(page, T['viewer start'])).toHaveCount(0)
   await expect(page.locator('video')).toHaveCount(0)
-  await expect(button(page, T['botón ver'])).toBeVisible()
+  await expect(button(page, T['viewer button'])).toBeVisible()
 })
 
-// Al cerrar, una hoja deja de estar abierta al momento (nada inerte, los toques pasan) y solo la pintura
-// espera: la capa lleva `closing` y se oculta al acabar la salida.
-test('al cerrar una hoja, lo de detrás funciona al momento y la capa se oculta al acabar la salida', async ({ page }) => {
-  await page.goto(`/app/#casa=${generateCode()}`)
+// On closing, a sheet stops being open at once (nothing inert, taps go through) and only the painting
+// waits: the layer carries `closing` and is hidden when the exit finishes.
+test('on closing a sheet, what is behind works at once and the layer hides when the exit finishes', async ({ page }) => {
+  await page.goto(`/app/#house=${generateCode()}`)
   const sheet = qrSheet(page)
-  const layer = page.locator('.sheet-layer').filter({ has: page.locator('.sheet-title', { hasText: T['qr título'] }) })
-  const under = (await button(page, T['botón ver']).boundingBox())!
-  await button(page, T['botón qr']).click()
+  const layer = page.locator('.sheet-layer').filter({ has: page.locator('.sheet-title', { hasText: T['qr title'] }) })
+  const under = (await button(page, T['viewer button']).boundingBox())!
+  await button(page, T['qr button']).click()
   await expect(sheet).toBeVisible()
-  // En el mismo instante del toque en "Cerrar".
+  // At the same instant as the tap on "Cerrar".
   const right = await page.evaluate(
     ({ x, y, close }) => {
       const layer = document.querySelector<HTMLElement>('.sheet-layer:not([hidden])')!
@@ -553,29 +561,29 @@ test('al cerrar una hoja, lo de detrás funciona al momento y la capa se oculta 
         hidden: layer.hidden,
         closing: layer.classList.contains('closing'),
         inert: [...document.querySelectorAll('[inert]')].filter((e) => e !== layer).length,
-        hitsVer: hit?.closest('button')?.getAttribute('aria-labelledby') === 'setup-viewer-title',
+        hitsViewer: hit?.closest('button')?.getAttribute('aria-labelledby') === 'setup-viewer-title',
       }
     },
-    { x: under.x + under.width / 2, y: under.y + under.height / 2, close: T['cerrar'] },
+    { x: under.x + under.width / 2, y: under.y + under.height / 2, close: T['close'] },
   )
-  expect(right).toEqual({ hidden: false, closing: true, inert: 0, hitsVer: true })
+  expect(right).toEqual({ hidden: false, closing: true, inert: 0, hitsViewer: true })
   await expect(layer).toBeHidden()
   await expect(layer).not.toHaveClass(/closing/)
-  // Al abrirla otra vez entra como siempre.
-  await button(page, T['botón qr']).click()
+  // Opening it again, it enters as usual.
+  await button(page, T['qr button']).click()
   await expect(sheet).toBeVisible()
   await expect(layer).not.toHaveClass(/closing/)
-  // "Cerrar" y, sin esperar a que acabe la salida, lo de detrás: "Desvincular" del pie abre su hoja.
-  await sheet.getByRole('button', { name: T['cerrar'], exact: true }).click()
-  await button(page, T['botón desvincular']).click({ timeout: 150 })
-  await expect(page.getByRole('dialog', { name: T['desvincular título'] })).toBeVisible()
+  // "Cerrar" and, without waiting for the exit to finish, what is behind: the footer's "Desvincular" opens its sheet.
+  await sheet.getByRole('button', { name: T['close'], exact: true }).click()
+  await button(page, T['unpair button']).click({ timeout: 150 })
+  await expect(page.getByRole('dialog', { name: T['unpair title'] })).toBeVisible()
   await expect(layer).toBeHidden()
 })
 
-test('abrir una hoja durante su salida la deja abierta', async ({ page }) => {
-  await page.goto(`/app/#casa=${generateCode()}`)
+test('opening a sheet during its exit leaves it open', async ({ page }) => {
+  await page.goto(`/app/#house=${generateCode()}`)
   const sheet = qrSheet(page)
-  await button(page, T['botón qr']).click()
+  await button(page, T['qr button']).click()
   await expect(sheet).toBeVisible()
   const state = await page.evaluate(
     ({ close, share }) => {
@@ -584,29 +592,29 @@ test('abrir una hoja durante su salida la deja abierta', async ({ page }) => {
       ;[...document.querySelectorAll('button')].find((b) => b.textContent === share)!.click()
       return { hidden: layer.hidden, closing: layer.classList.contains('closing'), screenInert: document.querySelector('.screen')!.hasAttribute('inert') }
     },
-    { close: T['cerrar'], share: T['botón qr'] },
+    { close: T['close'], share: T['qr button'] },
   )
   expect(state).toEqual({ hidden: false, closing: false, screenInert: true })
-  await page.waitForTimeout(800) // pasada la salida y su plan B
+  await page.waitForTimeout(800) // past the exit and its fallback
   await expect(sheet).toBeVisible()
   expect(await page.locator('.screen').evaluate((el) => el.hasAttribute('inert'))).toBe(true)
 })
 
-test('sin movimiento, una hoja se oculta al momento de cerrarla', async ({ page }) => {
+test('without motion, a sheet hides the moment it is closed', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto(`/app/#casa=${generateCode()}`)
-  await button(page, T['botón qr']).click()
+  await page.goto(`/app/#house=${generateCode()}`)
+  await button(page, T['qr button']).click()
   await expect(qrSheet(page)).toBeVisible()
   const hidden = await page.evaluate((close) => {
     const layer = document.querySelector<HTMLElement>('.sheet-layer:not([hidden])')!
     ;[...layer.querySelectorAll('button')].find((b) => b.textContent === close)!.click()
     return layer.hidden && !layer.classList.contains('closing')
-  }, T['cerrar'])
+  }, T['close'])
   expect(hidden).toBe(true)
 })
 
-// Toques de verdad (CDP): el dedo baja desde (x, y0) pasando por `points` (px hacia abajo; negativos,
-// hacia arriba), con `pauseMs` entre movimientos (corto = gesto rápido).
+// Real touches (CDP): the finger goes down from (x, y0) through `points` (px downwards; negative,
+// upwards), with `pauseMs` between moves (short = fast gesture).
 async function swipe(page: Page, x: number, y0: number, points: number[], pauseMs: number) {
   const cdp = await page.context().newCDPSession(page)
   const at = (dy: number) => [{ x, y: y0 + dy, id: 1 }]
@@ -619,7 +627,7 @@ async function swipe(page: Page, x: number, y0: number, points: number[], pauseM
   await cdp.detach()
 }
 
-// Cada movimiento de un toque: si alguien (el arrastre de la hoja) se lo quedó, sin desplazar ni recargar.
+// Each touch move: whether someone (the sheet drag) took it, without scrolling or reloading.
 const recordTouchMoves = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as { moves: boolean[] }
@@ -628,38 +636,38 @@ const recordTouchMoves = (page: Page) =>
   })
 const touchMoves = (page: Page) => page.evaluate(() => (window as unknown as { moves: boolean[] }).moves.splice(0))
 
-test('la hoja se cierra arrastrándola hacia abajo; un arrastre corto la deja y no pulsa nada', async ({ browser }) => {
+test('the sheet closes by dragging it down; a short drag leaves it and presses nothing', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } })
   try {
     const page = await context.newPage()
-    await page.goto(`/app/#casa=${generateCode()}`)
+    await page.goto(`/app/#house=${generateCode()}`)
     const sheet = qrSheet(page)
     await recordTouchMoves(page)
 
-    // Corto (40 px) y despacio, empezando sobre "Cerrar": vuelve a su sitio y "Cerrar" no se pulsa.
-    await button(page, T['botón qr']).click()
+    // Short (40 px) and slow, starting on "Cerrar": it goes back into place and "Cerrar" isn't pressed.
+    await button(page, T['qr button']).click()
     await expect(sheet).toBeVisible()
-    await page.waitForTimeout(700) // pasada la entrada
-    const close = (await sheet.getByRole('button', { name: T['cerrar'], exact: true }).boundingBox())!
+    await page.waitForTimeout(700) // past the entrance
+    const close = (await sheet.getByRole('button', { name: T['close'], exact: true }).boundingBox())!
     await swipe(page, close.x + close.width / 2, close.y + close.height / 2, [10, 20, 30, 40], 60)
     await page.waitForTimeout(600)
     await expect(sheet).toBeVisible()
     expect(await sheet.evaluate((el) => getComputedStyle(el).transform)).toBe('none')
     expect(await touchMoves(page)).toContain(true)
 
-    // Largo (150 px) y despacio, desde el asa: se cierra, sin que el navegador vea el arrastre y sin
-    // pulsar lo que había debajo.
+    // Long (150 px) and slow, from the grab handle: it closes, without the browser seeing the drag and
+    // without pressing what was underneath.
     const top = (await sheet.boundingBox())!
     await swipe(page, top.x + top.width / 2, top.y + 10, [30, 60, 90, 120, 150], 60)
     await expect(sheet).toBeHidden()
     const moves = await touchMoves(page)
-    expect(moves.slice(1)).not.toContain(false) // el primero, dentro del margen, aún no es de nadie
+    expect(moves.slice(1)).not.toContain(false) // the first one, within the slop, doesn't belong to anyone yet
     await page.waitForTimeout(300)
-    await expect(button(page, T['ver inicio'])).toHaveCount(0)
-    await expect(button(page, T['botón qr'])).toBeVisible()
+    await expect(button(page, T['viewer start'])).toHaveCount(0)
+    await expect(button(page, T['qr button'])).toBeVisible()
 
-    // Un gesto rápido hacia abajo, aunque no llegue a 90 px, también la cierra.
-    await button(page, T['botón qr']).click()
+    // A fast downward gesture, even under 90 px, also closes it.
+    await button(page, T['qr button']).click()
     await expect(sheet).toBeVisible()
     await page.waitForTimeout(700)
     const again = (await sheet.boundingBox())!
@@ -670,23 +678,23 @@ test('la hoja se cierra arrastrándola hacia abajo; un arrastre corto la deja y 
   }
 })
 
-test('una hoja más alta que la pantalla se desplaza con el dedo y no se cierra mientras no está arriba', async ({ browser }) => {
+test('a sheet taller than the screen scrolls with the finger and doesn\'t close while not at the top', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 844, height: 390 } })
   try {
     const page = await context.newPage()
-    await page.goto(`/app/#casa=${generateCode()}`)
+    await page.goto(`/app/#house=${generateCode()}`)
     const sheet = qrSheet(page)
-    await button(page, T['botón qr']).click()
+    await button(page, T['qr button']).click()
     await expect(sheet).toBeVisible()
     await page.waitForTimeout(700)
     expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
     const box = (await sheet.boundingBox())!
-    // Hacia arriba: desplaza el contenido.
+    // Upwards: scrolls the content.
     await swipe(page, box.x + box.width / 2, box.y + box.height - 40, [-30, -60, -90, -120, -150], 30)
     await expect.poll(() => sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
     await page.waitForTimeout(500)
     await expect(sheet).toBeVisible()
-    // Con el contenido desplazado, bajar el dedo lo devuelve arriba y no cierra la hoja.
+    // With the content scrolled, moving the finger down brings it back to the top and doesn't close the sheet.
     await swipe(page, box.x + box.width / 2, box.y + 40, [30, 60, 90, 120, 150], 30)
     await page.waitForTimeout(500)
     await expect(sheet).toBeVisible()
@@ -696,71 +704,71 @@ test('una hoja más alta que la pantalla se desplaza con el dedo y no se cierra 
   }
 })
 
-test('la hoja del QR deja copiar el enlace; si el navegador no deja, lo enseña para copiarlo a mano', async ({ page, context }) => {
+test('the QR sheet lets you copy the link; if the browser doesn\'t allow it, it shows it to copy by hand', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const code = generateCode()
-  await page.goto(`/app/#casa=${code}`)
+  await page.goto(`/app/#house=${code}`)
   const link = shareUrl(page.url(), code)
   const sheet = qrSheet(page)
   const inSheet = (name: string) => sheet.getByRole('button', { name, exact: true })
 
-  await button(page, T['botón qr']).click()
-  await inSheet(T['qr copiar']).click()
-  await expect(inSheet(T['qr copiado'])).toBeVisible()
+  await button(page, T['qr button']).click()
+  await inSheet(T['qr copy']).click()
+  await expect(inSheet(T['qr copied'])).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
-  await expect(sheet.getByRole('textbox', { name: T['qr enlace'] })).toBeHidden()
+  await expect(sheet.getByRole('textbox', { name: T['qr link'] })).toBeHidden()
 
-  // Al volver a abrirla, el botón vuelve a decir "Copiar enlace". Ahora el navegador no deja copiar.
-  await inSheet(T['cerrar']).click()
+  // On reopening, the button says "Copiar enlace" again. Now the browser doesn't allow copying.
+  await inSheet(T['close']).click()
   await page.evaluate(() => {
     navigator.clipboard.writeText = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
   })
-  await button(page, T['botón qr']).click()
-  await inSheet(T['qr copiar']).click()
-  await expect(sheet.getByRole('textbox', { name: T['qr enlace'] })).toHaveValue(link)
-  await expect(sheet.getByText(T['qr copiar a mano'])).toBeVisible()
-  await expect(inSheet(T['qr copiar'])).toBeVisible()
+  await button(page, T['qr button']).click()
+  await inSheet(T['qr copy']).click()
+  await expect(sheet.getByRole('textbox', { name: T['qr link'] })).toHaveValue(link)
+  await expect(sheet.getByText(T['qr copy manually'])).toBeVisible()
+  await expect(inSheet(T['qr copy'])).toBeVisible()
 })
 
-test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta rótulos', async ({ browser }) => {
+test('on a narrow phone (320×568) home doesn\'t scroll sideways or clip labels', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {
     const page = await context.newPage()
     const noSideScroll = () => noSideScrollOf(page)
     const clipped = () => clippedLabels(page)
     await page.goto('/app/')
-    await expect(button(page, T['botón ver'])).toBeVisible()
-    // Sin vincular, con los pasos: nada de lado, y todo se alcanza desplazando #app.
+    await expect(button(page, T['viewer button'])).toBeVisible()
+    // Unpaired, with the steps: nothing sideways, and everything is reachable by scrolling #app.
     await expect(steps(page)).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
-    for (const target of [steps(page), button(page, T['botón ver']), button(page, T['botón cámara']), button(page, T['ayuda enlace'])]) {
+    for (const target of [steps(page), button(page, T['viewer button']), button(page, T['camera button']), button(page, T['help link'])]) {
       await target.scrollIntoViewIfNeeded()
       await expect(target).toBeInViewport({ ratio: 1 })
     }
-    await button(page, T['botón ver']).click()
-    await expect(page.getByText(T['inicio sin vincular'])).toBeVisible()
+    await button(page, T['viewer button']).click()
+    await expect(page.getByText(T['home unpaired'])).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
 
-    // Desde otra página: si no, cambiar solo el fragmento no vuelve a cargar la web.
+    // From another page: otherwise, changing only the fragment doesn't reload the app.
     await page.goto('about:blank')
-    await page.goto(`/app/#casa=${generateCode()}`)
-    await expect(button(page, T['botón desvincular'])).toBeVisible()
+    await page.goto(`/app/#house=${generateCode()}`)
+    await expect(button(page, T['unpair button'])).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
-    // El pie (cuatro enlaces en dos filas) puede partirse en más líneas, pero no salirse.
-    for (const name of [T['botón qr'], T['botón desvincular'], T['ayuda enlace'], T['privacidad enlace']]) {
+    // The footer (four links in two rows) may wrap onto more lines, but not overflow.
+    for (const name of [T['qr button'], T['unpair button'], T['help link'], T['privacy link']]) {
       await button(page, name).scrollIntoViewIfNeeded()
       await expect(button(page, name)).toBeInViewport({ ratio: 1 })
     }
-    await button(page, T['botón qr']).click()
-    await expect(page.getByRole('dialog', { name: T['qr título'] })).toBeVisible()
+    await button(page, T['qr button']).click()
+    await expect(page.getByRole('dialog', { name: T['qr title'] })).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
-    await page.getByRole('button', { name: T['cerrar'], exact: true }).click()
-    await button(page, T['botón desvincular']).click()
-    await expect(page.getByRole('dialog', { name: T['desvincular título'] })).toBeVisible()
+    await page.getByRole('button', { name: T['close'], exact: true }).click()
+    await button(page, T['unpair button']).click()
+    await expect(page.getByRole('dialog', { name: T['unpair title'] })).toBeVisible()
     expect(await noSideScroll()).toBe(true)
     expect(await clipped()).toEqual([])
   } finally {
@@ -768,21 +776,21 @@ test('en un móvil estrecho (320×568) el inicio no se desplaza de lado ni corta
   }
 })
 
-test('con el enlace del QR, un dispositivo nuevo ve a otro recién estrenado como cámara', async ({ browser }) => {
+test('with the QR link, a new device watches another brand-new one used as a camera', async ({ browser }) => {
   const cameraContext = await browser.newContext()
   const viewerContext = await browser.newContext()
   try {
     const camera = await cameraContext.newPage()
     await camera.goto('/app/')
-    await button(camera, T['botón cámara']).click()
+    await button(camera, T['camera button']).click()
     await expect(qrSheet(camera)).toBeVisible()
     const link = await qrSheet(camera).locator('canvas').getAttribute('data-url')
-    expect(link).toContain('&modo=ver')
+    expect(link).toContain('&mode=view')
     const viewer = await viewerContext.newPage()
     await viewer.goto(link!)
-    await button(viewer, T['ver inicio']).click()
-    await expect(viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 60_000 })
-    await expectRecording(camera, 1)
+    await button(viewer, T['viewer start']).click()
+    await expect(viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 60_000 })
+    await expectStreaming(camera, 1)
   } finally {
     await cameraContext.close()
     await viewerContext.close()
@@ -791,10 +799,10 @@ test('con el enlace del QR, un dispositivo nuevo ve a otro recién estrenado com
 
 type Pages = { code: string; camera: Page; viewer: Page; failure(what: string): Promise<Error> }
 
-// A pulsa "Cámara" y B pulsa "Espectador" y "Toca para ver", con el mismo código de emparejamiento (enlace antiguo, sin `modo`).
-// `prepareViewer` corre antes de que B cargue la página.
+// A taps "Cámara" and B taps "Espectador" and "Toca para ver", with the same pairing code (a link without `mode`).
+// `prepareViewer` runs before B loads the page.
 async function withHouse(browser: Browser, body: (p: Pages) => Promise<void>, prepareViewer?: (b: BrowserContext) => Promise<unknown>) {
-  // Un código nuevo en cada ejecución, para no coincidir con otra sala en los relés públicos.
+  // A new code on every run, so as not to share a room with someone else on the public relays.
   const code = generateCode()
   const cameraContext = await browser.newContext()
   const viewerContext = await browser.newContext()
@@ -807,19 +815,19 @@ async function withHouse(browser: Browser, body: (p: Pages) => Promise<void>, pr
     page.on('pageerror', (e) => logs.push(`${name} pageerror: ${e.message}`))
   }
   const failure = async (what: string) => {
-    const shown = await viewer.locator('#app').innerText().catch(() => '(sin texto)')
-    const cameraShown = await camera.locator('#app').innerText().catch(() => '(sin texto)')
+    const shown = await viewer.locator('#app').innerText().catch(() => '(no text)')
+    const cameraShown = await camera.locator('#app').innerText().catch(() => '(no text)')
     return new Error(
-      `${what}\nB muestra: ${JSON.stringify(shown)}\nA muestra: ${JSON.stringify(cameraShown)}\nConsola:\n${logs.slice(-30).join('\n')}`,
+      `${what}\nB shows: ${JSON.stringify(shown)}\nA shows: ${JSON.stringify(cameraShown)}\nConsole:\n${logs.slice(-30).join('\n')}`,
     )
   }
 
   try {
-    await camera.goto(`/app/#casa=${code}`)
-    await button(camera, T['botón cámara']).click()
-    await viewer.goto(`/app/#casa=${code}`)
-    await button(viewer, T['botón ver']).click()
-    await button(viewer, T['ver inicio']).click()
+    await camera.goto(`/app/#house=${code}`)
+    await button(camera, T['camera button']).click()
+    await viewer.goto(`/app/#house=${code}`)
+    await button(viewer, T['viewer button']).click()
+    await button(viewer, T['viewer start']).click()
     await body({ code, camera, viewer, failure })
   } finally {
     await cameraContext.close()
@@ -831,11 +839,11 @@ async function expectVideo({ viewer, failure }: Pages) {
   try {
     await viewer.waitForFunction(() => (document.querySelector('video')?.videoWidth ?? 0) > 0, null, { timeout: 60_000 })
   } catch {
-    throw await failure('B no recibe vídeo de A en 60 s.')
+    throw await failure('B gets no video from A within 60 s.')
   }
 }
 
-// En B, los candidatos que llegan de verdad a la RTCPeerConnection del navegador (ya filtrados).
+// On B, the candidates that actually reach the browser's RTCPeerConnection (already filtered).
 const recordRemoteCandidates = (context: BrowserContext) =>
   context.addInitScript(() => {
     const w = window as unknown as { remoteCandidates: string[] }
@@ -853,22 +861,22 @@ const recordRemoteCandidates = (context: BrowserContext) =>
     }
   })
 
-test('un espectador ve a la cámara', async ({ browser }, testInfo) => {
+test('a viewer watches the camera', async ({ browser }, testInfo) => {
   await withHouse(
     browser,
     async (p) => {
       await expectVideo(p)
-      // Con direcciones IP visibles, la ruta se comprueba; con nombres mDNS (".local") el navegador las
-      // oculta en las estadísticas y la línea dice "sin comprobar".
+      // With visible IP addresses, the route is checked; with mDNS names (".local") the browser hides them
+      // in the stats and the line says "sin comprobar" (unverified).
       const mdns = testInfo.project.name === 'chromium-mdns'
       const verdict = mdns ? 'sin comprobar' : 'solo red local'
       try {
         await expect(p.viewer.locator('.diag')).toContainText(verdict, { timeout: 15_000 })
         await expect(p.viewer.locator('.diag')).not.toContainText('NO es solo red local')
       } catch {
-        throw await p.failure(`La línea de diagnóstico de B no dice "${verdict}".`)
+        throw await p.failure(`B's diagnostic line doesn't say "${verdict}".`)
       }
-      // Sobre el vídeo, la píldora de red lo dice en corto; la línea "Ruta: …" sale al tocarla.
+      // Over the video, the network pill says it briefly; the "Ruta: …" line shows when it is tapped.
       const net = p.viewer.locator('.net')
       await expect(net).toBeVisible()
       await expect(net).toHaveText(T[routeBadge(mdns ? null : true).key])
@@ -878,56 +886,56 @@ test('un espectador ve a la cámara', async ({ browser }, testInfo) => {
       await expect(p.viewer.locator('.diag')).toHaveText(/^Ruta: /)
       await net.click()
       await expect(p.viewer.locator('.diag')).toBeHidden()
-      // A solo ofreció, y B solo aceptó, candidatos host de la red local.
+      // A only offered, and B only accepted, local network host candidates.
       const remote = await p.viewer.evaluate(() => (window as unknown as { remoteCandidates: string[] }).remoteCandidates)
       expect(remote.length).toBeGreaterThan(0)
       expect(remote.filter((c) => !isLanCandidate(c))).toEqual([])
-      testInfo.annotations.push({ type: 'candidatos de A en B', description: [...new Set(remote)].join(' | ') })
-      // Las barras de sonido recogen el pitido del micro falso de Chromium. El pitido es corto: se mira el
-      // historial (cada barra, el máximo de su medio segundo), no el nivel de este instante.
-      const meter = p.viewer.getByRole('meter', { name: T['nivel de ruido'] })
+      testInfo.annotations.push({ type: 'candidates from A on B', description: [...new Set(remote)].join(' | ') })
+      // The sound bars pick up the beep of Chromium's fake mic. The beep is short: the history is checked
+      // (each bar, the maximum of its half second), not the level at this instant.
+      const meter = p.viewer.getByRole('meter', { name: T['noise level'] })
       await expect(meter).toBeVisible()
       const loudest = () =>
         meter.evaluate((el) => Math.max(...[...el.querySelectorAll('[data-level]')].map((bar) => Number(bar.getAttribute('data-level')))))
       await expect.poll(loudest, { timeout: 10_000 }).toBeGreaterThan(0.2)
-      // El brillo se aplica al vídeo y se recuerda.
-      await p.viewer.getByLabel(T['brillo']).fill('250')
+      // The brightness is applied to the video and remembered.
+      await p.viewer.getByLabel(T['brightness']).fill('250')
       expect(await p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)).toBe('brightness(2.5)')
-      expect(await p.viewer.evaluate(() => localStorage.getItem('bm.brillo'))).toBe('250')
+      expect(await p.viewer.evaluate(() => localStorage.getItem('bm.brightness'))).toBe('250')
     },
     recordRemoteCandidates,
   )
 })
 
-test('desde "En directo", Volver lleva a la pantalla de inicio', async ({ browser }) => {
+test('from "En directo", Volver goes to the home screen', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     await expectVideo(p)
-    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
-    await button(p.viewer, T['volver']).click()
-    await expect(button(p.viewer, T['botón cámara'])).toBeVisible()
-    await expect(button(p.viewer, T['botón ver'])).toBeVisible()
+    await expect(p.viewer.getByText(T['viewer live'])).toBeVisible()
+    await button(p.viewer, T['back']).click()
+    await expect(button(p.viewer, T['camera button'])).toBeVisible()
+    await expect(button(p.viewer, T['viewer button'])).toBeVisible()
     await expect(p.viewer.locator('video')).toHaveCount(0)
   })
 })
 
-test('antes del primer "Toca para ver", una línea dice que el toque activa el sonido y la alarma, y otra que es un apoyo', async ({ page }) => {
-  await page.goto(`/app/#casa=${generateCode()}`)
-  await button(page, T['botón ver']).click()
-  const tap = button(page, T['ver inicio'])
+test('before the first "Toca para ver", one line says the tap turns on the sound and the alarm, and another that it is an aid', async ({ page }) => {
+  await page.goto(`/app/#house=${generateCode()}`)
+  await button(page, T['viewer button']).click()
+  const tap = button(page, T['viewer start'])
   await expect(tap).toBeVisible()
-  // La ayuda del navegador va dentro de la primera línea: sola, solo si luego hace falta otro toque.
-  await expect(page.getByText(T['ver inicio ayuda'], { exact: true })).toBeHidden()
-  await expect(page.getByText(T['ver inicio aviso'], { exact: true })).toBeVisible()
-  await expect(supportNote(page)).toBeVisible()
+  // The browser's help goes inside the first line: on its own, only if another tap is needed later.
+  await expect(page.getByText(T['viewer start help'], { exact: true })).toBeHidden()
+  await expect(page.getByText(T['viewer start notice'], { exact: true })).toBeVisible()
+  await expect(aidNotice(page)).toBeVisible()
   await tap.click()
   await expect(tap).toBeHidden()
-  await expect(page.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
-  await expect(supportNote(page)).toHaveCount(0)
+  await expect(page.getByText(T['viewer start notice'], { exact: true })).toHaveCount(0)
+  await expect(aidNotice(page)).toHaveCount(0)
 })
 
-// Quien llega por el QR no ve el inicio: el aviso de apoyo, en el cuadro del toque, también en un móvil
-// estrecho y apaisado (sin vídeo aún: la tarjeta vacía, a 3 / 4).
-test('por el enlace del QR, antes del toque, el aviso de apoyo cabe en 320×568 y en 844×390', async ({ browser }) => {
+// Whoever arrives through the QR doesn't see home: the aid notice, in the tap box, also on a narrow
+// and landscape phone (no video yet: the empty card, at 3 / 4).
+test('through the QR link, before the tap, the aid notice fits in 320×568 and in 844×390', async ({ browser }) => {
   for (const viewport of [
     { width: 320, height: 568 },
     { width: 844, height: 390 },
@@ -935,14 +943,14 @@ test('por el enlace del QR, antes del toque, el aviso de apoyo cabe en 320×568 
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2 })
     try {
       const page = await context.newPage()
-      await page.goto(`/app/#casa=${generateCode()}&modo=ver`)
-      const tap = button(page, T['ver inicio'])
+      await page.goto(`/app/#house=${generateCode()}&mode=view`)
+      const tap = button(page, T['viewer start'])
       await expect(tap).toBeVisible()
       expect(await noSideScrollOf(page)).toBe(true)
       expect(await clippedLabels(page)).toEqual([])
-      // El botón y las líneas, dentro de la tarjeta y sin pisarse.
+      // The button and the lines, inside the card and not overlapping.
       const feed = (await page.locator('.feed').boundingBox())!
-      const parts = [tap, page.getByText(T['ver inicio aviso'], { exact: true }), supportNote(page)]
+      const parts = [tap, page.getByText(T['viewer start notice'], { exact: true }), aidNotice(page)]
       const boxes = []
       for (const part of parts) {
         await expect(part).toBeVisible()
@@ -959,11 +967,11 @@ test('por el enlace del QR, antes del toque, el aviso de apoyo cabe en 320×568 
   }
 })
 
-test('el vídeo no se recorta y el espectador cabe en un móvil estrecho y apaisado', async ({ browser }) => {
+test('the video isn\'t cropped and the viewer fits on a narrow and a landscape phone', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     await expectVideo(p)
-    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-    // La caja del vídeo tiene la proporción del vídeo que llega (a 2 % como mucho).
+    await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
+    // The video box has the aspect ratio of the incoming video (within 2 %).
     const mismatch = () =>
       p.viewer.evaluate(() => {
         const video = document.querySelector('video')!
@@ -972,27 +980,27 @@ test('el vídeo no se recorta y el espectador cabe en un móvil estrecho y apais
       })
     await expect.poll(mismatch).toBeLessThan(0.02)
 
-    // Móvil estrecho: nada se desplaza de lado ni se corta.
+    // Narrow phone: nothing scrolls sideways or gets clipped.
     await p.viewer.setViewportSize({ width: 320, height: 568 })
     await expect(p.viewer.locator('video')).toBeVisible()
     expect(await noSideScrollOf(p.viewer)).toBe(true)
     expect(await clippedLabels(p.viewer)).toEqual([])
     expect(await mismatch()).toBeLessThan(0.02)
 
-    // Móvil apaisado: el vídeo se ve, sin desplazamiento lateral, y la bandeja se alcanza.
+    // Landscape phone: the video shows, with no sideways scroll, and the tray is reachable.
     await p.viewer.setViewportSize({ width: 844, height: 390 })
     await expect(p.viewer.locator('video')).toBeInViewport()
     expect(await noSideScrollOf(p.viewer)).toBe(true)
     expect(await clippedLabels(p.viewer)).toEqual([])
     expect(await mismatch()).toBeLessThan(0.02)
-    await button(p.viewer, T['botón noche']).scrollIntoViewIfNeeded()
-    await expect(button(p.viewer, T['botón noche'])).toBeInViewport()
-    await expect(p.viewer.getByLabel(T['brillo'])).toBeVisible()
+    await button(p.viewer, T['night button']).scrollIntoViewIfNeeded()
+    await expect(button(p.viewer, T['night button'])).toBeInViewport()
+    await expect(p.viewer.getByLabel(T['brightness'])).toBeVisible()
   })
 })
 
-test('sin Promise.withResolvers, AbortSignal.any ni Set.difference (Safari 16.4–17.3) también conecta', async ({ browser }) => {
-  // B se carga sin esas tres funciones, como en un iPhone con iOS 16.4: valen las de src/polyfills.ts.
+test('without Promise.withResolvers, AbortSignal.any or Set.difference (Safari 16.4–17.3) it also connects', async ({ browser }) => {
+  // B loads without those three functions, as on an iPhone with iOS 16.4: the ones in src/polyfills.ts apply.
   const oldSafari = (context: BrowserContext) =>
     context.addInitScript(() => {
       const w = window as unknown as { missing: boolean[] }
@@ -1006,8 +1014,8 @@ test('sin Promise.withResolvers, AbortSignal.any ni Set.difference (Safari 16.4�
     async (p) => {
       expect(await p.viewer.evaluate(() => (window as unknown as { missing: boolean[] }).missing)).toEqual([false, false, false])
       await expectVideo(p)
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-      // Las que hay ahora son las nuestras.
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
+      // The ones there now are ours.
       const ours = await p.viewer.evaluate(() => [
         'withResolvers' in Promise && !/native code/.test(String((Promise as unknown as Record<string, unknown>).withResolvers)),
         'any' in AbortSignal && !/native code/.test(String((AbortSignal as unknown as Record<string, unknown>).any)),
@@ -1019,9 +1027,9 @@ test('sin Promise.withResolvers, AbortSignal.any ni Set.difference (Safari 16.4�
   )
 })
 
-test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({ browser }) => {
-  // B rechaza el primer play() del <audio> con el stream, como hace iOS cuando no hubo toque.
-  // (El <video> va sin sonido: su play() no decide "En directo".)
+test('if play() fails, it doesn\'t say "En directo" and another tap retries it', async ({ browser }) => {
+  // B rejects the first play() of the <audio> with the stream, as iOS does when there was no tap.
+  // (The <video> is muted: its play() doesn't decide "En directo".)
   const rejectFirstPlay = async (context: BrowserContext) =>
     context.addInitScript(() => {
       let rejections = 1
@@ -1029,10 +1037,10 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
       HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
         if (this instanceof HTMLAudioElement && this.srcObject && rejections > 0) {
           rejections--
-          // Como en iOS sin toque: tampoco arranca solo por `autoplay`.
+          // As on iOS without a tap: it doesn't start by itself through `autoplay` either.
           this.autoplay = false
           this.pause()
-          return Promise.reject(new DOMException('bloqueado', 'NotAllowedError'))
+          return Promise.reject(new DOMException('blocked', 'NotAllowedError'))
         }
         return play.call(this)
       }
@@ -1041,27 +1049,27 @@ test('si play() falla, no dice "En directo" y otro toque lo reintenta', async ({
     browser,
     async (p) => {
       try {
-        await expect(button(p.viewer, T['ver inicio'])).toBeVisible({ timeout: 60_000 })
+        await expect(button(p.viewer, T['viewer start'])).toBeVisible({ timeout: 60_000 })
       } catch {
-        throw await p.failure('B no vuelve a mostrar "Toca para ver" tras el play() rechazado.')
+        throw await p.failure('B doesn\'t show "Toca para ver" again after the rejected play().')
       }
-      await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
-      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
-      await expect(p.viewer.getByText(T['aviso apoyo'], { exact: true })).toHaveCount(0)
-      // Ahora sí, la ayuda del navegador, sola.
-      await expect(p.viewer.getByText(T['ver inicio ayuda'], { exact: true })).toBeVisible()
-      await button(p.viewer, T['ver inicio']).click()
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
-      await expect(button(p.viewer, T['ver inicio'])).toBeHidden()
+      await expect(p.viewer.getByText(T['viewer live'])).toHaveCount(0)
+      await expect(p.viewer.getByText(T['viewer start notice'], { exact: true })).toHaveCount(0)
+      await expect(p.viewer.getByText(T['aid notice'], { exact: true })).toHaveCount(0)
+      // Now, yes: the browser's help, on its own.
+      await expect(p.viewer.getByText(T['viewer start help'], { exact: true })).toBeVisible()
+      await button(p.viewer, T['viewer start']).click()
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible()
+      await expect(button(p.viewer, T['viewer start'])).toBeHidden()
     },
     rejectFirstPlay,
   )
 })
 
-// En B: se cuentan los osciladores que suenan (arrancados y no parados), y `window.blockAudioPlay`
-// hace que play() del <audio> se rechace, como cuando otra app o una llamada tiene el sonido.
-// `window.flapAudioPlay`: play() del <audio> resuelve, pero el <audio> se vuelve a pausar enseguida
-// (un sistema que acepta play() y no deja sonar).
+// On B: the oscillators that are sounding (started and not stopped) are counted, and `window.blockAudioPlay`
+// makes the <audio>'s play() reject, as when another app or a call holds the sound.
+// `window.flapAudioPlay`: the <audio>'s play() resolves, but the <audio> is paused again right away
+// (a system that accepts play() and doesn't let it sound).
 const countOscillatorsAndBlockable = async (context: BrowserContext) =>
   context.addInitScript(() => {
     const w = window as unknown as { oscillators: number; blockAudioPlay: boolean; flapAudioPlay: boolean }
@@ -1079,7 +1087,7 @@ const countOscillatorsAndBlockable = async (context: BrowserContext) =>
     }
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      if (this instanceof HTMLAudioElement && w.blockAudioPlay) return Promise.reject(new DOMException('ocupado', 'NotAllowedError'))
+      if (this instanceof HTMLAudioElement && w.blockAudioPlay) return Promise.reject(new DOMException('busy', 'NotAllowedError'))
       if (this instanceof HTMLAudioElement && w.flapAudioPlay) {
         const played = play.call(this)
         played.then(
@@ -1097,7 +1105,7 @@ const blockAudioPlay = (page: Page, on: boolean) =>
 const flapAudioPlay = (page: Page, on: boolean) =>
   page.evaluate((v) => void ((window as unknown as { flapAudioPlay: boolean }).flapAudioPlay = v), on)
 
-// Pasado el aviso rojo, no queda nada de él: ni la capa ni sus estados, nada inerte, sin el fondo rojo.
+// Once the red alert is over, nothing of it remains: neither the layer nor its states, nothing inert, no red background.
 async function expectAlarmCleared(page: Page) {
   const alarm = page.locator('.alarm')
   await expect(alarm).toBeHidden()
@@ -1107,8 +1115,8 @@ async function expectAlarmCleared(page: Page) {
   await expect(page.locator('#app')).not.toHaveClass(/no-signal/)
 }
 
-// Desde ahora, cada animación que empieza dentro del aviso rojo: su nombre y cuándo acaba (ms; Infinity
-// si se repite sin fin). Se instala antes de la pérdida para ver la apertura desde su primer fotograma.
+// From now on, every animation that starts inside the red alert: its name and when it ends (ms; Infinity
+// if it repeats endlessly). Installed before the loss to see the opening from its first frame.
 const recordAlarmAnimations = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as { alarmAnimations: { name: string; end: number }[] }
@@ -1128,63 +1136,63 @@ const recordAlarmAnimations = (page: Page) =>
 const alarmAnimations = (page: Page) =>
   page.evaluate(() => (window as unknown as { alarmAnimations: { name: string; end: number }[] }).alarmAnimations)
 
-test('si el sistema pausa el audio, deja de decir "En directo" y un toque lo reanuda', async ({ browser }) => {
+test('if the system pauses the audio, it stops saying "En directo" and a tap resumes it', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       await expectVideo(p)
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-      // El sonido va por el <audio>, con el mismo stream; el <video> va sin sonido.
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
+      // The sound goes through the <audio>, with the same stream; the <video> is muted.
       const media = await p.viewer.evaluate(() => {
         const video = document.querySelector('video')!
         const audio = document.querySelector('audio')!
         return { same: audio.srcObject === video.srcObject, videoMuted: video.muted, audioPaused: audio.paused }
       })
       expect(media).toEqual({ same: true, videoMuted: true, audioPaused: false })
-      // Pausar solo el audio basta: aunque la imagen siga, no se oye al bebé. El sistema no lo
-      // devuelve (play() rechazado): el reintento automático falla y sale el botón.
+      // Pausing only the audio is enough: even if the picture continues, the baby can't be heard. The system
+      // doesn't give it back (play() rejected): the automatic retry fails and the button shows.
       await blockAudioPlay(p.viewer, true)
       await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
-      await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
-      await expect(p.viewer.getByText(T['ver buscando'])).toHaveCount(0)
-      await expect(button(p.viewer, T['ver inicio'])).toBeVisible()
-      // El aviso de la primera vez no vuelve con el botón.
-      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
+      await expect(p.viewer.getByText(T['viewer live'])).toHaveCount(0)
+      await expect(p.viewer.getByText(T['viewer searching'])).toHaveCount(0)
+      await expect(button(p.viewer, T['viewer start'])).toBeVisible()
+      // The first-time notice doesn't come back with the button.
+      await expect(p.viewer.getByText(T['viewer start notice'], { exact: true })).toHaveCount(0)
       expect(await p.viewer.evaluate(() => document.querySelector('video')!.paused)).toBe(false)
       await blockAudioPlay(p.viewer, false)
-      await button(p.viewer, T['ver inicio']).click()
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
-      await expect(button(p.viewer, T['ver inicio'])).toBeHidden()
+      await button(p.viewer, T['viewer start']).click()
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible()
+      await expect(button(p.viewer, T['viewer start'])).toBeHidden()
     },
     countOscillatorsAndBlockable,
   )
 })
 
-test('si el sonido sigue parado 5 s, pantalla roja y alarma; al volver el sonido, se quita sin tocar', async ({ browser }) => {
+test('if the sound stays stopped for 5 s, red screen and alarm; when the sound comes back, it clears without a tap', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       await expectVideo(p)
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
       expect(await oscillators(p.viewer)).toBe(0)
       await blockAudioPlay(p.viewer, true)
       await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
       try {
-        await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible({ timeout: 10_000 })
+        await expect(p.viewer.getByText(T['reason sound-stopped'])).toBeVisible({ timeout: 10_000 })
       } catch {
-        throw await p.failure('B no muestra "El sonido se ha parado en este móvil" en 10 s.')
+        throw await p.failure('B doesn\'t show the sound-stopped reason within 10 s.')
       }
-      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
+      await expect(p.viewer.getByText(T['viewer no signal'], { exact: true })).toBeVisible()
       expect(await oscillators(p.viewer)).toBe(1)
-      // El sistema devuelve el sonido: el reintento automático lo recupera, sin toque.
+      // The system gives the sound back: the automatic retry recovers it, without a tap.
       await blockAudioPlay(p.viewer, false)
-      // Vuelve cuando lleva AUDIO_OK_MS (2 s) oyéndose seguido: reintento (≤1 s) + 2 s + un tick.
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 10_000 })
-      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeHidden()
+      // It comes back once it has been heard for AUDIO_OK_MS (2 s) in a row: retry (≤1 s) + 2 s + a tick.
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 10_000 })
+      await expect(p.viewer.getByText(T['viewer no signal'], { exact: true })).toBeHidden()
       expect(await oscillators(p.viewer)).toBe(0)
       await expectAlarmCleared(p.viewer)
 
-      // Un <video> (sin sonido) pausado por el sistema vuelve solo.
+      // A (muted) <video> paused by the system comes back by itself.
       await p.viewer.evaluate(() => document.querySelector('video')!.pause())
       await expect.poll(() => p.viewer.evaluate(() => document.querySelector('video')!.paused), { timeout: 5_000 }).toBe(false)
     },
@@ -1192,27 +1200,27 @@ test('si el sonido sigue parado 5 s, pantalla roja y alarma; al volver el sonido
   )
 })
 
-test('si play() se acepta pero el sistema vuelve a pausar el audio, también hay alarma a los 5 s', async ({ browser }) => {
+test('if play() is accepted but the system pauses the audio again, there is also an alarm after 5 s', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       await expectVideo(p)
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
       await flapAudioPlay(p.viewer, true)
       await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
       try {
-        await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible({ timeout: 10_000 })
+        await expect(p.viewer.getByText(T['reason sound-stopped'])).toBeVisible({ timeout: 10_000 })
       } catch {
-        throw await p.failure('Con play() aceptado y el audio pausado otra vez, B no muestra "El sonido se ha parado en este móvil" en 10 s.')
+        throw await p.failure('With play() accepted and the audio paused again, B doesn\'t show the sound-stopped reason within 10 s.')
       }
       expect(await oscillators(p.viewer)).toBe(1)
-      // Mientras siga así (el reintento de cada segundo vuelve a "sonar" un instante), nunca "En directo".
+      // While it stays like this (the retry every second "sounds" again for an instant), never "En directo".
       const seen = await p.viewer.evaluate(
-        (directo) =>
+        (live) =>
           new Promise<boolean>((resolve) => {
             let shown = false
             const status = document.querySelector('.status')!
-            const check = () => void (shown ||= status.textContent === directo)
+            const check = () => void (shown ||= status.textContent === live)
             const observer = new MutationObserver(check)
             observer.observe(status, { childList: true, characterData: true, subtree: true })
             setTimeout(() => {
@@ -1220,13 +1228,13 @@ test('si play() se acepta pero el sistema vuelve a pausar el audio, también hay
               resolve(shown)
             }, 4000)
           }),
-        T['ver directo'],
+        T['viewer live'],
       )
       expect(seen).toBe(false)
-      await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible()
-      // Cuando el sonido se queda, vuelve "En directo" sin tocar.
+      await expect(p.viewer.getByText(T['reason sound-stopped'])).toBeVisible()
+      // When the sound stays, "En directo" comes back without a tap.
       await flapAudioPlay(p.viewer, false)
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 10_000 })
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 10_000 })
       expect(await oscillators(p.viewer)).toBe(0)
       await expectAlarmCleared(p.viewer)
     },
@@ -1234,156 +1242,156 @@ test('si play() se acepta pero el sistema vuelve a pausar el audio, también hay
   )
 })
 
-test('el modo noche se activa y se desactiva según lo que dice la cámara', async ({ browser }) => {
+test('night mode turns on and off according to what the camera says', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     await expectVideo(p)
-    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible()
-    // La cámara dice qué controles ofrece (en "Detalles técnicos").
+    await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
+    await expect(p.viewer.getByText(T['night off'])).toBeVisible()
+    // The camera says which controls it offers (in "Detalles técnicos").
     await openTech(p.camera)
     await expect(p.camera.getByText(/^Controles de cámara: /)).toBeVisible()
     const filter = () => p.viewer.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)
-    const stored = () => p.viewer.evaluate(() => localStorage.getItem('bm.brillo'))
-    const slider = p.viewer.getByLabel(T['brillo'])
-    // El brillo de antes, elegido por el usuario.
+    const stored = () => p.viewer.evaluate(() => localStorage.getItem('bm.brightness'))
+    const slider = p.viewer.getByLabel(T['brightness'])
+    // The earlier brightness, chosen by the user.
     await slider.fill('120')
     expect(await filter()).toBe('brightness(1.2)')
 
-    await button(p.viewer, T['botón noche']).click()
+    await button(p.viewer, T['night button']).click()
     try {
-      await expect(p.viewer.getByText(T['noche activado'])).toBeVisible({ timeout: 10_000 })
+      await expect(p.viewer.getByText(T['night on'])).toBeVisible({ timeout: 10_000 })
     } catch {
-      throw await p.failure('B no muestra "Modo noche: activado" en 10 s.')
+      throw await p.failure('B doesn\'t show "Modo noche: activado" within 10 s.')
     }
-    // El brillo sube a 200 para el modo noche, pero eso no se guarda.
+    // The brightness goes up to 200 for night mode, but that isn't stored.
     expect(await filter()).toBe('brightness(2) contrast(1.3)')
     await expect(slider).toHaveValue('200')
     expect(await stored()).toBe('120')
-    await expect(p.viewer.getByText(T['noche no admitido'])).toBeHidden()
-    // La cámara de verdad bajó a 5 fps (y no perdió la resolución pedida al abrirla).
+    await expect(p.viewer.getByText(T['night unsupported'])).toBeHidden()
+    // The real camera dropped to 5 fps (and didn't lose the resolution asked for when it opened).
     const settings = () =>
       p.camera.evaluate(() => {
         const s = (document.querySelector('video')!.srcObject as MediaStream).getVideoTracks()[0].getSettings()
         return { frameRate: s.frameRate, width: s.width }
       })
     expect(await settings()).toEqual({ frameRate: 5, width: 1280 })
-    // A 5 fps la vigilancia de la captura (5 s sin avance = parada) no salta.
+    // At 5 fps the capture watchdog (5 s without progress = stopped) doesn't fire.
     await p.viewer.waitForTimeout(STALL_MS + 2000)
-    await expectRecording(p.camera, 1)
-    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible()
+    await expectStreaming(p.camera, 1)
+    await expect(p.viewer.getByText(T['viewer live'])).toBeVisible()
     expect((await settings()).frameRate).toBe(5)
 
-    // Lo que mueva el usuario con el modo noche puesto sí se guarda.
+    // What the user moves with night mode on is stored.
     await slider.fill('300')
     expect(await filter()).toBe('brightness(3) contrast(1.3)')
     expect(await stored()).toBe('300')
 
-    await button(p.viewer, T['botón noche']).click()
-    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible({ timeout: 10_000 })
-    // Al apagarse, el brillo vuelve al de antes del modo noche.
+    await button(p.viewer, T['night button']).click()
+    await expect(p.viewer.getByText(T['night off'])).toBeVisible({ timeout: 10_000 })
+    // When it turns off, the brightness goes back to what it was before night mode.
     expect(await filter()).toBe('brightness(1.2)')
     await expect(slider).toHaveValue('120')
     expect((await settings()).frameRate).toBe(15)
-    // Tras recargar, lo guardado es lo último que eligió el usuario, no lo que subió el modo noche.
+    // After reloading, what is stored is the last thing the user chose, not what night mode raised it to.
     await p.viewer.reload()
-    await expect(button(p.viewer, T['botón ver'])).toBeVisible()
+    await expect(button(p.viewer, T['viewer button'])).toBeVisible()
     expect(await stored()).toBe('300')
   })
 })
 
-test('el modo noche también se cambia desde la cámara, y cada pantalla enseña lo aplicado', async ({ browser }) => {
+test('night mode can also be changed from the camera, and each screen shows what is applied', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     await expectVideo(p)
-    await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-    await expect(p.camera.getByText(T['noche desactivado'])).toBeVisible()
-    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible()
+    await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
+    await expect(p.camera.getByText(T['night off'])).toBeVisible()
+    await expect(p.viewer.getByText(T['night off'])).toBeVisible()
 
-    // Un toque primero: si la cámara ya se atenuó, solo la despierta (y no pulsa nada); si no, vuelve
-    // a contar los DIM_AFTER_MS. `force`: el toque cae donde esté, sobre la capa o sobre el estado.
+    // A tap first: if the camera has already dimmed, it only wakes it (and presses nothing); otherwise, it
+    // restarts the DIM_AFTER_MS count. `force`: the tap lands wherever, on the layer or on the status.
     await p.camera.locator('.status').click({ force: true })
     await expect(p.camera.locator('.dim')).toBeHidden()
-    await expect(p.camera.getByText(T['noche desactivado'])).toBeVisible()
-    await button(p.camera, T['botón noche']).click()
+    await expect(p.camera.getByText(T['night off'])).toBeVisible()
+    await button(p.camera, T['night button']).click()
     try {
-      await expect(p.camera.getByText(T['noche activado'])).toBeVisible({ timeout: 10_000 })
+      await expect(p.camera.getByText(T['night on'])).toBeVisible({ timeout: 10_000 })
     } catch {
-      throw await p.failure('A no muestra "Modo noche: activado" en 10 s tras pulsar su botón.')
+      throw await p.failure('A doesn\'t show "Modo noche: activado" within 10 s after pressing its button.')
     }
-    await expect(button(p.camera, T['botón noche'])).toHaveAttribute('aria-pressed', 'true')
-    await expect(p.camera.getByText(T['noche no admitido cámara'])).toBeHidden()
-    // Llega a los espectadores con los latidos.
+    await expect(button(p.camera, T['night button'])).toHaveAttribute('aria-pressed', 'true')
+    await expect(p.camera.getByText(T['night unsupported camera'])).toBeHidden()
+    // It reaches the viewers with the beats.
     try {
-      await expect(p.viewer.getByText(T['noche activado'])).toBeVisible({ timeout: 10_000 })
+      await expect(p.viewer.getByText(T['night on'])).toBeVisible({ timeout: 10_000 })
     } catch {
-      throw await p.failure('B no muestra "Modo noche: activado" en 10 s tras pulsar el botón de A.')
+      throw await p.failure('B doesn\'t show "Modo noche: activado" within 10 s after A\'s button was pressed.')
     }
 
-    // Lo apaga un espectador: la cámara lo enseña también.
-    await button(p.viewer, T['botón noche']).click()
+    // A viewer turns it off: the camera shows it too.
+    await button(p.viewer, T['night button']).click()
     try {
-      await expect(p.camera.getByText(T['noche desactivado'])).toBeVisible({ timeout: 10_000 })
+      await expect(p.camera.getByText(T['night off'])).toBeVisible({ timeout: 10_000 })
     } catch {
-      throw await p.failure('A no muestra "Modo noche: desactivado" en 10 s tras apagarlo B.')
+      throw await p.failure('A doesn\'t show "Modo noche: desactivado" within 10 s after B turned it off.')
     }
-    await expect(button(p.camera, T['botón noche'])).toHaveAttribute('aria-pressed', 'false')
-    await expect(p.viewer.getByText(T['noche desactivado'])).toBeVisible({ timeout: 10_000 })
+    await expect(button(p.camera, T['night button'])).toHaveAttribute('aria-pressed', 'false')
+    await expect(p.viewer.getByText(T['night off'])).toBeVisible({ timeout: 10_000 })
   })
 })
 
-// Cierra la cámara A y comprueba en B la capa roja, la alarma y el silencio. `reducedMotion`: B pide
-// "sin movimiento" (no hay ninguna animación, y todo se usa igual). `before`: lo que hace B justo antes de
-// que se cierre la cámara (p. ej. entrar en pantalla completa); entonces, además, eso acaba.
+// Closes camera A and checks the red layer, the alarm and silencing on B. `reducedMotion`: B asks for
+// reduced motion (no animation at all, and everything works the same). `before`: what B does right before
+// the camera closes (e.g. entering full screen); then, in addition, that ends.
 async function closeCameraAlarm(p: Pages, reducedMotion: boolean, before?: () => Promise<void>) {
   await expectVideo(p)
-  await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+  await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
   expect(await oscillators(p.viewer)).toBe(0)
   if (reducedMotion) await p.viewer.emulateMedia({ reducedMotion: 'reduce' })
   await recordAlarmAnimations(p.viewer)
   await before?.()
   await p.camera.close()
   try {
-    await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(p.viewer.getByText(T['viewer no signal'], { exact: true })).toBeVisible({ timeout: 15_000 })
   } catch {
-    throw await p.failure('B no muestra "Sin señal" en 15 s tras cerrar la cámara.')
+    throw await p.failure('B doesn\'t show "Sin señal" within 15 s after closing the camera.')
   }
-  // La capa roja ocupa la pantalla y se puede usar al momento, con la animación aún en marcha.
+  // The red layer fills the screen and can be used at once, with the animation still running.
   const alarm = p.viewer.locator('.alarm')
   await expect(alarm).toHaveClass(/alarm-full/)
   const reason = await alarm.locator('.alarm-reason').innerText()
   expect(reason.length).toBeGreaterThan(0)
   await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
-  await expect(button(p.viewer, T['botón alarma'])).toBeVisible()
-  // El foco va a "Silenciar alarma".
-  await expect(button(p.viewer, T['botón alarma'])).toBeFocused()
-  await expect(p.viewer.getByText(T['ver directo'])).toHaveCount(0)
+  await expect(button(p.viewer, T['alarm button'])).toBeVisible()
+  // Focus goes to "Silenciar alarma".
+  await expect(button(p.viewer, T['alarm button'])).toBeFocused()
+  await expect(p.viewer.getByText(T['viewer live'])).toHaveCount(0)
   await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
   expect(await oscillators(p.viewer)).toBe(1)
   if (before) {
-    // La pantalla completa acabó, la de la página y la del navegador.
+    // Full screen ended, both the page's and the browser's.
     await expect(p.viewer.locator('#app')).not.toHaveClass(/full-view/)
     await expect(p.viewer.locator('.feed')).not.toHaveClass(/feed-full/)
     await expect.poll(() => p.viewer.evaluate(() => document.fullscreenElement)).toBeNull()
   }
   if (reducedMotion) {
-    // Sin movimiento: ni la apertura ni las ondas.
+    // Without motion: neither the opening nor the ripples.
     await p.viewer.waitForTimeout(500)
     expect(await alarmAnimations(p.viewer)).toEqual([])
     expect(await alarm.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
   } else {
-    // La apertura dura como mucho 400 ms (las ondas, que se repiten sin fin, no cuentan); se vio empezar.
+    // The opening lasts at most 400 ms (the ripples, which repeat endlessly, don't count); it was seen starting.
     await expect.poll(async () => (await alarmAnimations(p.viewer)).filter((a) => Number.isFinite(a.end)).length).toBeGreaterThan(0)
     const reveal = (await alarmAnimations(p.viewer)).filter((a) => Number.isFinite(a.end))
     expect(reveal.filter((a) => a.end > 400)).toEqual([])
   }
-  // Silenciar para el sonido pero mantiene el aviso: la capa se recoge en una franja sobre el vídeo.
-  await button(p.viewer, T['botón alarma']).click()
-  await expect(button(p.viewer, T['botón alarma'])).toBeHidden()
+  // Silencing stops the sound but keeps the warning: the layer shrinks into a strip over the video.
+  await button(p.viewer, T['alarm button']).click()
+  await expect(button(p.viewer, T['alarm button'])).toBeHidden()
   expect(await oscillators(p.viewer)).toBe(0)
   await expect(alarm).not.toHaveClass(/alarm-full/)
   await expect(alarm).toHaveClass(/alarm-banner/)
-  await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeVisible()
+  await expect(p.viewer.getByText(T['viewer no signal'], { exact: true })).toBeVisible()
   await expect(alarm.getByText(reason, { exact: true })).toBeVisible()
-  await expect(alarm.getByText(T['alarma silenciada'], { exact: true })).toBeVisible()
+  await expect(alarm.getByText(T['alarm silenced'], { exact: true })).toBeVisible()
   const feed = p.viewer.locator('.feed')
   await expect(feed).toBeVisible()
   const [box, banner] = [(await feed.boundingBox())!, (await alarm.boundingBox())!]
@@ -1393,52 +1401,52 @@ async function closeCameraAlarm(p: Pages, reducedMotion: boolean, before?: () =>
   await expect(p.viewer.locator('#app')).toHaveClass(/no-signal/)
 }
 
-test('cerrar la cámara dispara el aviso, también sin movimiento', async ({ browser }) => {
+test('closing the camera raises the alert, also without motion', async ({ browser }) => {
   await withHouse(browser, (p) => closeCameraAlarm(p, true), countOscillatorsAndBlockable)
 })
 
-test('tras silenciar, otro motivo vuelve a abrir la capa roja y a sonar', async ({ browser }) => {
+test('after silencing, another reason reopens the red layer and sounds again', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       await expectVideo(p)
-      await expect(p.viewer.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await expect(p.viewer.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
       expect(await oscillators(p.viewer)).toBe(0)
-      // Primer motivo: el sonido de este móvil se para (y play() se rechaza: sale "Toca para ver").
-      // En un móvil apaisado, con el botón dentro de la capa.
+      // First reason: this phone's sound stops (and play() is rejected: "Toca para ver" shows).
+      // On a landscape phone, with the button inside the layer.
       await p.viewer.setViewportSize({ width: 844, height: 390 })
       await blockAudioPlay(p.viewer, true)
       await p.viewer.evaluate(() => document.querySelector('audio')!.pause())
       try {
-        await expect(p.viewer.getByText(T['motivo sonido-parado'])).toBeVisible({ timeout: 10_000 })
+        await expect(p.viewer.getByText(T['reason sound-stopped'])).toBeVisible({ timeout: 10_000 })
       } catch {
-        throw await p.failure('B no muestra "El sonido se ha parado en este móvil" en 10 s.')
+        throw await p.failure('B doesn\'t show the sound-stopped reason within 10 s.')
       }
       const alarm = p.viewer.locator('.alarm')
       await expect(alarm).toHaveClass(/alarm-full/)
       expect(await oscillators(p.viewer)).toBe(1)
-      const tap = button(p.viewer, T['ver inicio'])
-      await expect(alarm.getByRole('button', { name: T['ver inicio'], exact: true })).toBeVisible()
-      // Ni en la capa roja sale el aviso de la primera vez.
-      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
-      // La capa se desplaza desde arriba: subida del todo, el icono no queda cortado; bajada, el botón se alcanza.
+      const tap = button(p.viewer, T['viewer start'])
+      await expect(alarm.getByRole('button', { name: T['viewer start'], exact: true })).toBeVisible()
+      // Not even on the red layer does the first-time notice show.
+      await expect(p.viewer.getByText(T['viewer start notice'], { exact: true })).toHaveCount(0)
+      // The layer scrolls from the top: scrolled all the way up, the icon isn't clipped; scrolled down, the button is reachable.
       expect(
         await alarm.evaluate((el) => {
           el.scrollTop = 0
           return el.firstElementChild!.getBoundingClientRect().top >= el.getBoundingClientRect().top
         }),
       ).toBe(true)
-      await expect(p.viewer.getByText(T['ver sin señal'], { exact: true })).toBeInViewport({ ratio: 1 })
+      await expect(p.viewer.getByText(T['viewer no signal'], { exact: true })).toBeInViewport({ ratio: 1 })
       await tap.scrollIntoViewIfNeeded()
       await expect(tap).toBeInViewport({ ratio: 1 })
 
-      // Silenciada: franja sobre el vídeo. En un móvil estrecho, la franja no tapa "Toca para ver".
-      await button(p.viewer, T['botón alarma']).click()
+      // Silenced: a strip over the video. On a narrow phone, the strip doesn't cover "Toca para ver".
+      await button(p.viewer, T['alarm button']).click()
       expect(await oscillators(p.viewer)).toBe(0)
       await expect(alarm).toHaveClass(/alarm-banner/)
       await p.viewer.setViewportSize({ width: 320, height: 568 })
       await expect(tap).toBeVisible()
-      await expect(p.viewer.getByText(T['ver inicio aviso'], { exact: true })).toHaveCount(0)
+      await expect(p.viewer.getByText(T['viewer start notice'], { exact: true })).toHaveCount(0)
       const [bannerBox, tapBox] = [(await alarm.boundingBox())!, (await tap.boundingBox())!]
       const apart =
         tapBox.y >= bannerBox.y + bannerBox.height ||
@@ -1449,38 +1457,38 @@ test('tras silenciar, otro motivo vuelve a abrir la capa roja y a sonar', async 
       expect(await noSideScrollOf(p.viewer)).toBe(true)
       expect(await clippedLabels(p.viewer)).toEqual([])
 
-      // Segundo motivo: la cámara se va. La capa vuelve entera, con "Silenciar alarma", y vuelve a sonar.
+      // Second reason: the camera leaves. The layer comes back in full, with "Silenciar alarma", and sounds again.
       await p.camera.close()
       try {
-        await expect(alarm.locator('.alarm-reason')).not.toHaveText(T['motivo sonido-parado'], { timeout: 15_000 })
+        await expect(alarm.locator('.alarm-reason')).not.toHaveText(T['reason sound-stopped'], { timeout: 15_000 })
       } catch {
-        throw await p.failure('B no cambia de motivo en 15 s tras cerrar la cámara.')
+        throw await p.failure('B doesn\'t change reason within 15 s after closing the camera.')
       }
       await expect(alarm).toHaveClass(/alarm-full/)
       await expect(alarm).not.toHaveClass(/alarm-banner/)
-      await expect(button(p.viewer, T['botón alarma'])).toBeVisible()
-      await expect(alarm.getByText(T['alarma silenciada'], { exact: true })).toBeHidden()
+      await expect(button(p.viewer, T['alarm button'])).toBeVisible()
+      await expect(alarm.getByText(T['alarm silenced'], { exact: true })).toBeHidden()
       expect(await oscillators(p.viewer)).toBe(1)
     },
     countOscillatorsAndBlockable,
   )
 })
 
-test('cerrar la cámara dispara el aviso', async ({ browser }) => {
+test('closing the camera raises the alert', async ({ browser }) => {
   await withHouse(browser, (p) => closeCameraAlarm(p, false), countOscillatorsAndBlockable)
 })
 
-// ——— Pantalla completa en el espectador ———
+// ——— Full screen on the viewer ———
 
-const fullButton = (page: Page) => button(page, T['ver pantalla completa'])
-const leaveFullButton = (page: Page) => button(page, T['ver salir pantalla completa'])
-// Modo pantalla completa de la página: la clase en #app.
+const fullButton = (page: Page) => button(page, T['viewer full screen'])
+const leaveFullButton = (page: Page) => button(page, T['viewer exit full screen'])
+// The page's full-screen mode: the class on #app.
 const inFull = (page: Page) => page.evaluate(() => document.getElementById('app')!.classList.contains('full-view'))
-// El elemento a pantalla completa del navegador (su id), o null.
+// The browser's full-screen element (its id), or null.
 const fullscreenId = (page: Page) => page.evaluate(() => document.fullscreenElement?.id ?? null)
 
-// La caja del vídeo: tan grande como cabe (toca la pantalla en un lado, a un píxel), dentro de la pantalla,
-// centrada, y con la proporción del vídeo que llega (con bandas, sin recortar).
+// The video box: as big as fits (touching the screen on one side, within a pixel), inside the screen,
+// centred, and with the incoming video's aspect ratio (letterboxed, not cropped).
 const fullVideoBox = (page: Page) =>
   page.evaluate(() => {
     const video = document.querySelector('video')!
@@ -1496,7 +1504,7 @@ const fullVideoBox = (page: Page) =>
   })
 const filling = { touches: true, inside: true, centred: true, ratioOff: true, fit: 'contain' }
 
-// Desde ahora, cada transición que empieza en los controles de encima de la imagen.
+// From now on, every transition that starts in the controls over the picture.
 const recordControlTransitions = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as { controlTransitions: string[] }
@@ -1507,33 +1515,33 @@ const recordControlTransitions = (page: Page) =>
   })
 const controlTransitions = (page: Page) => page.evaluate(() => (window as unknown as { controlTransitions: string[] }).controlTransitions)
 
-test('pantalla completa: el botón sale solo con imagen y no se enseña al buscar', async ({ page }) => {
-  // Un código sin cámara: antes del toque y buscando, no hay imagen ni botón.
-  await page.goto(`/app/#casa=${generateCode()}&modo=ver`)
-  await expect(button(page, T['ver inicio'])).toBeVisible()
+test('full screen: the button only shows with a picture and isn\'t shown while searching', async ({ page }) => {
+  // A code with no camera: before the tap and while searching, there is no picture and no button.
+  await page.goto(`/app/#house=${generateCode()}&mode=view`)
+  await expect(button(page, T['viewer start'])).toBeVisible()
   await expect(fullButton(page)).toHaveCount(0)
-  await button(page, T['ver inicio']).click()
-  await expect(page.getByText(T['ver buscando'])).toBeVisible()
+  await button(page, T['viewer start']).click()
+  await expect(page.getByText(T['viewer searching'])).toBeVisible()
   await page.waitForTimeout(1500)
   await expect(fullButton(page)).toHaveCount(0)
 })
 
-// Como en un iPhone: sin pantalla completa para elementos (solo la de la página).
+// As on an iPhone: no full screen for elements (only the page's).
 const withoutElementFullscreen = (context: BrowserContext) =>
   context.addInitScript(() => {
     delete (Element.prototype as Partial<Element>).requestFullscreen
   })
 
-test('pantalla completa llena la pantalla sin recortar, vertical y apaisado, y el sonido sigue', async ({ browser }) => {
+test('full screen fills the screen without cropping, portrait and landscape, and the sound continues', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       const v = p.viewer
       await v.setViewportSize({ width: 390, height: 844 })
       await expectVideo(p)
-      await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await expect(v.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
       await expect(fullButton(v)).toBeVisible()
-      // El botón va en la esquina de abajo a la derecha de la tarjeta del vídeo.
+      // The button sits in the bottom right corner of the video card.
       const [card, corner] = [(await v.locator('.feed').boundingBox())!, (await fullButton(v).boundingBox())!]
       expect(corner.x + corner.width).toBeGreaterThan(card.x + card.width - 70)
       expect(corner.y + corner.height).toBeGreaterThan(card.y + card.height - 70)
@@ -1543,22 +1551,22 @@ test('pantalla completa llena la pantalla sin recortar, vertical y apaisado, y e
       await fullButton(v).click()
       expect(await inFull(v)).toBe(true)
       expect(await fullVideoBox(v)).toEqual(filling)
-      // Encima: estado, red y salir; ni la bandeja ni "Volver" (salir del espectador son dos pasos).
+      // On top: status, network and exit; neither the tray nor "Volver" (leaving the viewer takes two steps).
       await expect(v.locator('.status')).toBeVisible()
       await expect(v.locator('.net')).toBeVisible()
       await expect(leaveFullButton(v)).toBeVisible()
-      await expect(button(v, T['volver'])).toBeHidden()
+      await expect(button(v, T['back'])).toBeHidden()
       await expect(fullButton(v)).toBeHidden()
-      await expect(v.getByLabel(T['brillo'])).toBeHidden()
-      await expect(button(v, T['botón noche'])).toBeHidden()
-      await expect(v.getByRole('meter', { name: T['nivel de ruido'] })).toBeHidden()
-      // El sonido, como un resplandor al pie que sigue a --lvl.
+      await expect(v.getByLabel(T['brightness'])).toBeHidden()
+      await expect(button(v, T['night button'])).toBeHidden()
+      await expect(v.getByRole('meter', { name: T['noise level'] })).toBeHidden()
+      // The sound, as a glow at the bottom that follows --lvl.
       await expect(v.locator('.feed-glow')).toBeVisible()
-      // El brillo sigue aplicándose a la imagen, y es el mismo <video>, reproduciendo.
+      // The brightness is still applied to the picture, and it is the same <video>, playing.
       expect(await v.evaluate(() => getComputedStyle(document.querySelector('video')!).filter)).toMatch(/^brightness\(/)
       expect(await v.evaluate((node) => node === document.querySelector('video') && !node.paused, videoNode)).toBe(true)
 
-      // Girar el móvil: llena la pantalla igual, sin hacer nada.
+      // Rotating the phone: it fills the screen just the same, without doing anything.
       await v.setViewportSize({ width: 844, height: 390 })
       expect(await fullVideoBox(v)).toEqual(filling)
       await expect(leaveFullButton(v)).toBeInViewport()
@@ -1566,40 +1574,40 @@ test('pantalla completa llena la pantalla sin recortar, vertical y apaisado, y e
       await v.setViewportSize({ width: 390, height: 844 })
       expect(await fullVideoBox(v)).toEqual(filling)
 
-      // El sonido no se paró al entrar ni al salir, y sigue "En directo".
+      // The sound didn't stop on entering or leaving, and it is still "En directo".
       expect(await audioPaused()).toBe(false)
       await leaveFullButton(v).click()
       expect(await inFull(v)).toBe(false)
-      await expect(v.getByLabel(T['brillo'])).toBeVisible()
-      await expect(button(v, T['volver'])).toBeVisible()
+      await expect(v.getByLabel(T['brightness'])).toBeVisible()
+      await expect(button(v, T['back'])).toBeVisible()
       await expect(fullButton(v)).toBeVisible()
       await expect(v.locator('.feed-glow')).toBeHidden()
       expect(await audioPaused()).toBe(false)
       await v.waitForTimeout(2000)
-      await expect(v.getByText(T['ver directo'])).toBeVisible()
+      await expect(v.getByText(T['viewer live'])).toBeVisible()
       expect(await audioPaused()).toBe(false)
       expect(await v.evaluate((node) => node === document.querySelector('video') && !node.paused, videoNode)).toBe(true)
-      // Sin pantalla completa del navegador en ningún momento.
+      // No browser full screen at any point.
       expect(await fullscreenId(v)).toBeNull()
 
-      // Salir del espectador desde aquí no deja nada de la pantalla completa.
+      // Leaving the viewer from here leaves nothing of the full screen behind.
       await fullButton(v).click()
       expect(await inFull(v)).toBe(true)
       await leaveFullButton(v).click()
-      await button(v, T['volver']).click()
-      await expect(button(v, T['botón cámara'])).toBeVisible()
+      await button(v, T['back']).click()
+      await expect(button(v, T['camera button'])).toBeVisible()
       await expect(v.locator('#app')).not.toHaveClass(/full-view/)
     },
     withoutElementFullscreen,
   )
 })
 
-test('donde el navegador tiene pantalla completa, también se usa, y salir de ella por otro camino acaba la de la página', async ({ browser }) => {
+test('where the browser has full screen, it is used too, and leaving it another way ends the page\'s', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     const v = p.viewer
     await expectVideo(p)
-    await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
-    // Para #app, que lleva también la capa roja.
+    await expect(v.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
+    // For #app, which also carries the red layer.
     await fullButton(v).click()
     expect(await inFull(v)).toBe(true)
     await expect.poll(() => fullscreenId(v)).toBe('app')
@@ -1607,31 +1615,31 @@ test('donde el navegador tiene pantalla completa, también se usa, y salir de el
     await leaveFullButton(v).click()
     expect(await inFull(v)).toBe(false)
     await expect.poll(() => fullscreenId(v)).toBeNull()
-    // Esc o un gesto del sistema: la del navegador se va y la de la página también.
+    // Esc or a system gesture: the browser's goes away and the page's too.
     await fullButton(v).click()
     await expect.poll(() => fullscreenId(v)).toBe('app')
     await v.evaluate(() => document.exitFullscreen())
     await expect.poll(() => inFull(v)).toBe(false)
     await expect(fullButton(v)).toBeVisible()
-    await expect(button(v, T['volver'])).toBeVisible()
-    await expect(v.getByLabel(T['brillo'])).toBeVisible()
-    // Si la del navegador llega cuando ya se salió de la de la página, se deshace.
+    await expect(button(v, T['back'])).toBeVisible()
+    await expect(v.getByLabel(T['brightness'])).toBeVisible()
+    // If the browser's arrives after the page's has already been left, it is undone.
     await fullButton(v).click()
     await leaveFullButton(v).click()
     expect(await inFull(v)).toBe(false)
     await v.waitForTimeout(1000)
     expect(await fullscreenId(v)).toBeNull()
-    await expect(v.getByText(T['ver directo'])).toBeVisible()
+    await expect(v.getByText(T['viewer live'])).toBeVisible()
   })
 })
 
-test('en pantalla completa los controles se van a los 3 s; un toque los trae sin hacer nada más', async ({ browser }) => {
+test('in full screen the controls go away after 3 s; a tap brings them back without doing anything else', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       const v = p.viewer
       await expectVideo(p)
-      await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await expect(v.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
       await recordControlTransitions(v)
       await fullButton(v).click()
       await expect(leaveFullButton(v)).toBeVisible()
@@ -1641,22 +1649,22 @@ test('en pantalla completa los controles se van a los 3 s; un toque los trae sin
       await expect(leaveFullButton(v)).toBeHidden()
       await expect(v.locator('.status')).toBeHidden()
       await expect(v.locator('.net')).toBeHidden()
-      // El resplandor del sonido no se va.
+      // The sound glow doesn't go away.
       await expect(v.locator('.feed-glow')).toBeVisible()
-      // Se fueron con un fundido.
+      // They went with a fade.
       expect(await controlTransitions(v)).toContain('opacity')
-      // Un toque en el centro: vuelven, y sigue en pantalla completa.
+      // A tap in the centre: they come back, and it stays in full screen.
       const { width, height } = v.viewportSize()!
       await v.mouse.click(width / 2, height / 2)
       await expect(leaveFullButton(v)).toBeVisible()
       await expect(v.locator('.status')).toBeVisible()
       expect(await inFull(v)).toBe(true)
       expect(await fullVideoBox(v)).toEqual(filling)
-      // Y se vuelven a ir a los 3 s.
+      // And they go away again after 3 s.
       await expect(leaveFullButton(v)).toBeHidden({ timeout: 4500 })
-      // Un toque justo donde está "Salir" (oculto): solo los enseña, no sale.
-      // (Oculto no está en el árbol de accesibilidad: se busca por su etiqueta.)
-      const leave = (await v.locator(`button[aria-label="${T['ver salir pantalla completa']}"]`).boundingBox())!
+      // A tap right where "Salir" (hidden) is: it only shows them, it doesn't exit.
+      // (Hidden, it isn't in the accessibility tree: it is found by its label.)
+      const leave = (await v.locator(`button[aria-label="${T['viewer exit full screen']}"]`).boundingBox())!
       await v.mouse.click(leave.x + leave.width / 2, leave.y + leave.height / 2)
       await expect(leaveFullButton(v)).toBeVisible()
       expect(await inFull(v)).toBe(true)
@@ -1667,14 +1675,14 @@ test('en pantalla completa los controles se van a los 3 s; un toque los trae sin
   )
 })
 
-test('sin movimiento, los controles de la pantalla completa se van sin fundido', async ({ browser }) => {
+test('without motion, the full-screen controls go away without a fade', async ({ browser }) => {
   await withHouse(
     browser,
     async (p) => {
       const v = p.viewer
       await v.emulateMedia({ reducedMotion: 'reduce' })
       await expectVideo(p)
-      await expect(v.getByText(T['ver directo'])).toBeVisible({ timeout: 15_000 })
+      await expect(v.getByText(T['viewer live'])).toBeVisible({ timeout: 15_000 })
       await recordControlTransitions(v)
       await fullButton(v).click()
       await expect(leaveFullButton(v)).toBeHidden({ timeout: 4500 })
@@ -1687,7 +1695,7 @@ test('sin movimiento, los controles de la pantalla completa se van sin fundido',
   )
 })
 
-test('si se cierra la cámara en pantalla completa, sale la capa roja como siempre y la pantalla completa acaba', async ({ browser }) => {
+test('if the camera closes in full screen, the red layer shows as usual and full screen ends', async ({ browser }) => {
   await withHouse(
     browser,
     (p) =>
@@ -1702,7 +1710,7 @@ test('si se cierra la cámara en pantalla completa, sale la capa roja como siemp
 const previewStreamId = (page: Page) =>
   page.evaluate(() => (document.querySelector('video')?.srcObject as MediaStream | null)?.id ?? null)
 
-// Cuenta fotogramas nuevos en el <video> de la página; false si no llegan 5 en 10 s.
+// Counts new frames in the page's <video>; false if 5 don't arrive within 10 s.
 const framesArrive = (page: Page) =>
   page.evaluate(
     () =>
@@ -1715,46 +1723,46 @@ const framesArrive = (page: Page) =>
       }),
   )
 
-test('la cámara enseña el QR sin dejar de emitir, cambia de cámara y se atenúa', async ({ page }) => {
-  await page.goto(`/app/#casa=${generateCode()}`)
-  await button(page, T['botón cámara']).click()
-  const recording = fill(T['cámara estado'], { n: 0 })
-  await expectRecording(page, 0)
+test('the camera shows the QR without stopping streaming, switches camera and dims', async ({ page }) => {
+  await page.goto(`/app/#house=${generateCode()}`)
+  await button(page, T['camera button']).click()
+  const streaming = fill(T['camera status'], { n: 0 })
+  await expectStreaming(page, 0)
 
-  // Con el QR abierto no se atenúa, y la emisión sigue.
-  await button(page, T['botón qr']).click()
+  // With the QR open it doesn't dim, and streaming continues.
+  await button(page, T['qr button']).click()
   const sheet = qrSheet(page)
   await expect(sheet.locator('canvas')).toBeVisible()
   await page.waitForTimeout(DIM_AFTER_MS + 1000)
   await expect(page.locator('.dim')).toBeHidden()
-  await expectRecording(page, 0)
+  await expectStreaming(page, 0)
   expect(await framesArrive(page)).toBe(true)
-  // Un toque fuera de la hoja la cierra.
+  // A tap outside the sheet closes it.
   await page.locator('.sheet-scrim').click({ position: { x: 20, y: 20 } })
   await expect(sheet).toBeHidden()
 
   const before = await previewStreamId(page)
-  await button(page, T['botón cambiar cámara']).click()
+  await button(page, T['switch camera button']).click()
   await expect.poll(() => previewStreamId(page)).not.toBe(before)
-  await expectRecording(page, 0)
+  await expectStreaming(page, 0)
 
-  // Sin tocar, la capa negra aparece; un toque la quita.
+  // Without touching, the black layer appears; a tap removes it.
   await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
-  // El estado y, en su propia línea, el diagnóstico de la captura.
-  await expect(page.locator('.dim-text')).toHaveText(new RegExp(`^${recording}\\s+Captura: t=`))
-  // Pasado el fundido de un segundo, no se mueve nada en toda la página.
+  // The status and, on its own line, the capture diagnostics.
+  await expect(page.locator('.dim-text')).toHaveText(new RegExp(`^${streaming}\\s+Captura: t=`))
+  // Once the one-second fade is over, nothing moves on the whole page.
   await page.waitForTimeout(1500)
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
   await page.locator('.dim').click()
   await expect(page.locator('.dim')).toBeHidden()
 })
 
-test('la cámara enseña la línea de diagnóstico de la captura y, sana, no se reinicia', async ({ page }) => {
-  await page.goto(`/app/#casa=${generateCode()}`)
-  await button(page, T['botón cámara']).click()
-  await expectRecording(page, 0)
+test('the camera shows the capture diagnostic line and, when healthy, doesn\'t restart', async ({ page }) => {
+  await page.goto(`/app/#house=${generateCode()}`)
+  await button(page, T['camera button']).click()
+  await expectStreaming(page, 0)
   await page.waitForTimeout(8000)
-  // En "Detalles técnicos".
+  // In "Detalles técnicos".
   await openTech(page)
   const line = page.getByText(/^Captura: t=/)
   await expect(line).toBeVisible()
@@ -1762,7 +1770,7 @@ test('la cámara enseña la línea de diagnóstico de la captura y, sana, no se 
   await expect(line).toContainText('reinicios 0')
 })
 
-test('si la pista de la cámara termina, se reinicia la captura y los espectadores siguen viendo', async ({ browser }) => {
+test('if the camera track ends, the capture restarts and viewers keep watching', async ({ browser }) => {
   await withHouse(browser, async (p) => {
     await expectVideo(p)
     const before = await previewStreamId(p.camera)
@@ -1772,63 +1780,63 @@ test('si la pista de la cámara termina, se reinicia la captura y los espectador
       track.dispatchEvent(new Event('ended'))
     })
     await expect.poll(() => previewStreamId(p.camera), { timeout: 15_000 }).not.toBe(before)
-    await expectRecording(p.camera, 1)
-    // El diagnóstico cuenta el reinicio y su motivo.
+    await expectStreaming(p.camera, 1)
+    // The diagnostics count the restart and its reason.
     await expect(p.camera.getByText(/^Captura: t=/)).toContainText('reinicios 1 (último: pista terminada)')
     await p.viewer.waitForTimeout(1000)
-    if (!(await framesArrive(p.viewer))) throw await p.failure('B no recibe fotogramas nuevos tras reiniciar la captura.')
+    if (!(await framesArrive(p.viewer))) throw await p.failure('B gets no new frames after the capture restarts.')
 
-    // Un espectador que llega después recibe el stream nuevo.
+    // A viewer who arrives later gets the new stream.
     const lateContext = await browser.newContext()
     try {
       const late = await lateContext.newPage()
-      await late.goto(`/app/#casa=${p.code}`)
-      await button(late, T['botón ver']).click()
-      await button(late, T['ver inicio']).click()
+      await late.goto(`/app/#house=${p.code}`)
+      await button(late, T['viewer button']).click()
+      await button(late, T['viewer start']).click()
       if (!(await late.waitForFunction(() => (document.querySelector('video')?.videoWidth ?? 0) > 0, null, { timeout: 60_000 }).catch(() => null)))
-        throw await p.failure('El espectador que llega tarde no recibe vídeo.')
-      if (!(await framesArrive(late))) throw await p.failure('El espectador que llega tarde no recibe fotogramas.')
-      await expectRecording(p.camera, 2)
+        throw await p.failure('The late viewer gets no video.')
+      if (!(await framesArrive(late))) throw await p.failure('The late viewer gets no frames.')
+      await expectStreaming(p.camera, 2)
     } finally {
       await lateContext.close()
     }
   })
 })
 
-test('un toque sobre la pantalla atenuada no pulsa el botón de debajo', async ({ browser }) => {
-  // Con pantalla táctil, como en el iPhone: el click llega donde acaba el toque.
+test('a tap on the dimmed screen doesn\'t press the button underneath', async ({ browser }) => {
+  // With a touch screen, as on the iPhone: the click lands where the touch ends.
   const context = await browser.newContext({ hasTouch: true })
   try {
     const page = await context.newPage()
-    await page.goto(`/app/#casa=${generateCode()}`)
-    await button(page, T['botón cámara']).click()
-    await expectRecording(page, 0)
+    await page.goto(`/app/#house=${generateCode()}`)
+    await button(page, T['camera button']).click()
+    await expectStreaming(page, 0)
     await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
 
-    const back = (await button(page, T['volver']).boundingBox())!
+    const back = (await button(page, T['back']).boundingBox())!
     await page.touchscreen.tap(back.x + back.width / 2, back.y + back.height / 2)
     await expect(page.locator('.dim')).toBeHidden()
     await page.waitForTimeout(500)
-    await expectRecording(page, 0)
-    await expect(button(page, T['volver'])).toBeVisible()
+    await expectStreaming(page, 0)
+    await expect(button(page, T['back'])).toBeVisible()
   } finally {
     await context.close()
   }
 })
 
-test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de debajo', async ({ browser }) => {
-  // Con pantalla táctil, como en el iPhone: el click llega donde acaba el toque.
+test('with the camera\'s QR open, tapping outside closes it without pressing what is underneath', async ({ browser }) => {
+  // With a touch screen, as on the iPhone: the click lands where the touch ends.
   const context = await browser.newContext({ hasTouch: true })
   try {
     const page = await context.newPage()
-    await page.goto(`/app/#casa=${generateCode()}`)
-    await button(page, T['botón cámara']).click()
-    await expectRecording(page, 0)
-    const night = button(page, T['botón noche'])
+    await page.goto(`/app/#house=${generateCode()}`)
+    await button(page, T['camera button']).click()
+    await expectStreaming(page, 0)
+    const night = button(page, T['night button'])
     await expect(night).toBeEnabled()
     await expect(night).toHaveAttribute('aria-pressed', 'false')
     const sheet = qrSheet(page)
-    // Dónde están "Modo noche", "Volver" y "Cambiar cámara": con la hoja abierta, debajo del fondo oscurecido.
+    // Where "Modo noche", "Volver" and "Cambiar cámara" are: with the sheet open, under the dimmed backdrop.
     const center = async (name: string) => {
       const box = (await button(page, name).boundingBox())!
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
@@ -1838,19 +1846,19 @@ test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de de
     const stream = await previewStreamId(page)
     expect(stream).not.toBeNull()
 
-    for (const name of [T['botón noche'], T['volver'], T['botón cambiar cámara']]) {
+    for (const name of [T['night button'], T['back'], T['switch camera button']]) {
       const at = await center(name)
-      await button(page, T['botón qr']).click()
+      await button(page, T['qr button']).click()
       await expect(sheet).toBeVisible()
       expect(await scrimAt(at)).toBe(true)
       await page.touchscreen.tap(at.x, at.y)
       await expect(sheet).toBeHidden()
       await page.waitForTimeout(1000)
-      // Ni el modo noche cambió, ni se salió de la cámara, ni se cambió de cámara.
+      // Night mode didn't change, the camera wasn't left, and the camera wasn't switched.
       await expect(night).toHaveAttribute('aria-pressed', 'false')
-      await expect(page.getByText(T['noche desactivado'])).toBeVisible()
-      await expectRecording(page, 0)
-      await expect(button(page, T['volver'])).toBeVisible()
+      await expect(page.getByText(T['night off'])).toBeVisible()
+      await expectStreaming(page, 0)
+      await expect(button(page, T['back'])).toBeVisible()
       expect(await previewStreamId(page)).toBe(stream)
     }
   } finally {
@@ -1858,28 +1866,28 @@ test('con el QR de la cámara abierto, tocar fuera lo cierra sin pulsar lo de de
   }
 })
 
-test('el QR de la cámara se cierra solo al minuto y después la pantalla se atenúa', async ({ page }) => {
+test('the camera\'s QR closes by itself after a minute and then the screen dims', async ({ page }) => {
   test.setTimeout(QR_CLOSE_MS + DIM_AFTER_MS + 60_000)
   await page.goto('/app/')
-  await button(page, T['botón cámara']).click()
-  // La primera vez se abre solo.
+  await button(page, T['camera button']).click()
+  // The first time it opens by itself.
   await expect(qrSheet(page)).toBeVisible()
-  await expectRecording(page, 0)
+  await expectStreaming(page, 0)
   await expect(qrSheet(page)).toBeHidden({ timeout: QR_CLOSE_MS + 5000 })
-  // Abierto no se atenuaba; cerrado, vuelve a contar.
+  // While open it didn't dim; once closed, it counts again.
   await expect(page.locator('.dim')).toBeHidden()
   await expect(page.locator('.dim')).toBeVisible({ timeout: DIM_AFTER_MS + 5000 })
-  await expectRecording(page, 0)
+  await expectStreaming(page, 0)
 })
 
-test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async ({ browser }) => {
+test('the camera isn\'t cropped and fits on a narrow and a landscape phone', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {
     const page = await context.newPage()
-    await page.goto(`/app/#casa=${generateCode()}`)
-    await button(page, T['botón cámara']).click()
-    await expectRecording(page, 0)
-    // La vista previa tiene la proporción del vídeo de la cámara (a 2 % como mucho).
+    await page.goto(`/app/#house=${generateCode()}`)
+    await button(page, T['camera button']).click()
+    await expectStreaming(page, 0)
+    // The preview has the camera video's aspect ratio (within 2 %).
     const mismatch = () =>
       page.evaluate(() => {
         const video = document.querySelector('video')!
@@ -1888,13 +1896,13 @@ test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async (
       })
     await expect.poll(mismatch).toBeLessThan(0.02)
 
-    // Móvil estrecho: nada se desplaza de lado ni se corta, tampoco con los detalles o el QR abiertos.
+    // Narrow phone: nothing scrolls sideways or gets clipped, not even with the details or the QR open.
     expect(await noSideScrollOf(page)).toBe(true)
     expect(await clippedLabels(page)).toEqual([])
     await openTech(page)
     expect(await noSideScrollOf(page)).toBe(true)
     expect(await clippedLabels(page)).toEqual([])
-    // Lo que no cabe se desplaza dentro de #app; el documento no se desplaza nunca.
+    // What doesn't fit scrolls inside #app; the document never scrolls.
     const scrolls = () =>
       page.evaluate(() => {
         const app = document.getElementById('app')!
@@ -1902,26 +1910,26 @@ test('la cámara no se recorta y cabe en un móvil estrecho y apaisado', async (
         return { document: document.documentElement.scrollHeight > window.innerHeight, app: app.scrollTop > 0 }
       })
     expect(await scrolls()).toEqual({ document: false, app: true })
-    await button(page, T['botón qr']).click()
+    await button(page, T['qr button']).click()
     await expect(qrSheet(page)).toBeVisible()
     expect(await noSideScrollOf(page)).toBe(true)
     expect(await clippedLabels(page)).toEqual([])
-    // Con #app desplazado, la capa de la hoja cubre toda la pantalla.
+    // With #app scrolled, the sheet layer covers the whole screen.
     const layerBox = await page.locator('.sheet-layer:not([hidden])').evaluate((el) => {
       const r = el.getBoundingClientRect()
       return [r.x, r.y, r.width, r.height]
     })
     expect(layerBox).toEqual([0, 0, 320, 568])
-    await qrSheet(page).getByRole('button', { name: T['cerrar'], exact: true }).click()
+    await qrSheet(page).getByRole('button', { name: T['close'], exact: true }).click()
     await expect(qrSheet(page)).toBeHidden()
 
-    // Móvil apaisado: la vista previa se ve, sin desplazamiento lateral, y las acciones se alcanzan.
+    // Landscape phone: the preview shows, with no sideways scroll, and the actions are reachable.
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(page.locator('video')).toBeInViewport()
     expect(await noSideScrollOf(page)).toBe(true)
     expect(await clippedLabels(page)).toEqual([])
     expect(await mismatch()).toBeLessThan(0.02)
-    for (const name of [T['botón cambiar cámara'], T['botón noche'], T['botón qr']]) {
+    for (const name of [T['switch camera button'], T['night button'], T['qr button']]) {
       await button(page, name).scrollIntoViewIfNeeded()
       await expect(button(page, name)).toBeInViewport()
     }

@@ -1,8 +1,8 @@
-<title>Direcciones del monitor</title>
+<title>Monitor directions</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400..700&family=Fredoka:wght@400..700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Nunito:wght@400;600;700&display=swap">
 <style>
-/* Un solo móvil navegable en el centro; la dirección visual se cambia con pestañas y solo cambia tokens. */
+/* A single navigable phone in the middle; the visual direction is switched with tabs and only changes tokens. */
 :root {
   --bg: #f1f2f4; --fg: #15181d; --muted: #5a6370; --line: #d6dae1; --chip: #ffffff; --sel: #15181d; --sel-fg: #ffffff;
   --ui: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -38,7 +38,7 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 .common { margin: 0; padding-left: 1.1em; color: var(--muted); display: grid; gap: 4px; max-width: 60ch }
 .common b { color: var(--fg); font-weight: 600 }
 
-/* ——— El móvil. Sus colores son los de cada dirección, no los del tema de esta página. ——— */
+/* ——— The phone. Its colors are those of each direction, not those of this page’s theme. ——— */
 .phone {
   --p-bg: #16131d; --p-surface: #221d2b; --p-surface2: #2f2839; --p-fg: #f6eee2; --p-muted: #a9a0b3; --p-accent: #f4b56a; --p-accent-fg: #2b1a04;
   --p-ok: #9ad7ae; --p-alert: #d93a40; --r: 28px; --fd: 'Fraunces', Georgia, serif; --fb: 'Figtree', system-ui, sans-serif; --fm: 'Figtree', system-ui, sans-serif;
@@ -60,7 +60,7 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 .phone[data-screen="home"] .home, .phone[data-screen="view"] .view, .phone[data-screen="cam"] .cam { opacity: 1; pointer-events: auto; transform: none }
 .phone:not([data-screen="home"]) .home { transform: scale(.93) }
 
-/* Inicio */
+/* Home */
 .home { justify-content: center; gap: 16px }
 .home > * { opacity: 0; transform: translateY(16px); transition: opacity .4s var(--ease), transform .6s var(--spring) }
 .phone[data-screen="home"] .home > * { opacity: 1; transform: none; transition-delay: calc(var(--i) * 70ms + 80ms) }
@@ -84,7 +84,7 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 .foot button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 2px }
 .foot svg { width: 18px; height: 18px }
 
-/* Vídeo (simulado) */
+/* Video (simulated) */
 .feed-wrap { position: relative; flex: 1; min-height: 0; border-radius: var(--r);
   box-shadow: 0 0 calc(18px + var(--lvl) * 70px) calc(var(--lvl) * 12px) color-mix(in srgb, var(--p-accent) calc(18% + var(--lvl) * 50%), transparent); transition: box-shadow .18s linear }
 .feed { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: #0c0d11 }
@@ -103,7 +103,7 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--p-ok); animation: pulse 1.8s ease-in-out infinite }
 .dot.rec { background: #ff4d4f }
 
-/* Bandeja de controles */
+/* Control tray */
 .tray { display: grid; gap: 14px; padding: 16px; border-radius: var(--r); background: var(--p-surface) }
 .sound { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px }
 .sound .cap { font-size: .8rem; color: var(--p-muted) }
@@ -127,7 +127,7 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 .bright input { flex: 1; min-width: 0; accent-color: var(--p-accent); height: 28px }
 .route { font-family: var(--fm); font-size: .72rem; color: var(--p-muted); margin: 0 }
 
-/* Dirección B: vídeo a sangre y controles flotando */
+/* Direction B: full-bleed video and floating controls */
 .phone[data-dir="b"] .view, .phone[data-dir="b"] .cam { padding: 0 }
 .phone[data-dir="b"] .feed-wrap { position: absolute; inset: 0; border-radius: 0; box-shadow: none }
 .phone[data-dir="b"] .top { top: 54px }
@@ -136,13 +136,13 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 .phone[data-dir="b"] .sim { bottom: auto; top: 102px; left: auto; right: 14px }
 .phone[data-dir="b"] .pill { font-size: .72rem; padding: 0 10px; gap: 6px }
 
-/* Cámara */
+/* Camera */
 .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
 .act { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; min-width: 0; border-radius: calc(var(--r) * .7); background: var(--p-surface2) !important; font-size: .78rem; font-weight: 600; transition: transform .2s var(--ease), background .3s, color .3s }
 .act[aria-pressed="true"] { background: var(--p-accent) !important; color: var(--p-accent-fg) }
 .hint { margin: 0; font-size: .8rem; color: var(--p-muted); text-align: center }
 
-/* Sin señal */
+/* No signal */
 .alert { position: absolute; inset: 0; z-index: 3; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 28px; text-align: center; background: var(--p-alert); color: #fff;
   clip-path: circle(0% at 50% 38%); transition: clip-path .7s var(--ease); pointer-events: none }
 .phone[data-state="lost"] .alert { clip-path: circle(150% at 50% 38%); pointer-events: auto }
@@ -154,7 +154,7 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 .alert p { margin: 0; opacity: .9 }
 .cta { margin-top: 16px; display: inline-flex; align-items: center; gap: 8px; padding: 15px 24px; border-radius: 999px; background: #fff !important; color: var(--p-alert) !important; font-weight: 700; transition: transform .2s var(--ease) }
 
-/* Hoja del QR */
+/* QR sheet */
 .scrim { position: absolute; inset: 0; z-index: 4; background: #000a; opacity: 0; pointer-events: none; transition: opacity .3s }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; justify-items: center; gap: 12px; padding: 12px 22px 30px; border-radius: 30px 30px 0 0; background: var(--p-surface); text-align: center;
   transform: translateY(105%); transition: transform .6s var(--spring) }
@@ -189,77 +189,77 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
 
 <main class="page">
   <header>
-    <h1>Tres direcciones para el monitor</h1>
-    <p class="lede">El móvil de abajo se puede tocar: entra en «Ver» o «Cámara», enciende el modo noche, abre el QR. Cambia de dirección para ver la misma app con otro carácter. El vídeo y el sonido están simulados.</p>
+    <h1>Three directions for the monitor</h1>
+    <p class="lede">The phone below can be tapped: go into “Viewer” or “Camera”, turn on night mode, open the QR code. Switch direction to see the same app with a different character. Video and sound are simulated.</p>
   </header>
 
   <div class="layout">
     <div class="dirbox">
-        <p class="label">Dirección</p>
-        <div class="dirs" role="tablist" aria-label="Dirección visual">
-          <button class="dir" role="tab" data-dir="a" aria-selected="true"><b><i>A · </i>Lamparilla</b><span>Cálida y tranquila. Noche con luz ámbar; el vídeo respira con un halo según el sonido.</span></button>
-          <button class="dir" role="tab" data-dir="b" aria-selected="false"><b><i>B · </i>Instrumento</b><span>Sobria y precisa. Vídeo a pantalla completa y controles flotando, como la app de cámara.</span></button>
-          <button class="dir" role="tab" data-dir="c" aria-selected="false"><b><i>C · </i>Luna</b><span>Amable, con personaje. Una luna que duerme en silencio y abre los ojos cuando hay ruido.</span></button>
+        <p class="label">Direction</p>
+        <div class="dirs" role="tablist" aria-label="Visual direction">
+          <button class="dir" role="tab" data-dir="a" aria-selected="true"><b><i>A · </i>Night-light</b><span>Warm and calm. Night with an amber light; the video breathes with a halo that follows the sound.</span></button>
+          <button class="dir" role="tab" data-dir="b" aria-selected="false"><b><i>B · </i>Instrument</b><span>Sober and precise. Full-screen video and floating controls, like the camera app.</span></button>
+          <button class="dir" role="tab" data-dir="c" aria-selected="false"><b><i>C · </i>Moon</b><span>Friendly, with a character. A moon that sleeps in silence and opens its eyes when there is noise.</span></button>
         </div>
         <p class="dirnote" id="dirnote"></p>
     </div>
     <div class="stage">
       <div class="phone" id="phone" data-dir="a" data-screen="home" data-state="calm" data-sheet="" data-noise="0">
 
-        <section class="scr home" aria-label="Inicio">
-          <div class="brand" style="--i:0"><div class="mark"></div><h2>Monitor de bebé</h2><p>Solo en tu wifi. Nada sale de casa.</p></div>
-          <button class="mode primary" style="--i:1" data-go="view"><span class="ic"><svg><use href="#i-eye"/></svg></span><span><b>Ver</b><small>Mira y escucha desde este móvil</small></span><svg><use href="#i-chev"/></svg></button>
-          <button class="mode" style="--i:2" data-go="cam"><span class="ic"><svg><use href="#i-cam"/></svg></span><span><b>Cámara</b><small>Este móvil se queda con el bebé</small></span><svg><use href="#i-chev"/></svg></button>
-          <div class="foot" style="--i:3"><button data-sheet="qr"><svg><use href="#i-plus"/></svg>Añadir otro móvil</button><button>Desvincular</button></div>
+        <section class="scr home" aria-label="Home">
+          <div class="brand" style="--i:0"><div class="mark"></div><h2>Baby monitor</h2><p>Only on your Wi-Fi. Nothing leaves home.</p></div>
+          <button class="mode primary" style="--i:1" data-go="view"><span class="ic"><svg><use href="#i-eye"/></svg></span><span><b>Viewer</b><small>Watch and listen from this phone</small></span><svg><use href="#i-chev"/></svg></button>
+          <button class="mode" style="--i:2" data-go="cam"><span class="ic"><svg><use href="#i-cam"/></svg></span><span><b>Camera</b><small>This phone stays with the baby</small></span><svg><use href="#i-chev"/></svg></button>
+          <div class="foot" style="--i:3"><button data-sheet="qr"><svg><use href="#i-plus"/></svg>Add another phone</button><button>Unpair</button></div>
         </section>
 
-        <section class="scr view" aria-label="Ver">
+        <section class="scr view" aria-label="Viewer">
           <div class="feed-wrap"><div class="feed" id="feedV">
             <div class="scene"><div class="cot"></div><div class="baby"></div></div>
-            <span class="sim">Imagen simulada</span>
-            <div class="top"><button class="round" data-go="home" aria-label="Volver"><svg><use href="#i-back"/></svg></button><span class="pill"><i class="dot"></i>En directo</span><span class="pill lan"><svg><use href="#i-shield"/></svg>Solo red local</span></div>
+            <span class="sim">Simulated image</span>
+            <div class="top"><button class="round" data-go="home" aria-label="Back"><svg><use href="#i-back"/></svg></button><span class="pill"><i class="dot"></i>Live</span><span class="pill lan"><svg><use href="#i-shield"/></svg>Local network only</span></div>
           </div></div>
           <div class="tray">
             <div class="sound">
-              <span class="cap">Sonido</span>
+              <span class="cap">Sound</span>
               <span class="moon" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#ffd66b"/><circle cx="14" cy="13" r="3" fill="#f2c24f"/><circle cx="31" cy="30" r="4" fill="#f2c24f"/><g class="shut" fill="none" stroke="#3b2a00" stroke-width="2" stroke-linecap="round"><path d="M12 22q3 3 6 0M26 22q3 3 6 0M19 29q3 2 6 0"/></g><g class="open" fill="#3b2a00"><circle cx="15" cy="21" r="2.600"/><circle cx="29" cy="21" r="2.600"/><ellipse cx="22" cy="30" rx="3" ry="3.600"/></g></svg></span>
-              <div class="bars" id="bars" role="meter" aria-label="Nivel de ruido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+              <div class="bars" id="bars" role="meter" aria-label="Noise level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
               <span class="read" id="read">4 %</span>
             </div>
             <div class="row">
-              <button class="switch" id="nightV" aria-pressed="false"><span class="knob"><svg><use href="#i-moon"/></svg></span>Modo noche</button>
-              <label class="bright"><svg><use href="#i-sun"/></svg><input id="bri" type="range" min="100" max="300" value="150" aria-label="Brillo"></label>
+              <button class="switch" id="nightV" aria-pressed="false"><span class="knob"><svg><use href="#i-moon"/></svg></span>Night mode</button>
+              <label class="bright"><svg><use href="#i-sun"/></svg><input id="bri" type="range" min="100" max="300" value="150" aria-label="Brightness"></label>
             </div>
             <p class="route">192.168.1.23 → 192.168.1.40 · sin salir de la wifi</p>
           </div>
           <div class="alert" role="alert">
             <div class="ring"><svg><use href="#i-nosignal"/></svg></div>
-            <h3>Sin señal</h3><p>La cámara no responde</p>
-            <button class="cta" data-state="calm"><svg><use href="#i-belloff"/></svg>Silenciar alarma</button>
+            <h3>No signal</h3><p>The camera isn’t responding</p>
+            <button class="cta" data-state="calm"><svg><use href="#i-belloff"/></svg>Silence alarm</button>
           </div>
         </section>
 
-        <section class="scr cam" aria-label="Cámara">
+        <section class="scr cam" aria-label="Camera">
           <div class="feed-wrap"><div class="feed" id="feedC">
             <div class="scene"><div class="cot"></div><div class="baby"></div></div>
-            <span class="sim">Imagen simulada</span>
-            <div class="top"><button class="round" data-go="home" aria-label="Volver"><svg><use href="#i-back"/></svg></button><span class="pill"><i class="dot rec"></i>Grabando</span><span class="pill"><svg><use href="#i-eye"/></svg>2 viendo</span></div>
+            <span class="sim">Simulated image</span>
+            <div class="top"><button class="round" data-go="home" aria-label="Back"><svg><use href="#i-back"/></svg></button><span class="pill"><i class="dot rec"></i>Recording</span><span class="pill"><svg><use href="#i-eye"/></svg>2 watching</span></div>
           </div></div>
           <div class="tray">
             <div class="acts">
-              <button class="act"><svg><use href="#i-flip"/></svg>Girar</button>
-              <button class="act" id="nightC" aria-pressed="false"><svg><use href="#i-moon"/></svg>Noche</button>
-              <button class="act" data-sheet="qr"><svg><use href="#i-qr"/></svg>Añadir</button>
+              <button class="act"><svg><use href="#i-flip"/></svg>Flip</button>
+              <button class="act" id="nightC" aria-pressed="false"><svg><use href="#i-moon"/></svg>Night</button>
+              <button class="act" data-sheet="qr"><svg><use href="#i-qr"/></svg>Add</button>
             </div>
-            <p class="hint">La pantalla se oscurece sola en 10 s y sigue grabando.</p>
+            <p class="hint">The screen dims by itself after 10 s and keeps recording.</p>
           </div>
         </section>
 
         <div class="scrim" data-sheet=""></div>
-        <div class="sheet" role="dialog" aria-label="Añadir otro móvil">
-          <span class="grab"></span><h3>Añade otro móvil</h3><p>Escanéalo con la cámara del otro iPhone.</p>
+        <div class="sheet" role="dialog" aria-label="Add another phone">
+          <span class="grab"></span><h3>Add another phone</h3><p>Scan it with the other iPhone’s camera.</p>
           <canvas id="qr" width="29" height="29"></canvas>
-          <button class="switch" data-sheet="">Cerrar</button>
+          <button class="switch" data-sheet="">Close</button>
         </div>
       </div>
     </div>
@@ -267,19 +267,19 @@ h1 { font-size: 1.6rem; line-height: 1.15; margin: 0; letter-spacing: -.01em; te
     <div class="side">
       </div>
       <div>
-        <p class="label">Ir a un estado</p>
+        <p class="label">Go to a state</p>
         <div class="jump">
-          <button data-go="home">Inicio</button><button data-go="view">Ver</button><button id="noise" aria-pressed="false">Simular ruido</button>
-          <button id="lost">Sin señal</button><button data-go="cam">Cámara</button><button data-sheet="qr">QR</button>
+          <button data-go="home">Home</button><button data-go="view">Viewer</button><button id="noise" aria-pressed="false">Simulate noise</button>
+          <button id="lost">No signal</button><button data-go="cam">Camera</button><button data-sheet="qr">QR</button>
         </div>
       </div>
       <div>
-        <p class="label">Igual en las tres</p>
+        <p class="label">The same in all three</p>
         <ul class="common">
-          <li><b>Dos tarjetas grandes</b> en el inicio, con «Ver» primero: es lo que se abre cada noche.</li>
-          <li><b>El estado va sobre el vídeo</b>: «En directo», «Solo red local», «2 viendo».</li>
-          <li><b>El diagnóstico técnico sale de la vista</b> y queda detrás de un toque.</li>
-          <li><b>Movimiento con sentido</b>: las pantallas entran y salen, el QR sube como una hoja, la alerta se abre desde el centro.</li>
+          <li><b>Two large cards</b> on the home screen, with “Viewer” first: it is what gets opened every night.</li>
+          <li><b>The state sits over the video</b>: “Live”, “Local network only”, “2 watching”.</li>
+          <li><b>The technical diagnostics leave the view</b> and sit behind a tap.</li>
+          <li><b>Meaningful movement</b>: screens enter and leave, the QR code slides up as a sheet, the alert opens from the center.</li>
         </ul>
       </div>
     </div>
@@ -309,7 +309,7 @@ document.addEventListener('click', (e) => {
 $('#lost').onclick = () => { phone.dataset.screen = 'view'; phone.dataset.sheet = ''; phone.dataset.state = phone.dataset.state === 'lost' ? 'calm' : 'lost'; };
 $('#noise').onclick = (e) => { noisy = !noisy; e.currentTarget.setAttribute('aria-pressed', String(noisy)); if (phone.dataset.screen !== 'view') go('view'); };
 
-// El modo noche es de la cámara: los dos botones enseñan el mismo estado.
+// Night mode belongs to the camera: both buttons show the same state.
 const setNight = (on) => {
   for (const id of ['#nightV', '#nightC']) $(id).setAttribute('aria-pressed', String(on));
   for (const id of ['#feedV', '#feedC']) $(id).classList.toggle('night', on);
@@ -319,7 +319,7 @@ const bri = $('#bri');
 const applyBri = () => { $('#feedV').style.filter = `brightness(${bri.value / 150})`; };
 bri.addEventListener('input', applyBri);
 
-// Sonido simulado: historial corto que se desplaza, y el nivel actual como variable CSS.
+// Simulated sound: a short scrolling history, and the current level as a CSS variable.
 const bars = $('#bars'), read = $('#read'), N = 26, hist = new Array(N).fill(0.05);
 for (let i = 0; i < N; i++) bars.append(document.createElement('i'));
 setInterval(() => {
@@ -333,7 +333,7 @@ setInterval(() => {
   read.textContent = pct + ' %'; bars.setAttribute('aria-valuenow', String(pct));
 }, 130);
 
-// QR de adorno (no codifica nada).
+// Decorative QR code (encodes nothing).
 (() => {
   const c = $('#qr'), g = c.getContext('2d'), n = 29; let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

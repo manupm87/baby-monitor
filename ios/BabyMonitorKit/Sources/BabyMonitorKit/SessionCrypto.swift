@@ -1,12 +1,12 @@
 import CryptoKit
 import Foundation
 
-/// Cifrado del canal de control: AES-256-GCM, una clave por sentido.
+/// Control channel encryption: AES-256-GCM, one key per direction.
 ///
-/// Las claves salen de `HKDF-SHA256(clave de casa, sal = aleatorio del espectador ‖ aleatorio de la cámara)`,
-/// con `info` distinto para cada sentido. El nonce de 12 bytes es un contador (4 bytes a cero y 8 en
-/// big-endian) que empieza en 0 en cada sentido: con claves nuevas en cada conexión no se repite nunca.
-/// Un mensaje de otra conexión, de otro sentido, repetido o fuera de orden no descifra.
+/// The keys come from `HKDF-SHA256(house key, salt = viewer nonce ‖ camera nonce)`, with a different
+/// `info` for each direction. The 12-byte nonce is a counter (4 zero bytes and 8 big-endian bytes)
+/// that starts at 0 in each direction: with fresh keys on every connection it never repeats.
+/// A message from another connection, from the other direction, replayed or out of order won't decrypt.
 struct SessionCrypto {
     static let tagSize = 16
 
@@ -23,8 +23,8 @@ struct SessionCrypto {
                 inputKeyMaterial: house.symmetricKey, salt: salt, info: Data(info.utf8), outputByteCount: 32
             )
         }
-        let cameraToViewer = derive("bm1 camara-espectador")
-        let viewerToCamera = derive("bm1 espectador-camara")
+        let cameraToViewer = derive("bm1 camera-to-viewer")
+        let viewerToCamera = derive("bm1 viewer-to-camera")
         sendKey = role == .camera ? cameraToViewer : viewerToCamera
         receiveKey = role == .camera ? viewerToCamera : cameraToViewer
     }
@@ -55,7 +55,7 @@ struct SessionCrypto {
     }
 }
 
-/// Mensajes en el cable: 4 bytes de longitud en big-endian y después el mensaje cifrado.
+/// Messages on the wire: a 4-byte big-endian length, then the encrypted message.
 enum FrameCodec {
     static let maxFrameSize = 1 << 20
 
@@ -71,7 +71,7 @@ struct FrameDecoder {
 
     private var buffer = Data()
 
-    /// Añade bytes recibidos y devuelve los mensajes completos.
+    /// Appends received bytes and returns the complete messages.
     mutating func push(_ data: Data) throws -> [Data] {
         buffer.append(data)
         var frames: [Data] = []

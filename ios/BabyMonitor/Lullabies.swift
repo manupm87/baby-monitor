@@ -2,12 +2,12 @@ import AVFoundation
 import BabyMonitorKit
 import os
 
-/// Lo que suena en el móvil de la cámara, pedido desde un espectador (o parado en la cámara).
-/// En bucle, y se para solo a los 30 min bajando poco a poco.
+/// What plays on the camera phone, requested from a viewer (or stopped on the camera).
+/// It loops, and stops on its own after 30 min, fading out gradually.
 @Observable @MainActor
 final class LullabyPlayer {
     private(set) var playing: Lullaby?
-    /// Ha empezado o ha parado algo (para contárselo a los espectadores).
+    /// Something started or stopped (so the viewers can be told).
     @ObservationIgnored var onChange: (() -> Void)?
 
     static let duration: TimeInterval = 30 * 60
@@ -23,14 +23,14 @@ final class LullabyPlayer {
         playing = lullaby
         onChange?()
         guard let lullaby else { return }
-        Self.log.info("Nana: \(lullaby.rawValue, privacy: .public)")
+        Self.log.info("Lullaby: \(lullaby.rawValue, privacy: .public)")
         Task {
             let clip = await LullabyClips.shared.clip(lullaby)
             guard playing == lullaby, player == nil else { return }
             RTC.activateCameraAudio()
             guard let player = try? AVAudioPlayer(data: clip, fileTypeHint: AVFileType.wav.rawValue) else { return stop() }
             player.numberOfLoops = -1
-            player.volume = lullaby == .ruido ? 0.5 : 0.7
+            player.volume = lullaby == .noise ? 0.5 : 0.7
             player.play()
             self.player = player
             timer = Task { [weak self] in
@@ -56,7 +56,7 @@ final class LullabyPlayer {
     }
 }
 
-/// Las nanas se generan una vez (caja de música) y se guardan en memoria.
+/// The lullabies are synthesized once (music box) and kept in memory.
 actor LullabyClips {
     static let shared = LullabyClips()
     private var cache: [Lullaby: Data] = [:]
@@ -71,14 +71,14 @@ actor LullabyClips {
     private static func render(_ lullaby: Lullaby) -> [Int16] {
         switch lullaby {
         case .brahms: MusicBox.render(Melodies.brahms, beat: 0.5)
-        case .estrellita: MusicBox.render(Melodies.twinkle, beat: 0.55)
-        case .luna: MusicBox.render(Melodies.moonlight, beat: 0.5)
-        case .ruido: SoftNoise.render(seconds: 12)
+        case .twinkle: MusicBox.render(Melodies.twinkle, beat: 0.55)
+        case .moonlight: MusicBox.render(Melodies.moonlight, beat: 0.5)
+        case .noise: SoftNoise.render(seconds: 12)
         }
     }
 }
 
-/// Melodías de dominio público, en notas ("C4" = do central) y pulsos (negra = 1).
+/// Public-domain melodies, as notes ("C4" = middle C) and beats (quarter note = 1).
 enum Melodies {
     /// Brahms, "Wiegenlied" (1868).
     static let brahms = """
@@ -88,14 +88,14 @@ enum Melodies {
     C5 2 A4 .5 F4 .5 G4 2 E4 .5 C4 .5 F4 1 E4 1 D4 1 C4 3 - 2
     """
 
-    /// "Ah! vous dirai-je, maman" (s. XVIII), la de "Estrellita, ¿dónde estás?".
+    /// "Ah! vous dirai-je, maman" (18th century), the tune of "Twinkle, Twinkle, Little Star".
     static let twinkle = """
     C4 1 C4 1 G4 1 G4 1 A4 1 A4 1 G4 2 F4 1 F4 1 E4 1 E4 1 D4 1 D4 1 C4 2 \
     G4 1 G4 1 F4 1 F4 1 E4 1 E4 1 D4 2 G4 1 G4 1 F4 1 F4 1 E4 1 E4 1 D4 2 \
     C4 1 C4 1 G4 1 G4 1 A4 1 A4 1 G4 2 F4 1 F4 1 E4 1 E4 1 D4 1 D4 1 C4 2 - 2
     """
 
-    /// "Au clair de la lune" (s. XVIII).
+    /// "Au clair de la lune" (18th century).
     static let moonlight = """
     C4 1 C4 1 C4 1 D4 1 E4 2 D4 2 C4 1 E4 1 D4 1 D4 1 C4 4 \
     C4 1 C4 1 C4 1 D4 1 E4 2 D4 2 C4 1 E4 1 D4 1 D4 1 C4 4 \
@@ -104,9 +104,9 @@ enum Melodies {
     """
 }
 
-/// Sonido de caja de música: cada nota es un golpe con unos pocos armónicos que se apagan solos.
-/// Se toca una octava por encima de lo escrito. La cola del final se suma al principio, para que el
-/// bucle no se note.
+/// Music-box sound: each note is a strike with a few harmonics that die away on their own.
+/// It plays an octave above what's written. The tail at the end is added to the beginning so the
+/// loop isn't noticeable.
 enum MusicBox {
     static func render(_ melody: String, beat: TimeInterval) -> [Int16] {
         let rate = Double(AudioClips.rate)
@@ -144,7 +144,7 @@ enum MusicBox {
         }
     }
 
-    /// "C4" → 60. "-" es un silencio.
+    /// "C4" → 60. "-" is a rest.
     private static func midi(_ name: String) -> Int? {
         let steps: [Character: Int] = ["C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11]
         guard let letter = name.first, let step = steps[letter], let octave = Int(name.dropFirst()) else { return nil }
@@ -152,8 +152,8 @@ enum MusicBox {
     }
 }
 
-/// Ruido suave: ruido blanco pasado por un filtro grave (más parecido a la lluvia o un ventilador),
-/// con un poco del blanco por encima. El final se funde con el principio para que el bucle no se note.
+/// Soft noise: white noise through a low-pass filter (closer to rain or a fan), with a little of
+/// the plain white noise on top. The end crossfades into the beginning so the loop isn't noticeable.
 enum SoftNoise {
     static func render(seconds: Double) -> [Int16] {
         let rate = Double(AudioClips.rate)

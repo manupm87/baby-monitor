@@ -6,8 +6,8 @@ const sdp = (...lines: string[]) => ['v=0', 'm=audio 9 UDP/TLS/RTP/SAVPF 111', .
 
 type Desc = { type: RTCSdpType; sdp: string } | null
 
-// Una RTCPeerConnection falsa escrita a mano, con los miembros que usa Trystero como accesores
-// del prototipo (igual que en el navegador).
+// A hand-written fake RTCPeerConnection, with the members Trystero uses as prototype accessors
+// (as in the browser).
 class FakePC extends EventTarget {
   config: RTCConfiguration | undefined
   added: unknown[] = []
@@ -25,7 +25,7 @@ class FakePC extends EventTarget {
   constructor(config?: RTCConfiguration) {
     super()
     this.config = config
-    // Como el atributo nativo: el manejador `onicecandidate` recibe los eventos que se despachan.
+    // Like the native attribute: the `onicecandidate` handler receives the dispatched events.
     EventTarget.prototype.addEventListener.call(this, 'icecandidate', (e) => this.iceHandler?.call(this, e))
   }
   get localDescription() {
@@ -59,7 +59,7 @@ class FakePC extends EventTarget {
     this.closed++
     this.state = 'closed'
   }
-  // Pruebas: el navegador encuentra un candidato local (null = fin de candidatos).
+  // Tests: the browser finds a local candidate (null = end of candidates).
   fireIce(candidate: string | null) {
     const event = Object.assign(new Event('icecandidate'), { candidate: candidate === null ? null : { candidate } })
     this.dispatchEvent(event)
@@ -77,13 +77,13 @@ const make = (config?: RTCConfiguration) => {
 }
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
-test('fuerza iceServers vacío, venga lo que venga', () => {
+test('forces empty iceServers, whatever is passed', () => {
   const pc = make({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], bundlePolicy: 'max-bundle' })
   expect(pc.config).toEqual({ iceServers: [], bundlePolicy: 'max-bundle' })
   expect(make().config).toEqual({ iceServers: [] })
 })
 
-test('la descripción local se lee filtrada, con su tipo', () => {
+test('the local description reads filtered, with its type', () => {
   const pc = make()
   const raw = sdp(cand('192.168.1.20'), cand('2a02:1234::1'), cand('83.40.1.2', 'srflx'), 'fingerprint:sha-256 AA')
   const clean = sdp(cand('192.168.1.20'), 'fingerprint:sha-256 AA')
@@ -99,7 +99,7 @@ test('la descripción local se lee filtrada, con su tipo', () => {
   expect(pc.pendingLocalDescription?.sdp).toBe(clean)
 })
 
-test('onicecandidate solo recibe candidatos de la red local, y el fin de candidatos', () => {
+test('onicecandidate only receives local network candidates, and the end of candidates', () => {
   const pc = make()
   const got: (string | null)[] = []
   const handler = (e: Event) => void got.push((e as RTCPeerConnectionIceEvent).candidate?.candidate ?? null)
@@ -116,7 +116,7 @@ test('onicecandidate solo recibe candidatos de la red local, y el fin de candida
   expect(got).toHaveLength(3)
 })
 
-test('addEventListener("icecandidate") también filtra, y removeEventListener lo quita', () => {
+test('addEventListener("icecandidate") filters too, and removeEventListener removes it', () => {
   const pc = make()
   const got: (string | null)[] = []
   const fn = (e: Event) => got.push((e as RTCPeerConnectionIceEvent).candidate?.candidate ?? null)
@@ -133,7 +133,7 @@ test('addEventListener("icecandidate") también filtra, y removeEventListener lo
   expect(got).toHaveLength(4)
 })
 
-test('los demás eventos llegan sin tocar', () => {
+test('other events pass through untouched', () => {
   const pc = make()
   let n = 0
   const fn = () => n++
@@ -144,7 +144,7 @@ test('los demás eventos llegan sin tocar', () => {
   expect(n).toBe(1)
 })
 
-test('addIceCandidate no añade candidatos de fuera de la red local', async () => {
+test('addIceCandidate does not add candidates from outside the local network', async () => {
   const pc = make()
   await pc.addIceCandidate({ candidate: cand('2a02:1234::1'), sdpMid: '0' })
   await pc.addIceCandidate({ candidate: cand('192.168.1.20', 'srflx'), sdpMid: '0' })
@@ -152,12 +152,12 @@ test('addIceCandidate no añade candidatos de fuera de la red local', async () =
   expect(pc.added).toEqual([])
   const lan = { candidate: cand('192.168.1.20'), sdpMid: '0' }
   await pc.addIceCandidate(lan)
-  await pc.addIceCandidate({ candidate: '', sdpMid: '0' }) // fin de candidatos: sin dirección
+  await pc.addIceCandidate({ candidate: '', sdpMid: '0' }) // end of candidates: no address
   await pc.addIceCandidate()
   expect(pc.added).toEqual([lan, { candidate: '', sdpMid: '0' }, undefined])
 })
 
-test('setRemoteDescription filtra el SDP antes de aplicarlo', async () => {
+test('setRemoteDescription filters the SDP before applying it', async () => {
   const pc = make()
   await pc.setRemoteDescription({ type: 'offer', sdp: sdp(cand('10.0.0.2'), cand('2a02:1234::1'), 'ice-ufrag:x') })
   expect(pc.remote).toEqual([{ type: 'offer', sdp: sdp(cand('10.0.0.2'), 'ice-ufrag:x') }])
@@ -172,7 +172,7 @@ const statsFor = (local: Record<string, unknown>, remote: Record<string, unknown
   { id: 'R', type: 'remote-candidate', ...remote },
 ]
 
-test('conectada por una ruta con una dirección pública visible: se cierra', async () => {
+test('connected through a route with a visible public address: it closes', async () => {
   const pc = make()
   let changes = 0
   pc.addEventListener('connectionstatechange', () => changes++)
@@ -180,11 +180,11 @@ test('conectada por una ruta con una dirección pública visible: se cierra', as
   pc.connect()
   await flush()
   expect(pc.closed).toBe(1)
-  // Se avisa para que quien la usa (Trystero) vea que está cerrada.
+  // An event is fired so its user (Trystero) sees it is closed.
   expect(changes).toBe(2)
 })
 
-test('conectada por la red local, o con las direcciones ocultas: sigue abierta', async () => {
+test('connected over the local network, or with hidden addresses: stays open', async () => {
   const lan = make()
   lan.stats = statsFor({ candidateType: 'host', address: '192.168.1.20' }, { candidateType: 'prflx', address: '192.168.1.30' })
   lan.connect()
@@ -200,7 +200,7 @@ test('conectada por la red local, o con las direcciones ocultas: sigue abierta',
   expect([lan.closed, hidden.closed, nothing.closed, noPair.closed]).toEqual([0, 0, 0, 0])
 })
 
-test('getStats que falla no cierra ni lanza', async () => {
+test('a failing getStats neither closes nor throws', async () => {
   const pc = make()
   pc.getStats = async () => {
     throw new Error('closed')
@@ -210,7 +210,7 @@ test('getStats que falla no cierra ni lanza', async () => {
   expect(pc.closed).toBe(0)
 })
 
-// N2: "local" se juzga por la dirección del otro lado; una /64 compartida es el mismo enlace.
+// N2: "local" is judged by the other side's address; a shared /64 is the same link.
 const G1 = '2a02:1234:5678:9abc::1'
 const connectWith = async (local: Record<string, unknown>, remote: Record<string, unknown>) => {
   const pc = make()
@@ -220,24 +220,24 @@ const connectWith = async (local: Record<string, unknown>, remote: Record<string
   return pc.closed
 }
 
-test('IPv6 global propia con un ".local" al otro lado (casa con IPv6): no se cierra', async () => {
+test('own global IPv6 with a ".local" on the other side (IPv6 home): does not close', async () => {
   expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'host', address: 'abc.local' })).toBe(0)
   expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'prflx', address: '' })).toBe(0)
 })
 
-test('IPv6 global en los dos lados, en la misma /64: no se cierra', async () => {
+test('global IPv6 on both sides, in the same /64: does not close', async () => {
   expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'prflx', address: '2a02:1234:5678:9abc::77' })).toBe(0)
 })
 
-test('IPv6 global en los dos lados, en otra /64: se cierra', async () => {
+test('global IPv6 on both sides, in another /64: closes', async () => {
   expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'prflx', address: '2a02:1234:5678:9abd::77' })).toBe(1)
 })
 
-test('IPv4 pública al otro lado: se cierra; IPv4 privada al otro lado con IPv6 global propia: no', async () => {
+test('public IPv4 on the other side: closes; private IPv4 on the other side with own global IPv6: does not', async () => {
   expect(await connectWith({ candidateType: 'host', address: '192.168.1.20' }, { candidateType: 'prflx', address: '83.40.1.2' })).toBe(1)
   expect(await connectWith({ candidateType: 'host', address: G1 }, { candidateType: 'host', address: '192.168.1.30' })).toBe(0)
 })
 
-test('la dirección local sola nunca cierra', async () => {
+test('the local address alone never closes it', async () => {
   expect(await connectWith({ candidateType: 'host', address: '83.40.1.2' }, { candidateType: 'host' })).toBe(0)
 })

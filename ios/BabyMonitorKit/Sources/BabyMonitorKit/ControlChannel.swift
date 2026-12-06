@@ -2,18 +2,18 @@ import Foundation
 import Network
 
 public enum ChannelError: Error, Equatable, Sendable {
-    /// El otro lado no habla este protocolo (otro programa, u otra versión del preámbulo).
+    /// The other side doesn't speak this protocol (another program, or another preamble version).
     case protocolMismatch
-    /// Un mensaje no descifra: el otro tiene otra clave de casa.
+    /// A message doesn't decrypt: the other side has a different house key.
     case badKey
-    /// En 10 s no llegó ningún mensaje válido.
+    /// No valid message arrived within 10 s.
     case handshakeTimeout
     case frameTooLarge
     case network(String)
 }
 
 extension NWParameters {
-    /// TCP sin retrasos, con keepalive, y nunca por datos móviles.
+    /// TCP without delays, with keepalive, and never over cellular data.
     public static var babyMonitor: NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
@@ -29,11 +29,11 @@ extension NWParameters {
     }
 }
 
-/// Canal de control cifrado entre una cámara y un espectador, sobre una conexión TCP de la wifi.
+/// Encrypted control channel between a camera and a viewer, over a TCP connection on the Wi-Fi.
 ///
-/// Al conectar, cada lado envía `BMN1` y 16 bytes aleatorios; después, mensajes cifrados con
-/// `SessionCrypto`. Los mensajes enviados antes de tener el preámbulo del otro esperan en cola.
-/// Las llamadas a `onReady`, `onMessage` y `onClose` llegan por `callbackQueue`; `onClose` una sola vez.
+/// On connecting, each side sends `BMN1` and 16 random bytes; after that, messages encrypted with
+/// `SessionCrypto`. Messages sent before the other side's preamble arrives wait in a queue.
+/// Calls to `onReady`, `onMessage` and `onClose` arrive on `callbackQueue`; `onClose` only once.
 public final class ControlChannel: @unchecked Sendable {
     public static let magic = Data("BMN1".utf8)
     public static let nonceSize = 16
@@ -50,7 +50,7 @@ public final class ControlChannel: @unchecked Sendable {
     private let callbackQueue: DispatchQueue
     private let myNonce: Data
 
-    // Todo lo de abajo solo se toca en `queue`.
+    // Everything below is only touched on `queue`.
     private var crypto: SessionCrypto?
     private var preamble = Data()
     private var decoder = FrameDecoder()
@@ -78,7 +78,7 @@ public final class ControlChannel: @unchecked Sendable {
                   callbackQueue: callbackQueue)
     }
 
-    /// Dirección del otro lado, si la conexión la conoce (para el diagnóstico de red).
+    /// Address of the other side, if the connection knows it (for network diagnostics).
     public var remoteHost: String? {
         guard case let .hostPort(host, _)? = connection.currentPath?.remoteEndpoint else { return nil }
         switch host {
@@ -106,8 +106,8 @@ public final class ControlChannel: @unchecked Sendable {
         }
     }
 
-    /// Cierra el canal. Con `sayingBye`, antes envía `adios` (si el canal ya estaba listo); desde ese
-    /// momento no sale ni entra nada más, y como mucho 1 s después se corta aunque el envío no acabe.
+    /// Closes the channel. With `sayingBye`, it first sends `bye` (if the channel was already ready); from
+    /// then on nothing else goes out or comes in, and it's cut at most 1 s later even if the send hasn't finished.
     public func close(sayingBye: Bool = false) {
         queue.async { [self] in
             guard !closed, !closing else { return }
@@ -124,7 +124,7 @@ public final class ControlChannel: @unchecked Sendable {
         }
     }
 
-    // MARK: - En `queue`
+    // MARK: - On `queue`
 
     private func handle(_ state: NWConnection.State) {
         switch state {
@@ -134,7 +134,7 @@ public final class ControlChannel: @unchecked Sendable {
             })
             receive()
         case let .waiting(error), let .failed(error):
-            // `waiting` en una conexión saliente: no llega (cámara apagada, otra red). Se busca otra vez.
+            // `waiting` on an outgoing connection: it can't reach (camera off, another network). Search again.
             finish(.network("\(error)"))
         case .cancelled:
             finish(nil)
@@ -166,14 +166,14 @@ public final class ControlChannel: @unchecked Sendable {
         preamble.append(data)
         let needed = Self.magic.count + Self.nonceSize
         guard preamble.count >= needed else { return }
-        let bytes = Data(preamble)  // índices desde 0
+        let bytes = Data(preamble)  // indices from 0
         guard bytes.prefix(Self.magic.count) == Self.magic else {
             finish(.protocolMismatch)
             return
         }
         let theirs = bytes.subdata(in: Self.magic.count..<needed)
         guard theirs != myNonce else {
-            finish(.protocolMismatch)  // alguien nos devuelve nuestro propio saludo
+            finish(.protocolMismatch)  // someone is reflecting our own greeting back
             return
         }
         crypto = SessionCrypto(house: house, role: role, mine: myNonce, theirs: theirs)
@@ -204,7 +204,7 @@ public final class ControlChannel: @unchecked Sendable {
                 verified = true
                 timeout?.cancel()
             }
-            // Un mensaje auténtico que no se entiende es un fallo nuestro, no un ataque: se ignora.
+            // An authentic message we can't parse is our own bug, not an attack: ignore it.
             guard let message = try? Message.decode(plaintext) else { continue }
             if case .unknown = message { continue }
             callbackQueue.async { self.onMessage?(message) }

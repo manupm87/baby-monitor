@@ -4,8 +4,8 @@ import Foundation
 import Network
 import WebRTC
 
-/// Modo espectador: busca la cámara por Bonjour, conecta, recibe vídeo y sonido y vigila los latidos.
-/// Si algo se corta, vuelve a buscar sola sin que nadie toque nada.
+/// Viewer mode: finds the camera over Bonjour, connects, receives video and sound, and watches the
+/// heartbeats. If anything cuts out, it searches again on its own without anyone touching anything.
 @Observable @MainActor
 final class ViewerController {
     private(set) var status: SignalWatch.Status = .searching
@@ -15,34 +15,34 @@ final class ViewerController {
             pip.attach(videoTrack)
         }
     }
-    /// La cámara acepta voz: se le puede hablar.
+    /// The camera accepts voice: you can talk to it.
     private(set) var canTalk = false
     private(set) var talking = false
     let toast = Toast()
-    /// La ventana flotante con la imagen, al salir de la app.
+    /// The floating window with the picture, when leaving the app.
     let pip = ViewerPiP()
-    /// La Live Activity (pantalla de bloqueo y Dynamic Island).
+    /// The Live Activity (Lock Screen and Dynamic Island).
     private let activity = ViewerActivity()
-    /// La última nana pedida, para el botón de la Live Activity.
+    /// The last lullaby requested, for the Live Activity button.
     private var lastLullaby: Lullaby = .brahms
     private var lastSnapshotRequest: Date?
-    /// Cada cuánto se pide una foto pequeña a la cámara para la Live Activity.
+    /// How often a small snapshot is requested from the camera for the Live Activity.
     static let snapshotEvery: TimeInterval = 10
     let media: ViewerMedia
-    /// Por qué no encuentra la cámara, si tarda.
+    /// Why the camera can't be found, if it's taking a while.
     private(set) var searchProblem: String?
-    /// La otra parte tiene otra versión del protocolo.
+    /// The other side has a different protocol version.
     private(set) var versionMismatch = false
-    /// Se pidió el modo noche y a los 6 s la cámara no lo ha aplicado.
+    /// Night mode was requested and after 6 s the camera hasn't applied it.
     private(set) var nightUnsupported = false
     private var nightRequest: (on: Bool, at: Date)?
-    /// Suena la alarma (hay pérdida y no se ha silenciado este motivo).
+    /// The alarm is sounding (the signal is lost and this reason hasn't been silenced).
     private(set) var alarmSounding = false
     private var latch = AlarmLatch()
     private var currentLoss: SignalWatch.Loss?
     let audio = ViewerAudio()
     private let notifier = SignalNotifier()
-    /// Tu voz hacia la cámara: callada hasta que se mantiene pulsado "Hablar".
+    /// Your voice to the camera: muted until "Talk" is held down.
     private let voice: RTCAudioTrack
     static let nightAnswerTimeout: TimeInterval = 6
 
@@ -56,14 +56,14 @@ final class ViewerController {
     private var link: PeerLink?
     private var ticker: Timer?
     private var searchingSince: Date?
-    /// Cuándo se abrió el canal actual: si en 10 s no llega ningún latido, se corta y se busca otra vez.
+    /// When the current channel opened: if no heartbeat arrives within 10 s, it's closed and the search starts again.
     private var connectedAt: Date?
-    /// Candidatos que llegan antes que la oferta.
+    /// Candidates that arrive before the offer.
     private var earlyCandidates: [Candidate] = []
     private var running = false
 
     static let firstBeatTimeout: TimeInterval = 10
-    /// Con otra versión de la app en la cámara no tiene sentido reintentar cada segundo.
+    /// With a different app version on the camera there's no point retrying every second.
     static let mismatchRetry: TimeInterval = 15
 
     init(house: HouseKey, deviceID: String) {
@@ -72,34 +72,34 @@ final class ViewerController {
         finder = CameraFinder(house: house)
         media = ViewerMedia(toast: toast)
         let factory = RTC.viewerFactory
-        voice = factory.audioTrack(with: factory.audioSource(with: RTC.constraints), trackId: "voz0")
+        voice = factory.audioTrack(with: factory.audioSource(with: RTC.constraints), trackId: "voice0")
         voice.isEnabled = false
     }
 
-    /// Lo que suena en la cámara, según el último latido.
+    /// What's playing on the camera, according to the last heartbeat.
     var lullaby: Lullaby? {
         guard case let .live(beat) = status else { return nil }
         return beat.lullaby.flatMap(Lullaby.init)
     }
 
-    /// Pide a la cámara una nana, o que pare (`nil`). Lo que suena llega en el latido.
+    /// Asks the camera for a lullaby, or to stop (`nil`). What's playing arrives in the heartbeat.
     func playLullaby(_ lullaby: Lullaby?) {
         channel?.send(.lullaby(lullaby?.rawValue))
     }
 
-    /// Mantener pulsado: abre el micrófono hacia la cámara y calla al bebé en este móvil.
+    /// Press and hold: opens the microphone to the camera and mutes the baby on this phone.
     func talk(_ on: Bool) {
         guard on else { return stopTalking() }
         guard canTalk, !talking else { return }
         switch AVAudioApplication.shared.recordPermission {
         case .granted:
-            guard ViewerAudioDevice.shared.startTalking() else { return toast.show("No se puede abrir el micrófono") }
+            guard ViewerAudioDevice.shared.startTalking() else { return toast.show(String(localized: "Can’t open the microphone")) }
             voice.isEnabled = true
             talking = true
         case .undetermined:
             AVAudioApplication.requestRecordPermission { granted in
                 Task { @MainActor in
-                    self.toast.show(granted ? "Listo: mantén pulsado para hablar" : Self.micDenied)
+                    self.toast.show(granted ? String(localized: "All set: press and hold to talk") : Self.micDenied)
                 }
             }
         default:
@@ -107,7 +107,7 @@ final class ViewerController {
         }
     }
 
-    private static let micDenied = "Sin permiso de micrófono. Actívalo en Ajustes."
+    private static var micDenied: String { String(localized: "No microphone permission. Turn it on in Settings.") }
 
     private func stopTalking() {
         guard talking else { return }
@@ -139,9 +139,9 @@ final class ViewerController {
         finder.onProblem = { [weak self] problem in
             switch problem {
             case .localNetworkDenied:
-                self?.searchProblem = "Esta app no tiene permiso de red local. Actívalo en Ajustes › Privacidad › Red local."
+                self?.searchProblem = String(localized: "This app doesn’t have local network permission. Turn it on in Settings › Privacy & Security › Local Network.")
             case let .failed(error):
-                self?.searchProblem = "No se puede buscar en la wifi (\(error))."
+                self?.searchProblem = String(localized: "Can’t search the Wi-Fi network (\(error)).")
             }
         }
         search()
@@ -150,7 +150,7 @@ final class ViewerController {
         }
     }
 
-    /// Pide a la cámara encender o apagar el modo noche; lo aplicado llega en el latido.
+    /// Asks the camera to turn night mode on or off; what was applied arrives in the heartbeat.
     func requestNight(_ on: Bool) {
         nightRequest = (on, Date())
         nightUnsupported = false
@@ -176,7 +176,7 @@ final class ViewerController {
         currentLoss = nil
     }
 
-    /// Calla la alarma del motivo actual; otro motivo la vuelve a hacer sonar.
+    /// Silences the alarm for the current reason; a different reason sets it off again.
     func silenceAlarm() {
         latch.silence()
         refresh()
@@ -201,7 +201,7 @@ final class ViewerController {
         channel.onClose = { [weak self, weak channel] _ in
             guard let self, let channel, channel === self.channel else { return }
             teardown(sayingBye: false)
-            // Un momento antes de volver a buscar, para no dar vueltas si la cámara aún se está yendo.
+            // Wait a moment before searching again, so as not to spin if the camera is still going away.
             let delay = versionMismatch ? Self.mismatchRetry : 1
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.search() }
         }
@@ -260,7 +260,7 @@ final class ViewerController {
             nightRequest = nil
             nightUnsupported = request.on
         }
-        // Sin latidos: la conexión está muerta aunque TCP no lo sepa todavía. Se corta y se busca otra vez.
+        // No heartbeats: the connection is dead even if TCP doesn't know yet. Close it and search again.
         if case .lost(.noBeat) = status, channel != nil { channel?.close() }
         if case let .live(beat) = status, beat.video,
            Date().timeIntervalSince(lastSnapshotRequest ?? .distantPast) >= Self.snapshotEvery {
@@ -271,7 +271,7 @@ final class ViewerController {
             channel?.close()
         }
         if let since = searchingSince, Date().timeIntervalSince(since) > Self.searchHint, searchProblem == nil {
-            searchProblem = "No encuentro la cámara. Comprueba que está en modo cámara y que los dos estáis en la misma wifi (no la de invitados)."
+            searchProblem = String(localized: "Can’t find the camera. Check that it’s in camera mode and that both devices are on the same Wi-Fi (not the guest network).")
         }
     }
 
@@ -282,7 +282,7 @@ final class ViewerController {
         alarmSounding = latch.update(loss)
         if let loss, loss != currentLoss, alarmSounding { notifier.lost(Self.text(for: loss)) }
         currentLoss = loss
-        pip.setNotice(loss.map { _ in "Sin señal" })
+        pip.setNotice(loss.map { _ in String(localized: "No signal") })
         if let lullaby { lastLullaby = lullaby }
         let signal: ViewerActivity.State.Signal = switch status {
         case .searching: .searching
@@ -290,17 +290,17 @@ final class ViewerController {
         case .lost: .lost
         }
         let night = if case let .live(beat) = status { beat.night } else { false }
-        activity.update(signal: signal, night: night, lullaby: lullaby?.title)
+        activity.update(signal: signal, night: night, lullaby: lullaby?.localizedTitle)
         audio.alarm(alarmSounding)
         if case .live = status { notifier.update(live: true) } else { notifier.update(live: false) }
     }
 
     static func text(for loss: SignalWatch.Loss) -> String {
         switch loss {
-        case .noBeat: "No llegan noticias de la cámara."
-        case let .cameraStopped(reason): reason.map { "La cámara ha dejado de emitir: \($0)" } ?? "La cámara ha dejado de emitir."
-        case .disconnected: "Se ha perdido la conexión con la cámara."
-        case .audioStopped: "El sonido de este móvil se ha cortado (una llamada u otra app)."
+        case .noBeat: String(localized: "Nothing is coming through from the camera.")
+        case let .cameraStopped(reason): reason.map { String(localized: "The camera has stopped streaming: \($0)") } ?? String(localized: "The camera has stopped streaming.")
+        case .disconnected: String(localized: "The connection to the camera was lost.")
+        case .audioStopped: String(localized: "This phone’s sound was cut off (a call or another app).")
         }
     }
 

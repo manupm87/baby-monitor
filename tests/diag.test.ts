@@ -13,7 +13,7 @@ const pair = (l: Side, r: Side) => [
 const LAN_A = '192.168.1.20'
 const LAN_B = '192.168.1.30'
 
-test('host/prflx con direcciones privadas es solo LAN', () => {
+test('host/prflx with private addresses is LAN only', () => {
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'prflx', address: LAN_B }))).toEqual({
     local: 'host',
     remote: 'prflx',
@@ -21,45 +21,45 @@ test('host/prflx con direcciones privadas es solo LAN', () => {
   })
 })
 
-test('se juzga por la dirección del otro lado: si está oculta, no se sabe', () => {
+test('judged by the other side\'s address: if hidden, unknown', () => {
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'prflx', address: '' }))!.lanOnly).toBeNull()
   expect(summarizeStats(pair({ type: 'host', ip: LAN_A }, { type: 'host' }))!.lanOnly).toBeNull()
   expect(summarizeStats(pair({ type: 'host' }, { type: 'host', address: 'abc.local' }))!.lanOnly).toBe(true)
-  // Safari antiguo da `ip` en vez de `address`.
+  // Old Safari gives `ip` instead of `address`.
   expect(summarizeStats(pair({ type: 'host' }, { type: 'host', ip: LAN_B }))!.lanOnly).toBe(true)
 })
 
 const G1 = '2a02:1234:5678:9abc::1'
 
-test('la IPv6 global propia no basta para decir que no es local', () => {
+test('our own global IPv6 is not enough to say it is not local', () => {
   expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'host', address: 'abc.local' }))!.lanOnly).toBe(true)
   expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'prflx' }))!.lanOnly).toBeNull()
   expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'host', address: LAN_B }))!.lanOnly).toBe(true)
   expect(summarizeStats(pair({ type: 'host', address: '83.40.1.2' }, { type: 'prflx' }))!.lanOnly).toBeNull()
 })
 
-test('IPv6 global en los dos lados: local si comparten la /64, si no, no', () => {
+test('global IPv6 on both sides: local if they share the /64, otherwise not', () => {
   expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'prflx', address: '2a02:1234:5678:9abc::2' }))!.lanOnly).toBe(true)
   expect(summarizeStats(pair({ type: 'host', address: G1 }, { type: 'prflx', address: '2a02:1234:5678:9abd::2' }))!.lanOnly).toBe(false)
 })
 
-test('srflx o relay no es solo LAN', () => {
+test('srflx or relay is not LAN only', () => {
   expect(summarizeStats(pair({ type: 'srflx', address: LAN_A }, { type: 'host', address: LAN_B }))!.lanOnly).toBe(false)
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'relay' }))!.lanOnly).toBe(false)
 })
 
-test('una dirección pública visible al otro lado no es solo LAN, aunque los tipos sean host', () => {
+test('a visible public address on the other side is not LAN only, even if the types are host', () => {
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'host', address: '2a02:1234::1' }))!.lanOnly).toBe(false)
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'prflx', address: '83.40.1.2' }))!.lanOnly).toBe(false)
   expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'host', address: '100.64.0.1' }))!.lanOnly).toBe(false)
 })
 
-test('"0.0.0.0" y "::" (Chrome, candidato sin enseñar) cuentan como ocultas', () => {
+test('"0.0.0.0" and "::" (Chrome, unrevealed candidate) count as hidden', () => {
   expect(summarizeStats(pair({ type: 'host', address: '::' }, { type: 'host', address: LAN_B }))!.lanOnly).toBe(true)
   expect(summarizeStats(pair({ type: 'host', address: '0.0.0.0' }, { type: 'host', address: '::' }))!.lanOnly).toBeNull()
 })
 
-test('sin ninguna dirección visible no se sabe', () => {
+test('with no visible address it is unknown', () => {
   expect(summarizeStats(pair({ type: 'host' }, { type: 'prflx', address: '' }))).toEqual({
     local: 'host',
     remote: 'prflx',
@@ -67,15 +67,15 @@ test('sin ninguna dirección visible no se sabe', () => {
   })
 })
 
-test('un tipo desconocido no se da por bueno', () => {
-  expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'raro', address: LAN_B }))!.lanOnly).toBeNull()
+test('an unknown type is not taken as good', () => {
+  expect(summarizeStats(pair({ type: 'host', address: LAN_A }, { type: 'weird', address: LAN_B }))!.lanOnly).toBeNull()
 })
 
-test('sin par elegido devuelve null', () => {
+test('with no selected pair it returns null', () => {
   expect(summarizeStats([])).toBeNull()
 })
 
-test('sin informe transport (Safari) usa el par nominado y con éxito', () => {
+test('without a transport report (Safari) it uses the nominated, succeeded pair', () => {
   const reports = [
     { type: 'candidate-pair', id: 'X', localCandidateId: 'L2', remoteCandidateId: 'R2', nominated: false, state: 'succeeded' },
     { type: 'candidate-pair', id: 'P', localCandidateId: 'L', remoteCandidateId: 'R', nominated: true, state: 'succeeded' },
@@ -87,8 +87,8 @@ test('sin informe transport (Safari) usa el par nominado y con éxito', () => {
   expect(summarizeStats(reports)).toEqual({ local: 'host', remote: 'host', lanOnly: true })
 })
 
-test('la píldora de red: solo red local, fuera de ella o sin comprobar', () => {
-  expect(routeBadge(true)).toEqual({ key: 'red local', tone: 'ok' })
-  expect(routeBadge(false)).toEqual({ key: 'red fuera', tone: 'alert' })
-  expect(routeBadge(null)).toEqual({ key: 'red sin comprobar', tone: 'muted' })
+test('the network pill: local network only, outside it, or unverified', () => {
+  expect(routeBadge(true)).toEqual({ key: 'network local', tone: 'ok' })
+  expect(routeBadge(false)).toEqual({ key: 'network outside', tone: 'alert' })
+  expect(routeBadge(null)).toEqual({ key: 'network unverified', tone: 'muted' })
 })

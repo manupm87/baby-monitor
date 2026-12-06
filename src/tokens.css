@@ -1,5 +1,5 @@
-/* Fichas (tokens) de "Lamparilla": colores, tipos, radios y curvas. Las comparten la aplicación web
-   (src/style.css) y la página de presentación (src/landing/style.css). */
+/* "Lamparilla" tokens: colours, type, radii and curves. Shared by the web app (src/style.css) and the
+   landing page (src/landing/style.css). */
 
 :root {
   color-scheme: dark;
@@ -15,26 +15,26 @@
   --warn: #ffcc66;
   --alert: #d93a40;
 
-  /* Texto rojo sobre el fondo oscuro: el rojo de la marca se aclara para que se lea. */
+  /* Red text on the dark background: the brand red is lightened so it can be read. */
   --alert-text: color-mix(in srgb, var(--alert) 62%, #fff);
-  /* Píldoras y botones redondos sobre el vídeo: negro al 55 %, sin desenfoque (gasta batería). */
+  /* Pills and round buttons over the video: black at 55 %, no blur (it drains battery). */
   --over-video: rgb(0 0 0 / 0.55);
   --line: color-mix(in srgb, var(--fg) 12%, transparent);
 
   --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
   --font-body: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Una escala de tipos: cada tamaño de la hoja es uno de estos. Fraunces (--font-display) solo en títulos,
-     siempre a 600, -0.01em y 1.1 de interlineado; Figtree (--font-body) para todo lo demás. */
-  --text-xs: 0.8125rem; /* 13 px: diagnósticos, rótulos pequeños */
-  --text-sm: 0.875rem; /* 14 px: píldoras, líneas secundarias, notas */
-  --text-md: 1rem; /* 16 px: cuerpo, botones, campos */
-  --text-lg: 1.125rem; /* 18 px: cuerpo destacado */
-  --title-sm: 1.3125rem; /* 21 px: títulos de las tarjetas */
-  --title-md: 1.5rem; /* 24 px: títulos de las hojas */
-  --title-lg: 1.75rem; /* 28 px: títulos de pantalla (h1) */
-  --title-xl: 2rem; /* 32 px: el título de la marca */
-  --title-alarm: 2.6rem; /* el título de la capa roja, el único a este tamaño */
+  /* A type scale: every size in the stylesheet is one of these. Fraunces (--font-display) only in titles,
+     always at 600, -0.01em and 1.1 line height; Figtree (--font-body) for everything else. */
+  --text-xs: 0.8125rem; /* 13 px: diagnostics, small labels */
+  --text-sm: 0.875rem; /* 14 px: pills, secondary lines, notes */
+  --text-md: 1rem; /* 16 px: body, buttons, fields */
+  --text-lg: 1.125rem; /* 18 px: emphasised body */
+  --title-sm: 1.3125rem; /* 21 px: card titles */
+  --title-md: 1.5rem; /* 24 px: sheet titles */
+  --title-lg: 1.75rem; /* 28 px: screen titles (h1) */
+  --title-xl: 2rem; /* 32 px: the brand title */
+  --title-alarm: 2.6rem; /* the red overlay's title, the only one at this size */
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-strong: 600;
@@ -43,7 +43,7 @@
   --r-tray: 18px;
   --r-pill: 999px;
 
-  /* Muelles con curvas de CSS (Safari 16.4 no tiene linear()). */
+  /* Springs with CSS curves (Safari 16.4 has no linear()). */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --spring: cubic-bezier(0.2, 1.15, 0.3, 1);
 }

@@ -1,8 +1,8 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// Lo que no toca la cámara ni WebRTC: emparejamiento, protocolo, cifrado, red local.
-// Corre en macOS para que `swift test` no necesite un iPhone.
+// Everything that doesn't touch the camera or WebRTC: pairing, protocol, encryption, local network.
+// Runs on macOS so that `swift test` doesn't need an iPhone.
 let package = Package(
     name: "BabyMonitorKit",
     platforms: [.iOS(.v17), .macOS(.v14)],

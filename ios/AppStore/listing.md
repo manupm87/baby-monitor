@@ -1,0 +1,138 @@
+# Publishing on the App Store
+
+What to enter in App Store Connect and the steps to upload the app.
+
+## Before uploading
+
+- An Apple Developer Program account (paid). A free account can't upload to the store.
+- In Xcode, the signing team (`DEVELOPMENT_TEAM`) must be that account's in all four project
+  settings (app and widget, Debug and Release).
+- Identifiers: `com.dobratechlabs.babymonitor` (app), `com.dobratechlabs.babymonitor.activity`
+  (Live Activity) and `group.com.dobratechlabs.babymonitor` (App Group). They belong to the company
+  even if the account is personal, so they don't change when the app moves to the Dobra Tech Labs
+  account. Xcode registers them itself with automatic signing. The app's identifier can't be changed
+  after the first upload.
+- Bump `MARKETING_VERSION` (0.1 today) to 1.0 for the first public release, and
+  `CURRENT_PROJECT_VERSION` on every upload.
+
+## Uploading
+
+1. Xcode › Product › Archive (with "Any iOS Device" selected at the top).
+2. Organizer › Distribute App › App Store Connect.
+3. In App Store Connect, the build shows up in TestFlight. Test it on two real iPhones.
+4. Fill in the listing (below), pick that build and "Submit for Review".
+
+## Listing
+
+The store page is localized: English is the primary language, with a Spanish (Spain) localization.
+Add both in App Store Connect (the app's version page › language menu at the top right).
+
+### English (primary)
+
+**Name** (30 characters): Baby Monitor: Home Wi-Fi
+
+**Subtitle** (30): No cloud, phone to phone
+
+**Category**: Utilities (secondary: Lifestyle)
+
+**Keywords** (100): baby,monitor,camera,cam,sleep,crib,nursery,wifi,lullaby,white noise,private,no cloud,offline
+
+**Description**:
+
+> Use one iPhone as a baby camera and another to watch and listen.
+>
+> Video and sound go directly from one phone to the other over your home Wi-Fi, encrypted. There's
+> no cloud, no accounts, no ads and no subscriptions: nothing leaves your network.
+>
+> • Pair with a QR code: open the app on the other phone and point it at the code.
+> • Keep listening with the screen locked, with a Live Activity on the Lock Screen and in the
+>   Dynamic Island.
+> • "No signal" warning with an alarm if the connection is lost.
+> • Night mode for dimly lit rooms.
+> • Talk to your baby, or play a lullaby or white noise, from the viewer.
+> • Take photos and videos, saved to your Photos app.
+> • Floating window to keep watching while you use other apps.
+>
+> It's an aid for hearing and seeing your baby from another room. It isn't a medical device or a
+> certified safety device, and it doesn't replace watching over your baby.
+
+### Spanish (Spain)
+
+**Nombre** (30 caracteres): Monitor de bebé: wifi de casa
+
+**Subtítulo** (30): Sin nube, de móvil a móvil
+
+**Palabras clave** (100): bebé,vigilabebés,cámara,monitor,dormir,cuna,wifi,nana,ruido blanco,privado,sin nube
+
+**Descripción**:
+
+> Usa un iPhone como cámara de bebé y otro para verlo y oírlo.
+>
+> El vídeo y el sonido van directamente de un móvil a otro por la wifi de casa, cifrados. No hay
+> nube, cuentas, anuncios ni suscripciones: nada sale de tu red.
+>
+> • Vincula con un QR: abre la app en el otro móvil y apunta al código.
+> • Sigue oyendo con la pantalla bloqueada, con una Live Activity en la pantalla de bloqueo y la
+>   Dynamic Island.
+> • Aviso de "Sin señal" con alarma si se pierde la conexión.
+> • Modo noche para habitaciones con poca luz.
+> • Habla al bebé, pon una nana o ruido blanco desde el espectador.
+> • Haz fotos y vídeos, que se guardan en tu app Fotos.
+> • Ventana flotante para seguir viendo mientras usas otras apps.
+>
+> Es una ayuda para oír y ver al bebé desde otra habitación. No es un producto sanitario ni un
+> dispositivo de seguridad certificado, y no sustituye a vigilar al bebé.
+
+### Both languages
+
+**Privacy Policy URL**: publish `privacy.html` (English) and `privacy.es.html` (Spanish), both in
+this folder, on the website, and enter each URL in its localization.
+
+**Support URL**: the project website or a page with a contact email.
+
+**Copyright**: 2026 Dobra Tech Labs SL. With a personal account, Apple shows your name as the
+seller. Enter whichever applies.
+
+**Age rating**: answer "No" to everything. It comes out as 4+.
+
+## App privacy (the labels)
+
+"Do you or your third-party partners collect data from this app?": **No**. Neither the app nor any
+server receives data: there are no servers. Photos and videos are only saved on the user's phone,
+and Apple doesn't count that as collection.
+
+## Encryption (export compliance)
+
+`ITSAppUsesNonExemptEncryption = NO` is already in `Config/Info.plist`, so App Store Connect doesn't
+ask. The app only uses standard encryption (WebRTC's DTLS-SRTP and CryptoKit's AES-GCM) to protect
+the user's own communication. This falls under the mass-market encryption exemption. If in doubt,
+Apple's questionnaire is in App Store Connect › the app › App Information.
+
+## App Review Information
+
+Set "Sign-in required" to **No**.
+
+Notes for the reviewer:
+
+> The app needs two iPhones on the same Wi-Fi network. It has no account and no server: video and
+> audio go directly between the two devices over the local network.
+>
+> 1. On iPhone A, open the app. It starts as the camera and shows a QR code. Allow camera,
+>    microphone and local network access.
+> 2. On iPhone B, open the app and point it at the QR code on iPhone A (a camera with no viewers
+>    reads QR codes). iPhone B becomes the viewer and shows the live video from iPhone A.
+> 3. Lock iPhone B: the sound keeps playing and a Live Activity shows the status.
+> 4. Turn off Wi-Fi on iPhone A: iPhone B shows "No signal" and sounds an alarm.
+>
+> A demo video is attached.
+
+Attach a short video filming both phones. It helps a lot, because the reviewer sometimes only has
+one device.
+
+## Screenshots
+
+6.9" iPhone screenshots are required (1320 × 2868 or 1290 × 2796). 3–5 are enough: the camera with
+its QR code, the viewer live, night mode, the Live Activity on the Lock Screen, and the lullaby
+picker. Since the app doesn't work in the simulator without a camera, they have to be taken on a
+real iPhone. Take them once in English and once in Spanish (switch the iPhone's language), one set
+per localization.

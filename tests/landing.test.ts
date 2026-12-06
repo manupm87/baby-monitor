@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { generateCode, STORAGE_KEY } from '../src/house'
+import { generateCode, LEGACY_STORAGE_KEY, STORAGE_KEY } from '../src/house'
 import { LANDING_TEXTS, LANGUAGE_HINT_SCRIPT, REDIRECT_SCRIPT, landingLanguage, renderLanding } from '../src/landing/page'
 import { APP_PATH, REPO_URL, SITE_URL, STAY_QUERY, landingFromApp } from '../src/landing/site'
 import { en } from '../src/landing/texts/en'
@@ -12,53 +12,53 @@ const page = (lang: 'es' | 'en', storeUrl: string | null = null) => {
 }
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])
 
-test('la página de presentación tiene las mismas claves en español y en inglés, y ninguna vacía', () => {
+test('the landing page has the same keys in Spanish and English, and none empty', () => {
   expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort())
   expect(LANDING_TEXTS).toEqual({ es, en })
   for (const dict of [es, en]) for (const text of Object.values(dict)) expect(text.trim()).not.toBe('')
-  // Solo coincide lo que no se traduce.
+  // Only what isn't translated is the same.
   const same = (Object.keys(es) as (keyof typeof es)[]).filter((k) => es[k] === en[k])
-  expect(same).toEqual(['pie derechos'])
+  expect(same).toEqual(['footer rights'])
 })
 
-test('el inglés sigue el glosario: "device" y no "phone" (salvo iPhone), sin exclamaciones, "Wi-Fi" así escrito', () => {
-  // El aviso del otro idioma va en ese idioma: en la página inglesa, en español.
-  const { 'otro idioma': _name, 'otro idioma aviso': _hint, 'otro idioma ir': _go, ...english } = en
+test('the English follows the glossary: "device" not "phone" (except iPhone), no exclamation marks, "Wi-Fi" spelt like that', () => {
+  // The other-language notice is in that language: on the English page, in Spanish.
+  const { 'other language': _name, 'other language notice': _hint, 'other language go': _go, ...english } = en
   for (const text of Object.values(english)) {
-    expect(text).not.toMatch(/\bphones?\b/i) // "iPhone" y "microphone" sí
+    expect(text).not.toMatch(/\bphones?\b/i) // "iPhone" and "microphone" are fine
     expect(text).not.toContain('!')
     expect(text).not.toMatch(/\bwifi\b|WiFi|Wi-fi|wi-fi|Wifi/)
-    expect(text).not.toMatch(/["']/) // comillas tipográficas
+    expect(text).not.toMatch(/["']/) // typographic quotes
   }
 })
 
-test('el español sigue el glosario: «aplicación» sin abreviar, comillas «…», sin exclamaciones', () => {
-  const { 'otro idioma': _name, 'otro idioma aviso': _hint, 'otro idioma ir': _go, ...spanish } = es
+test('the Spanish follows its style guide: «aplicación» never abbreviated, quotes «…», no exclamation marks', () => {
+  const { 'other language': _name, 'other language notice': _hint, 'other language go': _go, ...spanish } = es
   for (const text of Object.values(spanish)) {
-    expect(text.replace('App Store', '')).not.toMatch(/\bapps?\b/i) // "App Store" es un nombre propio
+    expect(text.replace('App Store', '')).not.toMatch(/\bapps?\b/i) // "App Store" is a proper name
     expect(text).not.toMatch(/["'“”¡!]/)
     expect(text).not.toMatch(/\b(móvil|teléfono)/i)
   }
 })
 
-test('cada idioma se genera con su texto, y todos los textos de su diccionario salen en la página', () => {
-  // Estos solo salen con la aplicación ya publicada. ('aplicación etiqueta disponible' también, pero su
-  // palabra está dentro de la etiqueta de la versión web: lo comprueba la prueba de la ficha del App Store.)
-  const onlyWhenAvailable = ['aplicación descargar', 'respuesta fecha disponible']
+test('each language is generated with its text, and every text in its dictionary appears on the page', () => {
+  // These only appear once the app is published. ('app tag available' too, but its word is inside the
+  // web version's tag: the App Store listing test checks it.)
+  const onlyWhenAvailable = ['app download', 'answer date available']
   const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   for (const lang of ['es', 'en'] as const) {
     const { all } = page(lang)
     for (const [key, text] of Object.entries(LANDING_TEXTS[lang])) {
-      if (key === 'aplicación etiqueta disponible') continue
+      if (key === 'app tag available') continue
       expect([key, all.includes(escaped(text))]).toEqual([key, !onlyWhenAvailable.includes(key)])
     }
-    // El nombre, el aviso de que es un apoyo y los rótulos de la ilustración son los de la aplicación.
-    for (const key of ['título', 'aviso apoyo', 'ver directo', 'red local', 'cámara emitiendo'] as const)
+    // The name, the aid notice and the illustration's labels are the app's.
+    for (const key of ['title', 'aid notice', 'viewer live', 'network local', 'camera streaming'] as const)
       expect(all).toContain(DICTIONARIES[lang][key])
   }
 })
 
-test('la cabecera de cada página lleva su dirección canónica, las dos alternativas de idioma y la imagen', () => {
+test('each page head carries its canonical address, both language alternates and the image', () => {
   const spanish = page('es').head
   const english = page('en').head
   expect(spanish).toContain(`<link rel="canonical" href="${SITE_URL}" />`)
@@ -70,92 +70,92 @@ test('la cabecera de cada página lleva su dirección canónica, las dos alterna
   }
   expect(spanish).toContain(`<meta property="og:image" content="${SITE_URL}og-es.png" />`)
   expect(english).toContain(`<meta property="og:image" content="${SITE_URL}og-en.png" />`)
-  // Los datos estructurados son JSON válido y apuntan a la versión web.
+  // The structured data is valid JSON and points to the web version.
   const json = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(spanish)![1]
   expect(JSON.parse(json)).toMatchObject({ '@type': 'WebApplication', url: `${SITE_URL}${APP_PATH}`, offers: { price: '0' } })
 })
 
-test('los enlaces entre páginas son relativos: la versión web, el otro idioma y las anclas de la propia página', () => {
+test('links between pages are relative: the web version, the other language and the page\'s own anchors', () => {
   const spanish = page('es').body
   const english = page('en').body
-  expect(hrefs(spanish).filter((h) => h === APP_PATH)).toHaveLength(4) // cabecera, portada, tarjeta y cierre
+  expect(hrefs(spanish).filter((h) => h === APP_PATH)).toHaveLength(4) // header, hero, card and closing
   expect(hrefs(english).filter((h) => h === `../${APP_PATH}`)).toHaveLength(4)
   expect(hrefs(spanish)).toContain('en/')
-  // De la inglesa a la española, con STAY_QUERY: un dispositivo vinculado no debe saltar a la versión web.
+  // From the English page to the Spanish one, with STAY_QUERY: a paired device must not jump to the web version.
   expect(hrefs(english)).toContain(`../${STAY_QUERY}`)
   for (const body of [spanish, english]) {
     for (const href of hrefs(body)) {
-      // Nada absoluto dentro de la web (se sirve desde una subcarpeta).
+      // Nothing absolute within the site (it is served from a subfolder).
       expect(href.startsWith('/')).toBe(false)
       if (href.startsWith('#')) expect(body).toMatch(new RegExp(`id="${href.slice(1)}"`))
     }
   }
 })
 
-test('desde la versión web, "Acerca de" lleva a la página de presentación de su idioma', () => {
+test('from the web version, "About" leads to the landing page in its language', () => {
   expect(landingFromApp('es')).toBe(`../${STAY_QUERY}`)
   expect(landingFromApp('en')).toBe('../en/')
 })
 
-test('sin ficha en el App Store: "En desarrollo", el repositorio y ninguna descarga', () => {
+test('without an App Store listing: "In development", the repository and no download', () => {
   const { all } = page('es')
-  expect(all).toContain(es['aplicación etiqueta'])
-  expect(all).toContain(es['aplicación nota'])
-  expect(all).toContain(es['respuesta fecha'])
-  expect(all).toContain(es['aplicación seguir'])
-  expect(all).not.toContain(es['aplicación descargar'])
+  expect(all).toContain(es['app tag'])
+  expect(all).toContain(es['app note'])
+  expect(all).toContain(es['answer date'])
+  expect(all).toContain(es['app follow'])
+  expect(all).not.toContain(es['app download'])
   expect(all).not.toContain('apps.apple.com')
-  // Lo único de fuera de la web es el repositorio.
+  // The only thing outside the site is the repository.
   expect(hrefs(page('es').body).filter((h) => /^https?:/.test(h)).every((h) => h.startsWith(REPO_URL))).toBe(true)
 })
 
-test('la aplicación para Android sale como desarrollo futuro: sin fecha, sin enlace y también con la de iPhone ya publicada', () => {
+test('the Android app shows as future development: no date, no link, also with the iPhone one already published', () => {
   for (const lang of ['es', 'en'] as const) {
     const L = LANDING_TEXTS[lang]
     for (const store of [null, 'https://apps.apple.com/app/id0000000000']) {
       const { body } = page(lang, store)
       const card = /<article class="version version-later"[^>]*>(.*?)<\/article>/s.exec(body)![1]
-      expect(card).toContain(`<p class="tag tag-later">${L['android etiqueta']}</p>`)
-      expect(card).toContain(L['android nombre'])
-      expect(card).toContain(L['android nota'])
+      expect(card).toContain(`<p class="tag tag-later">${L['android tag']}</p>`)
+      expect(card).toContain(L['android name'])
+      expect(card).toContain(L['android note'])
       expect(hrefs(card)).toEqual([])
-      expect(body).toContain(L['respuesta android'])
+      expect(body).toContain(L['answer android'])
     }
   }
 })
 
-test('la animación del emparejamiento lleva su descripción, y cada función su demostración, que es decoración', () => {
+test('the pairing animation carries its description, and each feature its demo, which is decoration', () => {
   for (const lang of ['es', 'en'] as const) {
     const { body } = page(lang)
-    expect(body).toContain(`<div class="stage" role="img" aria-label="${LANDING_TEXTS[lang]['flujo imagen']}">`)
-    // Los tres pasos van dentro de la animación (se encienden con ella), numerados.
+    expect(body).toContain(`<div class="stage" role="img" aria-label="${LANDING_TEXTS[lang]['flow image']}">`)
+    // The three steps are inside the animation (they light up with it), numbered.
     expect(body.match(/<li class="step step-[123]">/g)).toHaveLength(3)
     expect(body.match(/<div class="demo demo-\w+" aria-hidden="true">/g)).toHaveLength(6)
-    // Los degradados de cada dibujo de la habitación no se repiten.
+    // The gradients of each room drawing aren't repeated.
     const ids = [...body.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
     expect(new Set(ids).size).toBe(ids.length)
   }
 })
 
-test('con ficha en el App Store: el botón de descarga, "Disponible", y sin el aviso de que no está disponible', () => {
+test('with an App Store listing: the download button, "Available", and no notice that it isn\'t available', () => {
   const store = 'https://apps.apple.com/app/id0000000000'
   for (const lang of ['es', 'en'] as const) {
     const L = LANDING_TEXTS[lang]
     const { body } = page(lang, store)
-    expect(hrefs(body).filter((h) => h === store)).toHaveLength(2) // portada y tarjeta
-    expect(body).toContain(L['aplicación descargar'])
-    expect(body).toContain(L['aplicación etiqueta disponible'])
-    expect(body).toContain(L['respuesta fecha disponible'])
-    expect(body).toContain(`<p class="tag tag-ok">${L['aplicación etiqueta disponible']}</p>`)
-    expect(body).not.toContain(L['aplicación etiqueta'])
-    expect(body).not.toContain(L['aplicación nota'])
-    expect(body).not.toContain(L['respuesta fecha'])
-    // Sigue diciendo que no se emparejan entre sí.
-    expect(body).toContain(L['aplicación aparte'])
+    expect(hrefs(body).filter((h) => h === store)).toHaveLength(2) // hero and card
+    expect(body).toContain(L['app download'])
+    expect(body).toContain(L['app tag available'])
+    expect(body).toContain(L['answer date available'])
+    expect(body).toContain(`<p class="tag tag-ok">${L['app tag available']}</p>`)
+    expect(body).not.toContain(L['app tag'])
+    expect(body).not.toContain(L['app note'])
+    expect(body).not.toContain(L['answer date'])
+    // It still says they don't pair with each other.
+    expect(body).toContain(L['app separate'])
   }
 })
 
-test('qué ruta es una página de presentación', () => {
+test('which path is a landing page', () => {
   expect(landingLanguage('/index.html')).toBe('es')
   expect(landingLanguage('/en/index.html')).toBe('en')
   expect(landingLanguage('index.html')).toBe('es')
@@ -163,36 +163,43 @@ test('qué ruta es una página de presentación', () => {
   expect(landingLanguage('/scripts/relays/index.html')).toBeNull()
 })
 
-// El script de la raíz, ejecutado con una dirección y un almacenamiento de mentira: a dónde manda.
-function redirect(hash: string, search: string, stored: string | null | Error): string | null {
+// The root script, run with a fake location and storage: where it sends you. `stored` is the code under
+// the current key; `legacy`, the one under the key of earlier versions (bm.casa).
+function redirect(hash: string, search: string, stored: string | null | Error, legacy: string | null = null): string | null {
   let target: string | null = null
   const location = { hash, search, replace: (to: string) => void (target = to) }
   const localStorage = {
     getItem(key: string) {
       if (stored instanceof Error) throw stored
-      return key === STORAGE_KEY ? stored : null
+      return key === STORAGE_KEY ? stored : key === LEGACY_STORAGE_KEY ? legacy : null
     },
   }
   new Function('location', 'localStorage', REDIRECT_SCRIPT)(location, localStorage)
   return target
 }
 
-test('solo la raíz (español) lleva el script que redirige', () => {
+test('only the root (Spanish) page carries the redirect script', () => {
   expect(page('es').head).toContain(`<script>${REDIRECT_SCRIPT}</script>`)
   expect(page('en').head).not.toContain('location.replace')
 })
 
-test('un enlace de emparejamiento antiguo (en la raíz) va a la versión web con su fragmento intacto', () => {
+test('a pairing link at the root goes to the web version with its fragment intact', () => {
+  const code = generateCode()
+  expect(redirect(`#house=${code}&mode=view`, '', null)).toBe(`${APP_PATH}#house=${code}&mode=view`)
+  expect(redirect(`#mode=view&house=${code}`, '', null)).toBe(`${APP_PATH}#mode=view&house=${code}`)
+})
+
+test('an old pairing link (#casa=… at the root) goes to the web version with its fragment intact', () => {
   const code = generateCode()
   expect(redirect(`#casa=${code}&modo=ver`, '', null)).toBe(`${APP_PATH}#casa=${code}&modo=ver`)
   expect(redirect(`#casa=${code}`, '', null)).toBe(`${APP_PATH}#casa=${code}`)
   expect(redirect(`#modo=ver&casa=${code}`, '', null)).toBe(`${APP_PATH}#modo=ver&casa=${code}`)
-  // También si llega con algo tras "?" o sin poder leer el almacenamiento.
+  // Also if it arrives with something after "?" or without being able to read storage.
   expect(redirect(`#casa=${code}&modo=ver`, STAY_QUERY, null)).toBe(`${APP_PATH}#casa=${code}&modo=ver`)
-  expect(redirect(`#casa=${code}`, '', new Error('bloqueado'))).toBe(`${APP_PATH}#casa=${code}`)
+  expect(redirect(`#casa=${code}`, '', new Error('blocked'))).toBe(`${APP_PATH}#casa=${code}`)
 })
 
-test('un dispositivo vinculado que abre la raíz va a la versión web; con "?info", se queda', () => {
+test('a paired device opening the root goes to the web version; with "?info", it stays', () => {
   const code = generateCode()
   expect(redirect('', '', code)).toBe(APP_PATH)
   expect(redirect('#como-funciona', '', code)).toBe(APP_PATH)
@@ -200,19 +207,28 @@ test('un dispositivo vinculado que abre la raíz va a la versión web; con "?inf
   expect(redirect('#versiones', STAY_QUERY, code)).toBeNull()
 })
 
-test('sin vincular, con un código que no vale o sin almacenamiento, la raíz se queda en la página de presentación', () => {
-  expect(redirect('', '', null)).toBeNull()
-  expect(redirect('#versiones', '', null)).toBeNull()
-  expect(redirect('', '', 'no-es-un-codigo')).toBeNull()
-  expect(redirect('', '', generateCode() + 'a')).toBeNull()
-  expect(redirect('', '', new Error('bloqueado'))).toBeNull()
-  // Un fragmento con un código inválido no cuenta: letras que el alfabeto no tiene, o de otra longitud.
-  expect(redirect('#casa=iiiiiiiiiiiiiiiiiiii', '', null)).toBeNull()
-  expect(redirect(`#casa=${generateCode().slice(1)}`, '', null)).toBeNull()
-  expect(redirect(`#micasa=${generateCode()}`, '', null)).toBeNull()
+test('a device paired by an earlier version (code under bm.casa) also goes to the web version', () => {
+  const code = generateCode()
+  expect(redirect('', '', null, code)).toBe(APP_PATH)
+  expect(redirect('', STAY_QUERY, null, code)).toBeNull()
+  expect(redirect('', '', null, 'not-a-code')).toBeNull()
 })
 
-// El aviso del otro idioma: se enseña solo si el navegador prefiere el otro.
+test('unpaired, with an invalid code or without storage, the root stays on the landing page', () => {
+  expect(redirect('', '', null)).toBeNull()
+  expect(redirect('#versiones', '', null)).toBeNull()
+  expect(redirect('', '', 'not-a-code')).toBeNull()
+  expect(redirect('', '', generateCode() + 'a')).toBeNull()
+  expect(redirect('', '', new Error('blocked'))).toBeNull()
+  // A fragment with an invalid code doesn't count: letters the alphabet doesn't have, or another length.
+  expect(redirect('#casa=iiiiiiiiiiiiiiiiiiii', '', null)).toBeNull()
+  expect(redirect('#house=iiiiiiiiiiiiiiiiiiii', '', null)).toBeNull()
+  expect(redirect(`#casa=${generateCode().slice(1)}`, '', null)).toBeNull()
+  expect(redirect(`#micasa=${generateCode()}`, '', null)).toBeNull()
+  expect(redirect(`#myhouse=${generateCode()}`, '', null)).toBeNull()
+})
+
+// The other-language notice: shown only if the browser prefers the other one.
 function hintShown(pageLang: 'es' | 'en', languages: string[] | undefined, language?: string): boolean {
   const hint = { hidden: true }
   const navigator = { languages, language }
@@ -221,15 +237,15 @@ function hintShown(pageLang: 'es' | 'en', languages: string[] | undefined, langu
   return !hint.hidden
 }
 
-test('el aviso del otro idioma sale solo cuando el navegador prefiere el otro (la regla de src/texts.ts)', () => {
+test('the other-language notice shows only when the browser prefers the other one (the rule in src/texts.ts)', () => {
   expect(hintShown('es', ['es-ES', 'en'])).toBe(false)
   expect(hintShown('es', ['en-GB', 'es'])).toBe(true)
-  expect(hintShown('es', ['fr', 'de'])).toBe(true) // ni español ni inglés: inglés
+  expect(hintShown('es', ['fr', 'de'])).toBe(true) // neither Spanish nor English: English
   expect(hintShown('es', ['ca', 'es'])).toBe(false)
   expect(hintShown('en', ['en-US'])).toBe(false)
   expect(hintShown('en', ['es-419', 'en'])).toBe(true)
   expect(hintShown('en', ['fr'])).toBe(false)
-  // Sin `languages`, vale `language`.
+  // Without `languages`, `language` counts.
   expect(hintShown('es', undefined, 'en-US')).toBe(true)
   expect(hintShown('es', [], 'es-MX')).toBe(false)
 })

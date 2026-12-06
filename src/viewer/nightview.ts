@@ -1,5 +1,5 @@
-// Modo noche visto desde el espectador. El estado sale siempre de los latidos de la cámara (lo que
-// de verdad aplicó), nunca de lo que se pidió. Pura: el reloj se inyecta.
+// Night mode as seen from the viewer. The state always comes from the camera's beats (what it actually
+// applied), never from what was requested. Pure: the clock is injected.
 
 export const NIGHT_CONFIRM_MS = 6000
 
@@ -9,43 +9,43 @@ export class NightView {
 
   constructor(private readonly now: () => number) {}
 
-  // Lo que dice el último latido de la cámara.
+  // What the camera's last beat says.
   get on(): boolean {
     return this.shown
   }
 
-  // Una pulsación del botón: pide lo contrario de lo que se ve. Devuelve lo pedido.
+  // A press of the button: asks for the opposite of what is shown. Returns what was requested.
   ask(): boolean {
     const on = !this.shown
     this.request = { on, at: this.now() }
     return on
   }
 
-  // true si este latido confirma una petición de este espectador (solo la primera vez).
+  // true if this beat confirms a request from this viewer (only the first time).
   beat(night: boolean): boolean {
     this.shown = night
-    // Ya se ve lo pedido: deja de esperar (y quita el aviso si había salido).
+    // What was requested is now shown: stop waiting (and clear the warning if it had appeared).
     if (!this.request || this.request.on !== night) return false
     this.request = null
     return true
   }
 
-  // Otra cámara (o ninguna): apagado y sin nada pendiente, hasta su primer latido.
+  // Another camera (or none): off and with nothing pending, until its first beat.
   reset(): void {
     this.shown = false
     this.request = null
   }
 
-  // Pasados NIGHT_CONFIRM_MS desde la petición, los latidos aún no muestran lo pedido.
+  // NIGHT_CONFIRM_MS after the request, the beats still don't show what was requested.
   get unsupported(): boolean {
     return this.request !== null && this.now() - this.request.at >= NIGHT_CONFIRM_MS
   }
 }
 
-// El brillo que sube el modo noche de este espectador, y el de antes para volver a él. Pura.
-// raise(): el brillo que toca al confirmarse el modo noche pedido aquí (al menos `night`); si lo sube,
-// recuerda el de antes (el primero, si sube dos veces sin terminar). end(): el modo noche terminó; el
-// brillo al que volver, una sola vez, o null si no se subió.
+// The brightness raised by this viewer's night mode, and the previous one to return to. Pure.
+// raise(): the brightness to use when the night mode requested here is confirmed (at least `night`); if it
+// raises it, it remembers the previous one (the first, if it rises twice without ending). end(): night mode
+// ended; the brightness to return to, only once, or null if it wasn't raised.
 export class NightBoost {
   private before: number | null = null
 

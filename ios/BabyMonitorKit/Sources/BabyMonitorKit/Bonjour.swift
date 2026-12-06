@@ -3,13 +3,13 @@ import Network
 
 public let bonjourServiceType = "_babymonitor._tcp"
 
-/// La cámara escucha en un puerto TCP y lo anuncia por Bonjour con el nombre de su casa.
-/// Cada conexión entrante llega por `onChannel` sin arrancar: quien la recibe pone sus
-/// callbacks y llama a `start()`.
+/// The camera listens on a TCP port and advertises it over Bonjour under its house's name.
+/// Each incoming connection arrives through `onChannel` not yet started: the receiver sets its
+/// callbacks and calls `start()`.
 public final class CameraAdvertiser: @unchecked Sendable {
     public enum State: Equatable, Sendable {
         case advertising(port: UInt16)
-        /// Bonjour ha tenido que renombrar el servicio: ya hay otra cámara con el mismo QR.
+        /// Bonjour had to rename the service: there's already another camera with the same QR code.
         case duplicate
         case failed(String)
     }
@@ -25,7 +25,7 @@ public final class CameraAdvertiser: @unchecked Sendable {
     private var listener: NWListener?
     private var stopped = false
 
-    /// `bonjour: false` y un puerto fijo sirven para las pruebas por `localhost`.
+    /// `bonjour: false` and a fixed port are for tests over `localhost`.
     public init(house: HouseKey, bonjour: Bool = true, port: NWEndpoint.Port = .any,
                 callbackQueue: DispatchQueue = .main) {
         self.house = house
@@ -59,7 +59,7 @@ public final class CameraAdvertiser: @unchecked Sendable {
                 case .ready:
                     if let port = listener?.port?.rawValue { self?.report(.advertising(port: port)) }
                 case let .failed(error):
-                    // Pasa tras una suspensión o un cambio de red: se vuelve a escuchar sola.
+                    // Happens after a suspension or a network change: it starts listening again on its own.
                     self?.report(.failed("\(error)"))
                     self?.restart(after: 2)
                 default:
@@ -88,7 +88,7 @@ public final class CameraAdvertiser: @unchecked Sendable {
         }
     }
 
-    /// Vuelve a escuchar si el listener ha muerto (al volver al primer plano, por ejemplo).
+    /// Listens again if the listener has died (on returning to the foreground, for example).
     public func ensureListening() {
         queue.async { [self] in
             guard !stopped else { return }
@@ -116,10 +116,10 @@ public final class CameraAdvertiser: @unchecked Sendable {
     }
 }
 
-/// El espectador busca por Bonjour el servicio de su casa.
+/// The viewer browses Bonjour for its house's service.
 public final class CameraFinder: @unchecked Sendable {
     public enum Problem: Equatable, Sendable {
-        /// iOS no deja a la app usar la red local (permiso denegado en Ajustes).
+        /// iOS doesn't let the app use the local network (permission denied in Settings).
         case localNetworkDenied
         case failed(String)
     }
@@ -155,7 +155,7 @@ public final class CameraFinder: @unchecked Sendable {
             browser.stateUpdateHandler = { [weak self] state in
                 switch state {
                 case let .waiting(error), let .failed(error):
-                    // kDNSServiceErr_PolicyDenied: el usuario no ha dado permiso de red local.
+                    // kDNSServiceErr_PolicyDenied: the user hasn't granted local network permission.
                     if case let .dns(code) = error, code == -65570 {
                         self?.report(.localNetworkDenied)
                     } else if case .failed = state {

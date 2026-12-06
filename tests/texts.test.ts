@@ -5,66 +5,66 @@ import { es } from '../src/texts/es'
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
-test('español e inglés tienen las mismas claves', () => {
+test('Spanish and English have the same keys', () => {
   expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort())
   expect(DICTIONARIES).toEqual({ es, en })
 })
 
-test('en cada clave, los dos idiomas llevan los mismos {marcadores}', () => {
-  for (const key of Object.keys(es) as (keyof typeof es)[]) expect([key, placeholders(en[key])]).toEqual([key, placeholders(es[key])])
+test('for every key, both languages carry the same {placeholders}', () => {
+  for (const key of Object.keys(en) as (keyof typeof en)[]) expect([key, placeholders(en[key])]).toEqual([key, placeholders(es[key])])
 })
 
-test('ningún texto está vacío ni sin traducir por descuido', () => {
+test('no text is empty or accidentally left untranslated', () => {
   for (const dict of [es, en]) for (const text of Object.values(dict)) expect(text.trim()).not.toBe('')
-  // Los títulos y botones en inglés no son la palabra española (salvo las que coinciden de verdad).
-  const same = (Object.keys(es) as (keyof typeof es)[]).filter((k) => es[k] === en[k])
-  expect(same.sort()).toEqual(['diag error', 'diag pista audio'])
+  // English titles and buttons aren't the Spanish word (except the ones that really are the same).
+  const same = (Object.keys(en) as (keyof typeof en)[]).filter((k) => es[k] === en[k])
+  expect(same.sort()).toEqual(['diag error', 'diag track audio'])
 })
 
-test('el inglés sigue el glosario: sin "phone", sin exclamaciones, "Wi-Fi" así escrito', () => {
+test('English follows the glossary: no "phone", no exclamation marks, "Wi-Fi" spelt like that', () => {
   for (const text of Object.values(en)) {
-    expect(text).not.toMatch(/\b(i)?phones?\b/i) // "microphone" sí
+    expect(text).not.toMatch(/\b(i)?phones?\b/i) // "microphone" is fine
     expect(text).not.toContain('!')
     expect(text).not.toMatch(/\bwifi\b|WiFi|Wi-fi|wi-fi|Wifi/)
   }
 })
 
-test('el idioma: el primero de la lista que sea español o inglés; si no hay, inglés', () => {
+test('the language: the first in the list that is Spanish or English; if there is none, English', () => {
   expect(pickLanguage(['es-ES'])).toBe('es')
   expect(pickLanguage(['en-GB'])).toBe('en')
   expect(pickLanguage(['ca', 'es'])).toBe('es')
   expect(pickLanguage(['fr', 'de'])).toBe('en')
   expect(pickLanguage([])).toBe('en')
-  // Más casos: el orden manda, y "est" (estonio en algunas listas) o "eu" no cuentan como español.
+  // More cases: order decides, and "est" (Estonian in some lists) or "eu" don't count as Spanish.
   expect(pickLanguage(['en-US', 'es-ES'])).toBe('en')
   expect(pickLanguage(['ES-mx'])).toBe('es')
   expect(pickLanguage(['et', 'eu', 'es-419'])).toBe('es')
 })
 
-test('las pruebas de unidad van en español, sea cual sea el idioma de la máquina (tests/setup.ts)', () => {
+test('unit tests run in Spanish, whatever the machine language (tests/setup.ts)', () => {
   expect(LANG).toBe('es')
   expect(T).toBe(es)
 })
 
-test('errorText traduce los errores conocidos del enlace', () => {
+test('errorText translates the known link errors', () => {
   expect(errorText('relay-failed')).toBe(T['relay-failed'])
   expect(errorText('peer-connect-failed')).toBe(T['peer-connect-failed'])
 })
 
-test('errorText da un texto genérico en español para un código desconocido', () => {
-  expect(errorText('ice-gremlins')).toBe(T['otro error de conexión'])
-  expect(errorText('volver')).toBe(T['otro error de conexión']) // otras claves de la tabla no son errores
+test('errorText gives a generic Spanish text for an unknown code', () => {
+  expect(errorText('ice-gremlins')).toBe(T['other connection error'])
+  expect(errorText('back')).toBe(T['other connection error']) // other keys in the table aren't errors
 })
 
-test('errorText no devuelve propiedades heredadas de Object', () => {
+test('errorText does not return properties inherited from Object', () => {
   for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
-    expect(errorText(code)).toBe(T['otro error de conexión'])
+    expect(errorText(code)).toBe(T['other connection error'])
 })
 
-test('decrypt-failed tiene su texto', () => {
+test('decrypt-failed has its text', () => {
   expect(errorText('decrypt-failed')).toBe('El emparejamiento no coincide. Vuelve a escanear el QR.')
 })
 
-test('ningún texto de la interfaz habla de "casa"', () => {
+test('no UI text mentions "casa" (house)', () => {
   expect(Object.values(T).filter((text) => /casa/i.test(text))).toEqual([])
 })

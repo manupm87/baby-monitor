@@ -4,8 +4,8 @@ import os
 import WebRTC
 
 enum RTC {
-    /// La fábrica de la cámara. Antes de crearla se fija la sesión de audio: grabar y
-    /// reproducir, por el altavoz (no por el auricular de las llamadas).
+    /// The camera's factory. Before creating it, the audio session is set up: record and play,
+    /// through the speaker (not the earpiece used for calls).
     static let cameraFactory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
         let audio = RTCAudioSessionConfiguration.webRTC()
@@ -19,8 +19,8 @@ enum RTC {
         )
     }()
 
-    /// Activa la sesión de audio de la cámara (la de WebRTC) aunque no haya espectadores: para el
-    /// silencio que la mantiene viva en segundo plano y para las nanas.
+    /// Activates the camera's audio session (WebRTC's) even with no viewers: for the silence that
+    /// keeps it alive in the background and for the lullabies.
     static func activateCameraAudio() {
         let session = RTCAudioSession.sharedInstance()
         session.lockForConfiguration()
@@ -28,7 +28,7 @@ enum RTC {
         session.unlockForConfiguration()
     }
 
-    /// La fábrica del espectador: su sonido es `ViewerAudioDevice` (reproduce, y el micrófono solo al hablar).
+    /// The viewer's factory: its audio is `ViewerAudioDevice` (it plays, and uses the microphone only while talking).
     static let viewerFactory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
         return RTCPeerConnectionFactory(
@@ -38,7 +38,7 @@ enum RTC {
         )
     }()
 
-    /// Sin servidores ICE (ni STUN ni TURN), sin candidatos TCP y sin datos móviles.
+    /// No ICE servers (neither STUN nor TURN), no TCP candidates and no cellular data.
     static func configuration() -> RTCConfiguration {
         let config = RTCConfiguration()
         config.iceServers = []
@@ -49,15 +49,15 @@ enum RTC {
         return config
     }
 
-    /// Tope de vídeo: 1080p limpio, también con el ruido de la poca luz.
+    /// Video cap: clean 1080p, even with low-light noise.
     static let maxVideoBitrate = 6_000_000
 
     static let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
-    /// El micrófono de la cámara sin supresión de ruido: los sonidos flojos de la habitación
-    /// (respirar, un quejido) importan. Sin cancelación de eco: lo que suena en la cámara (una nana,
-    /// la voz de un espectador) es bueno que se oiga, y quien habla calla su altavoz mientras tanto.
-    /// El control de ganancia se deja, para que lo flojo se oiga.
+    /// The camera's microphone without noise suppression: quiet sounds in the room (breathing, a
+    /// whimper) matter. No echo cancellation: it's good to hear what plays on the camera (a lullaby,
+    /// a viewer's voice), and whoever is talking mutes their own speaker meanwhile.
+    /// Gain control stays on, so quiet sounds can be heard.
     static let microphoneConstraints = RTCMediaConstraints(
         mandatoryConstraints: [
             "googNoiseSuppression": "false",
@@ -68,9 +68,9 @@ enum RTC {
     )
 }
 
-/// Una conexión WebRTC con el otro lado de un canal de control.
-/// Envía por el canal sus candidatos y solo acepta los del otro si son de la red local.
-/// Todo se usa desde el hilo principal; las llamadas de WebRTC se pasan a él.
+/// A WebRTC connection with the other end of a control channel.
+/// It sends its candidates over the channel and only accepts the other side's if they're on the local
+/// network. Everything is used from the main thread; WebRTC callbacks are hopped onto it.
 final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "webrtc")
     let connection: RTCPeerConnection
@@ -80,10 +80,10 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     private var closed = false
 
     var onIceState: ((RTCIceConnectionState) -> Void)?
-    /// La negociación ha fallado: quien la usa cierra el canal y se vuelve a empezar.
+    /// Negotiation failed: the owner closes the channel and starts over.
     var onFailure: (() -> Void)?
     var onRemoteVideo: ((RTCVideoTrack) -> Void)?
-    /// Candidatos descartados por no ser de la red local (para el diagnóstico).
+    /// Candidates dropped for not being on the local network (for diagnostics).
     private(set) var rejectedCandidates = 0
 
     init?(channel: ControlChannel, factory: RTCPeerConnectionFactory) {
@@ -95,20 +95,20 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         connection.delegate = self
     }
 
-    // MARK: Cámara
+    // MARK: Camera
 
-    /// Vídeo solo de ida; el sonido de ida y vuelta, para que un espectador pueda hablar.
+    /// Video one way only; sound both ways, so a viewer can talk.
     func addTracks(video: RTCVideoTrack, audio: RTCAudioTrack) {
-        connection.add(video, streamIds: ["camara"])
-        connection.add(audio, streamIds: ["camara"])
+        connection.add(video, streamIds: ["camera"])
+        connection.add(audio, streamIds: ["camera"])
         for transceiver in connection.transceivers {
             var error: NSError?
             transceiver.setDirection(transceiver.mediaType == .audio ? .sendRecv : .sendOnly, error: &error)
         }
     }
 
-    /// En la wifi de casa sobra ancho de banda: mucha más tasa de la que WebRTC supone, y si aún así
-    /// falta, que baje fotogramas antes que resolución (una imagen oscura y pequeña es puro ruido).
+    /// Home Wi-Fi has bandwidth to spare: a much higher bitrate than WebRTC assumes, and if it still
+    /// falls short, drop frames before resolution (a small, dark picture is pure noise).
     private func tuneVideoSender() {
         for sender in connection.senders where sender.track?.kind == kRTCMediaStreamTrackKindVideo {
             let parameters = sender.parameters
@@ -142,17 +142,17 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     }
 
     private func fail() {
-        Self.log.error("Falla la negociación")
+        Self.log.error("Negotiation failed")
         DispatchQueue.main.async { [weak self] in
             guard let self, !closed else { return }
             onFailure?()
         }
     }
 
-    // MARK: Espectador
+    // MARK: Viewer
 
-    /// Si la cámara acepta voz (su sonido va de ida y vuelta), se pone esta pista para hablar.
-    /// Devuelve, ya en el hilo principal, si se puede hablar.
+    /// If the camera accepts voice (its sound goes both ways), this track is attached for talking.
+    /// Reports, on the main thread, whether talking is possible.
     var onVoiceReady: ((Bool) -> Void)?
 
     func acceptOffer(_ sdp: String, voice: RTCAudioTrack) {
@@ -176,15 +176,15 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         }
     }
 
-    /// Sin la extensión de orientación (CVO) en la respuesta, la cámara manda la imagen ya girada:
-    /// la ventana flotante de iOS no sabe girarla.
+    /// Without the orientation extension (CVO) in the answer, the camera sends the picture already
+    /// rotated: the iOS floating window can't rotate it.
     static func withoutRotationFlag(_ sdp: String) -> String {
         sdp.components(separatedBy: "\r\n")
             .filter { !($0.hasPrefix("a=extmap:") && $0.contains("urn:3gpp:video-orientation")) }
             .joined(separator: "\r\n")
     }
 
-    /// Una cámara que no acepta voz ofrece su sonido solo de ida (`sendonly`): entonces no se habla.
+    /// A camera that doesn't accept voice offers its sound one way only (`sendonly`): then there's no talking.
     private func attachVoice(_ voice: RTCAudioTrack, offer: String) -> Bool {
         guard Self.audioIsTwoWay(offer),
               let transceiver = connection.transceivers.first(where: { $0.mediaType == .audio })
@@ -207,7 +207,7 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         }
     }
 
-    // MARK: Los dos
+    // MARK: Both
 
     func addRemoteCandidate(_ candidate: Candidate) {
         guard LocalNetwork.isAllowedCandidate(candidate.sdp) else {
@@ -239,7 +239,7 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         connection.close()
     }
 
-    // MARK: RTCPeerConnectionDelegate (llega en el hilo de señalización de WebRTC)
+    // MARK: RTCPeerConnectionDelegate (called on WebRTC's signaling thread)
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didGenerate candidate: RTCIceCandidate) {
         guard LocalNetwork.isAllowedCandidate(candidate.sdp) else { return }
@@ -256,7 +256,7 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     }
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didStartReceivingOn transceiver: RTCRtpTransceiver) {
-        Self.log.info("Empieza a llegar \(transceiver.mediaType == .video ? "vídeo" : "sonido", privacy: .public)")
+        Self.log.info("Started receiving \(transceiver.mediaType == .video ? "video" : "audio", privacy: .public)")
         guard transceiver.mediaType == .video, let track = transceiver.receiver.track as? RTCVideoTrack else { return }
         DispatchQueue.main.async { [weak self] in self?.onRemoteVideo?(track) }
     }

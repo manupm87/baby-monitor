@@ -3,15 +3,16 @@ import os
 import UIKit
 import WebRTC
 
-/// La imagen de la cámara: en la pantalla del espectador y, al salir de la app, en una ventana
-/// flotante (Picture in Picture) como la de un vídeo de Safari, con su X para cerrarla y su pausa.
-/// Las dos son el mismo AVSampleBufferDisplayLayer, que iOS sigue pintando con la app en segundo
-/// plano. La cámara manda la imagen ya girada (`PeerLink.withoutRotationFlag`): la capa no gira.
+/// The camera's picture: on the viewer screen and, when leaving the app, in a floating window
+/// (Picture in Picture) like a Safari video, with its X to close it and its pause button.
+/// Both are the same AVSampleBufferDisplayLayer, which iOS keeps drawing with the app in the
+/// background. The camera sends the picture already rotated (`PeerLink.withoutRotationFlag`): the
+/// layer doesn't rotate.
 @MainActor
 final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
 
-    /// La vista que pinta el vídeo; la pantalla del espectador la coloca donde toca.
+    /// The view that draws the video; the viewer screen puts it where it belongs.
     let view = SampleView()
     private let feeder = SampleFeeder()
     private var controller: AVPictureInPictureController?
@@ -25,12 +26,12 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
                                                                 playbackDelegate: self)
         let controller = AVPictureInPictureController(contentSource: source)
         controller.canStartPictureInPictureAutomaticallyFromInline = true
-        controller.requiresLinearPlayback = true  // en directo: sin avanzar ni retroceder
+        controller.requiresLinearPlayback = true  // live: no skipping forward or back
         controller.delegate = self
         self.controller = controller
     }
 
-    /// La pista de vídeo que llega (o ninguna): la imagen se queda con el último fotograma.
+    /// The incoming video track (or none): the picture stays on the last frame.
     func attach(_ track: RTCVideoTrack?) {
         guard track !== self.track else { return }
         self.track?.remove(feeder)
@@ -38,12 +39,12 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
         self.track = track
     }
 
-    /// "Sin señal" (o nada) en lugar de la imagen de la ventana flotante.
+    /// "No signal" (or nothing) in place of the picture in the floating window.
     func setNotice(_ text: String?) {
         feeder.notice = text
     }
 
-    /// Se vuelve a la app por otro camino (la Live Activity, el icono): la ventana flotante sobra.
+    /// Back in the app some other way (the Live Activity, the icon): the floating window isn't needed.
     func appBecameActive() {
         guard let controller, controller.isPictureInPictureActive else { return }
         controller.stopPictureInPicture()
@@ -63,7 +64,7 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
     }
 
     nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
-        // En directo: sin principio ni fin.
+        // Live: no beginning and no end.
         CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
     }
 
@@ -88,16 +89,16 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
     }
 
     nonisolated func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
-        Self.log.info("PiP abierto")
+        Self.log.info("PiP started")
     }
 
     nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
-        // Cerrada con la X en pausa: al volver, la imagen sigue en directo.
+        // Closed with the X while paused: on return, the picture is live again.
         feeder.paused = false
     }
 }
 
-/// Una vista cuya capa es un AVSampleBufferDisplayLayer que llena la vista.
+/// A view whose layer is an AVSampleBufferDisplayLayer that fills the view.
 final class SampleView: UIView {
     override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
     var sampleLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
@@ -105,15 +106,15 @@ final class SampleView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .black
-        sampleLayer.videoGravity = .resizeAspectFill  // toda la pantalla, sin franjas
+        sampleLayer.videoGravity = .resizeAspectFill  // full screen, no bars
         clipsToBounds = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
 
-/// Pasa cada fotograma de WebRTC a la capa, para mostrarlo al momento. Llega en el hilo de WebRTC.
-/// En pausa no pasa ninguno; con aviso pasa el aviso en su lugar.
+/// Passes each WebRTC frame to the layer to show it right away. Called on the WebRTC thread.
+/// While paused it passes none; with a notice it passes the notice instead.
 final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock<(paused: Bool, notice: String?)>(initialState: (false, nil))
     var layer: AVSampleBufferDisplayLayer?
@@ -124,7 +125,7 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
         set { lock.withLock { $0.paused = newValue } }
     }
 
-    /// Un texto en lugar de la imagen ("Sin señal"). Se pinta al ponerlo, sin esperar fotogramas.
+    /// Text in place of the picture ("No signal"). It's drawn when set, without waiting for frames.
     var notice: String? {
         get { lock.withLock { $0.notice } }
         set {
@@ -166,12 +167,12 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         let renderer = layer.sampleBufferRenderer
-        // Tras ir a segundo plano sin ventana flotante la capa falla: se limpia y sigue.
+        // After going to the background without the floating window the layer fails: flush it and carry on.
         if renderer.status == .failed { renderer.flush() }
         if renderer.isReadyForMoreMediaData { renderer.enqueue(sample) }
     }
 
-    /// Fondo rojo con el texto en blanco, del tamaño del vídeo.
+    /// Red background with white text, the size of the video.
     private static func noticeBuffer(_ text: String, size: CGSize) -> CVPixelBuffer? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

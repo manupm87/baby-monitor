@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Ni rastreo ni datos recogidos: el vídeo y el sonido van de móvil a móvil por la wifi de casa. -->
+	<!-- No tracking and no data collected: video and sound go from phone to phone over the home Wi-Fi. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
@@ -11,7 +11,7 @@
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
-		<!-- UserDefaults: el último modo usado y el modo noche, solo dentro de la app. -->
+		<!-- UserDefaults: the last mode used and night mode, only within the app. -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
@@ -20,7 +20,7 @@
 				<string>CA92.1</string>
 			</array>
 		</dict>
-		<!-- mach_absolute_time: medir intervalos cortos del sonido (el eco al hablar). -->
+		<!-- mach_absolute_time: measuring short audio intervals (the echo while talking). -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>

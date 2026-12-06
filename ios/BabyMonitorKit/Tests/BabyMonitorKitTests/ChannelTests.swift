@@ -3,14 +3,14 @@ import Network
 import Testing
 @testable import BabyMonitorKit
 
-/// Cámara y espectador de verdad por `localhost` (sin Bonjour).
+/// A real camera and viewer over `localhost` (no Bonjour).
 @Suite(.serialized) struct ChannelTests {
     final class Box<T>: @unchecked Sendable {
         var value: T
         init(_ value: T) { self.value = value }
     }
 
-    /// Arranca una cámara que contesta `hola` y reenvía lo que recibe, y conecta un espectador.
+    /// Starts a camera that answers `hello` and replies to what it receives, and connects a viewer.
     func connect(viewerKey: HouseKey, cameraKey: HouseKey) async throws
         -> (received: [Message], viewerClose: ChannelError??, cameraClose: ChannelError??)
     {
@@ -52,7 +52,7 @@ import Testing
                 if case .beat = message { viewer.close(sayingBye: true) }
             }
             viewer.onClose = { continuation.resume(returning: .some($0)) }
-            viewer.send(.hello(Hello(role: .viewer, id: "v")))  // antes de estar listo: espera en cola
+            viewer.send(.hello(Hello(role: .viewer, id: "v")))  // before it's ready: waits in the queue
             viewer.start()
         }
         try await Task.sleep(for: .milliseconds(200))
@@ -73,7 +73,7 @@ import Testing
     @Test func otherHouseIsRejected() async throws {
         let result = try await connect(viewerKey: .random(), cameraKey: .random())
         #expect(result.received.isEmpty)
-        // La cámara no descifra el `hola` del espectador y corta.
+        // The camera can't decrypt the viewer's `hello` and hangs up.
         #expect(result.cameraClose == .some(.badKey))
         #expect(result.viewerClose != nil)
     }

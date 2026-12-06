@@ -4,11 +4,11 @@ import WebRTC
 
 struct CameraView: View {
     let controller: CameraController
-    /// El enlace del QR de esta cámara.
+    /// The link in this camera's QR code.
     let link: URL
     @Environment(AppModel.self) private var model
-    /// El QR sube solo en una hoja mientras no hay espectadores; se baja deslizando y desde el menú
-    /// se vuelve a ver. Se aparta al conectarse alguien y vuelve si se van todos.
+    /// The QR code comes up on its own in a sheet while there are no viewers; it's swiped down and can
+    /// be brought back from the menu. It moves away when someone connects and returns if they all leave.
     @State private var showingQR = false
     @State private var dimmed = false
     @State private var lastTouch = Date()
@@ -21,8 +21,8 @@ struct CameraView: View {
             CameraPreview(session: controller.capturer.captureSession)
                 .ignoresSafeArea()
 
-            // Mientras esta cámara puede leer QR (sin espectadores), un visor guía dónde poner el
-            // QR de otra cámara para pasar a mirarla. Con la hoja del QR abierta, en el hueco de arriba.
+            // While this camera can read QR codes (no viewers), a viewfinder shows where to put another
+            // camera's QR code to switch to watching it. With the QR sheet open, in the space above it.
             if controller.viewers == 0, controller.capture == .running {
                 QRViewfinder(sheetOpen: showingQR)
                     .allowsHitTesting(false)
@@ -31,13 +31,13 @@ struct CameraView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     statusPill
-                    Pill(text: "Espectadores: \(controller.viewers)", color: Palette.foreground)
+                    Pill(text: String(localized: "Viewers: \(controller.viewers)"), color: Palette.foreground)
                     Spacer()
                     OptionsMenu {
-                        ShareLink("Compartir enlace", item: link)
-                        Button("Pegar enlace de otra cámara", systemImage: "doc.on.clipboard") { model.pasteLink() }
+                        ShareLink("Share Link", item: link)
+                        Button("Paste Link to Another Camera", systemImage: "doc.on.clipboard") { model.pasteLink() }
                         if model.house != nil {
-                            Button("Volver a ver la cámara de antes", systemImage: "eye") { model.watchAgain() }
+                            Button("Watch the Previous Camera Again", systemImage: "eye") { model.watchAgain() }
                         }
                     }
                 }
@@ -53,7 +53,7 @@ struct CameraView: View {
                         wake()
                         controller.lullaby.stop()
                     } label: {
-                        Label("\(playing.title) · Parar", systemImage: "music.note")
+                        Label("\(playing.localizedTitle) · Stop", systemImage: "music.note")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(Palette.foreground)
                             .padding(.horizontal, 14)
@@ -63,12 +63,12 @@ struct CameraView: View {
                     .frame(maxWidth: .infinity)
                 }
                 HStack(spacing: 12) {
-                    ActionButton(title: "Girar", symbol: "arrow.triangle.2.circlepath.camera") { controller.flip() }
-                    ActionButton(title: "Noche", symbol: controller.nightRequested ? "moon.fill" : "moon",
+                    ActionButton(title: String(localized: "Flip"), symbol: "arrow.triangle.2.circlepath.camera") { controller.flip() }
+                    ActionButton(title: String(localized: "Night"), symbol: controller.nightRequested ? "moon.fill" : "moon",
                                  active: controller.nightRequested) {
                         controller.setNight(!controller.nightRequested)
                     }
-                    ActionButton(title: "Emparejar", symbol: "qrcode", active: showingQR) {
+                    ActionButton(title: String(localized: "Pair"), symbol: "qrcode", active: showingQR) {
                         if showingQR { showingQR = false } else { showQR() }
                     }
                 }
@@ -77,7 +77,7 @@ struct CameraView: View {
                     .font(.footnote)
                     .foregroundStyle(Palette.foreground.opacity(0.8))
                     .frame(maxWidth: .infinity)
-                Text("Puedes bloquear este móvil o cambiar de app: sigue el sonido, sin imagen.")
+                Text("You can lock this phone or switch apps: the sound continues, without the picture.")
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
@@ -116,7 +116,7 @@ struct CameraView: View {
             Brightness.restore()
         }
         .task {
-            // Atenuar a los 10 s sin tocar la pantalla.
+            // Dim after 10 s without touching the screen.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 if !dimmed, !showingQR, Date().timeIntervalSince(lastTouch) > Self.dimAfter {
@@ -141,17 +141,20 @@ struct CameraView: View {
     }
 
     private var problemText: String? {
-        if controller.microphoneInterrupted { return "Una llamada u otra app tiene el micrófono: los espectadores no oyen nada." }
-        if case let .stopped(reason) = controller.capture { return "\(reason.hasSuffix(".") ? String(reason.dropLast()) : reason). Sigue el sonido, sin imagen." }
+        if controller.microphoneInterrupted { return String(localized: "A call or another app has the microphone: viewers can’t hear anything.") }
+        if case let .stopped(reason) = controller.capture {
+            let reason = reason.hasSuffix(".") ? String(reason.dropLast()) : reason
+            return String(localized: "\(reason). The sound continues, without the picture.")
+        }
         return nil
     }
 
     private var stateText: String {
-        if controller.microphoneInterrupted { return "Sin micrófono" }
+        if controller.microphoneInterrupted { return String(localized: "No microphone") }
         switch controller.capture {
-        case .running: return "Emitiendo"
-        case .starting: return "Arrancando…"
-        case .stopped: return "Solo sonido"
+        case .running: return String(localized: "Streaming")
+        case .starting: return String(localized: "Starting…")
+        case .stopped: return String(localized: "Sound only")
         }
     }
 
@@ -168,30 +171,30 @@ struct CameraView: View {
 
     private var nightLine: String {
         if controller.nightRequested && !controller.nightApplied && controller.capture == .running {
-            return "Modo noche: la cámara no lo admite"
+            return String(localized: "Night mode: not supported by this camera")
         }
-        return controller.nightApplied ? "Modo noche: activado" : "Modo noche: desactivado"
+        return controller.nightApplied ? String(localized: "Night mode: on") : String(localized: "Night mode: off")
     }
 
     private var dimmedLine: String {
-        "\(stateText) · Espectadores: \(controller.viewers)"
+        String(localized: "\(stateText) · Viewers: \(controller.viewers)")
     }
 }
 
-/// El QR de esta cámara en una hoja que se desliza: el otro móvil lo escanea con esta app (o con la
-/// cámara del iPhone) y pasa a mirar. A media altura, la cámara sigue a la vista y se puede tocar.
+/// This camera's QR code in a sliding sheet: the other phone scans it with this app (or with the
+/// iPhone's Camera app) and starts watching. At half height, the camera stays visible and can be tapped.
 struct QRSheet: View {
     let link: URL
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Text("Ver desde otro móvil").font(.headline).padding(.top, 20)
+                Text("Watch from Another Phone").font(.headline).padding(.top, 20)
                 QRCodeView(text: link.absoluteString)
                     .frame(width: 220, height: 220)
-                Text("Abre esta app en el otro móvil y apunta a este código.")
+                Text("Open this app on the other phone and point it at this code.")
                     .multilineTextAlignment(.center)
-                Text("Quien lo escanee y esté en tu wifi puede ver y oír. Es una ayuda hecha en casa, no un dispositivo de seguridad certificado.")
+                Text("Anyone who scans it and is on your Wi-Fi can see and hear. It’s a homemade aid, not a certified safety device.")
                     .font(.caption)
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
@@ -202,21 +205,21 @@ struct QRSheet: View {
     }
 }
 
-/// La vista previa de la cámara, sin pasar por WebRTC.
+/// The camera preview, without going through WebRTC.
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
 
     func makeUIView(context: Context) -> RTCCameraPreviewView {
         let view = RTCCameraPreviewView()
         view.captureSession = session
-        (view.layer as? AVCaptureVideoPreviewLayer)?.videoGravity = .resizeAspectFill  // toda la pantalla, sin franjas
+        (view.layer as? AVCaptureVideoPreviewLayer)?.videoGravity = .resizeAspectFill  // full screen, no bars
         return view
     }
 
     func updateUIView(_ view: RTCCameraPreviewView, context: Context) {}
 }
 
-/// Bajar el brillo de la pantalla mientras está atenuada, y devolverlo después.
+/// Lowers the screen brightness while dimmed, and restores it afterwards.
 @MainActor
 enum Brightness {
     private static var saved: CGFloat?
@@ -238,7 +241,7 @@ enum Brightness {
     }
 }
 
-/// El marco de un lector de QR, con una línea que explica para qué.
+/// A QR reader frame, with a line explaining what it's for.
 struct QRViewfinder: View {
     let sheetOpen: Bool
     @State private var breathe = false
@@ -246,7 +249,7 @@ struct QRViewfinder: View {
     var body: some View {
         GeometryReader { geometry in
             let height = geometry.size.height
-            // Con la hoja abierta (media pantalla) queda libre la mitad de arriba, bajo las píldoras.
+            // With the sheet open (half screen) the top half is free, below the pills.
             let free = sheetOpen ? height / 2 - 70 : height - 260
             let side = max(120, min(210, free - 70))
             let centerY = sheetOpen ? 70 + free / 2 - 14 : height / 2 - 30
@@ -256,7 +259,7 @@ struct QRViewfinder: View {
                     .frame(width: side, height: side)
                     .scaleEffect(breathe ? 1.04 : 0.98)
                     .shadow(color: .black.opacity(0.5), radius: 6)
-                Text("Para mirar otra cámara, pon aquí su QR")
+                Text("To watch another camera, put its QR code here")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Palette.foreground)
                     .padding(.horizontal, 12)
@@ -273,7 +276,7 @@ struct QRViewfinder: View {
     }
 }
 
-/// Las cuatro esquinas de un visor.
+/// The four corners of a viewfinder.
 struct ViewfinderCorners: Shape {
     func path(in rect: CGRect) -> Path {
         let arm = rect.width * 0.22

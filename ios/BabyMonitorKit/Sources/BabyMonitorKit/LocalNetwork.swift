@@ -3,11 +3,11 @@ import Foundation
 import Darwin
 #endif
 
-/// "Solo red local": qué direcciones cuentan como de casa.
+/// "Local network only": which addresses count as home.
 public enum LocalNetwork {
-    /// IPv4 privadas (10/8, 172.16/12, 192.168/16), enlace local (169.254/16),
-    /// IPv6 de enlace local (fe80::/10) y únicas locales (fc00::/7), y nombres `.local`.
-    /// Un sufijo de zona IPv6 (`fe80::1%en0`) se ignora.
+    /// Private IPv4 (10/8, 172.16/12, 192.168/16), link-local (169.254/16),
+    /// IPv6 link-local (fe80::/10) and unique local (fc00::/7), and `.local` names.
+    /// An IPv6 zone suffix (`fe80::1%en0`) is ignored.
     public static func isLocal(_ host: String) -> Bool {
         let address = host.split(separator: "%", maxSplits: 1).first.map(String.init) ?? host
         if address.lowercased().hasSuffix(".local") { return true }
@@ -29,15 +29,15 @@ public enum LocalNetwork {
         return false
     }
 
-    /// Un candidato ICE se envía o se acepta solo si es `host` y su dirección es local.
-    /// `sdp` es la línea `candidate:…` (con o sin `a=` delante).
+    /// An ICE candidate is sent or accepted only if it's `host` and its address is local.
+    /// `sdp` is the `candidate:…` line (with or without a leading `a=`).
     public static func isAllowedCandidate(_ sdp: String) -> Bool {
         guard let parsed = parseCandidate(sdp) else { return false }
         return parsed.type == "host" && isLocal(parsed.address)
     }
 
-    /// Quita de un SDP recibido las líneas `a=candidate:` que no son locales: los candidatos también
-    /// pueden venir dentro de la oferta o la respuesta, no solo sueltos.
+    /// Removes non-local `a=candidate:` lines from a received SDP: candidates can also come inside
+    /// the offer or the answer, not just on their own.
     public static func filterSDP(_ sdp: String) -> String {
         let lines = sdp.components(separatedBy: "\r\n")
         return lines.filter { line in
@@ -45,7 +45,7 @@ public enum LocalNetwork {
         }.joined(separator: "\r\n")
     }
 
-    /// Dirección y tipo de una línea `candidate:<fundación> <componente> <protocolo> <prioridad> <dirección> <puerto> typ <tipo> …`.
+    /// Address and type of a `candidate:<foundation> <component> <protocol> <priority> <address> <port> typ <type> …` line.
     public static func parseCandidate(_ sdp: String) -> (address: String, type: String)? {
         var line = sdp.trimmingCharacters(in: .whitespacesAndNewlines)
         if line.hasPrefix("a=") { line.removeFirst(2) }

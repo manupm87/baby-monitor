@@ -13,7 +13,7 @@ import {
   pitchSamples,
 } from '../src/viewer/alarm'
 
-// AudioContext falso: apunta qué nodos se crean, arrancan y paran.
+// Fake AudioContext: records which nodes are created, started and stopped.
 function fakeContext(state: AudioContextState = 'running') {
   const log = { started: 0, stopped: 0, resumed: 0, sources: [] as { running: boolean }[] }
   const param = () => ({ value: 1 })
@@ -63,27 +63,27 @@ function fakeContext(state: AudioContextState = 'running') {
 }
 
 const RATE = 48_000
-const at = (s: number) => Math.round(s * RATE) // la muestra del segundo `s`
+const at = (s: number) => Math.round(s * RATE) // the sample at second `s`
 const N1 = at(NOTE1_S)
 const N2_START = at(NOTE1_S + GAP_S)
 const N2_END = N2_START + at(NOTE2_S)
 
 type FakeSource = { running: boolean; loop: boolean; buffer: { length: number; getChannelData(): Float32Array } }
 
-test('las constantes del timbre: dos notas en un ciclo de 4 s, suave', () => {
+test('the chime constants: two notes in a 4 s cycle, gentle', () => {
   expect(CYCLE_S).toBe(4)
   expect([NOTE1_HZ, NOTE1_S, GAP_S, NOTE2_HZ, NOTE2_S]).toEqual([660, 0.18, 0.06, 880, 0.3])
   expect(PEAK_GAIN).toBe(0.35)
   expect(ATTACK_S).toBeCloseTo(0.02)
 })
 
-test('la ganancia: un ciclo de 4 s, silencio fuera de las notas y cada nota de 0 a 0', () => {
+test('the gain: a 4 s cycle, silence outside the notes and each note from 0 to 0', () => {
   const gate = gateSamples(RATE)
   expect(gate.length).toBe(at(CYCLE_S))
-  // Silencio en el hueco entre notas y hasta el final del ciclo.
+  // Silence in the gap between notes and until the end of the cycle.
   expect(gate.subarray(N1, N2_START).every((v) => v === 0)).toBe(true)
   expect(gate.subarray(N2_END).every((v) => v === 0)).toBe(true)
-  // Cada nota empieza y acaba en 0, sin borde.
+  // Each note starts and ends at 0, with no edge.
   for (const [start, end] of [
     [0, N1],
     [N2_START, N2_END],
@@ -94,27 +94,27 @@ test('la ganancia: un ciclo de 4 s, silencio fuera de las notas y cada nota de 0
     const peak = Math.max(...note)
     expect(peak).toBeLessThanOrEqual(PEAK_GAIN + 1e-6)
     expect(peak).toBeCloseTo(PEAK_GAIN, 3)
-    // Sube en unos 20 ms y luego solo baja: el pico está al final de la subida.
+    // Rises in about 20 ms and then only falls: the peak is at the end of the rise.
     const top = note.indexOf(peak)
     expect(Math.abs(top - at(ATTACK_S))).toBeLessThanOrEqual(1)
     for (let i = 1; i <= top; i++) expect(note[i]).toBeGreaterThanOrEqual(note[i - 1])
     for (let i = top + 1; i < note.length; i++) expect(note[i]).toBeLessThanOrEqual(note[i - 1])
-    // Sin saltos: ninguna muestra cambia más de lo que sube en la rampa de entrada.
+    // No jumps: no sample changes more than the attack ramp rises.
     const maxStep = PEAK_GAIN / at(ATTACK_S) + 1e-6
     for (let i = 1; i < note.length; i++) expect(Math.abs(note[i] - note[i - 1])).toBeLessThanOrEqual(maxStep)
   }
 })
 
-test('el tono: 660 Hz durante la primera nota y 880 Hz durante la segunda', () => {
+test('the pitch: 660 Hz during the first note and 880 Hz during the second', () => {
   const pitch = pitchSamples(RATE)
   expect(pitch.length).toBe(at(CYCLE_S))
   expect(pitch.subarray(0, N1).every((v) => v === NOTE1_HZ)).toBe(true)
   expect(pitch.subarray(N2_START, N2_END).every((v) => v === NOTE2_HZ)).toBe(true)
-  // Nunca 0 Hz: fuera de las notas sigue en un tono (la ganancia está a 0).
+  // Never 0 Hz: outside the notes it stays at a pitch (the gain is at 0).
   expect(pitch.every((v) => v === NOTE1_HZ || v === NOTE2_HZ)).toBe(true)
 })
 
-test('suena con un solo oscilador senoidal que sigue al tono, y ganancia y tono en bucle a la vez', () => {
+test('plays with a single sine oscillator that follows the pitch, with gain and pitch looping in step', () => {
   const { ctx, log } = fakeContext()
   const alarm = createAlarm(ctx)
   alarm.start()
@@ -123,33 +123,34 @@ test('suena con un solo oscilador senoidal que sigue al tono, y ganancia y tono 
     { type: string; frequency: { value: number }; startedAt: number },
     ...(FakeSource & { startedAt: number; target: unknown })[],
   ]
-  expect(log.sources).toHaveLength(3) // el oscilador, la ganancia en bucle y el tono en bucle
+  expect(log.sources).toHaveLength(3) // the oscillator, the looping gain and the looping pitch
   expect(osc.type).toBe('sine')
-  // El oscilador ya va a la primera nota por sí mismo (si el búfer del tono no se aplicara, sonaría igual);
-  // el búfer solo suma la diferencia para la segunda.
+  // The oscillator is already at the first note on its own (if the pitch buffer weren't applied, it would
+  // still sound); the buffer only adds the difference for the second.
   expect(osc.frequency.value).toBe(NOTE1_HZ)
   const pitch = buffers.find((b) => b.target === osc.frequency)!
-  expect(pitch.buffer.getChannelData()[100]).toBe(0) // primera nota: nada que sumar
-  expect(pitch.buffer.getChannelData()[300]).toBe(NOTE2_HZ - NOTE1_HZ) // segunda nota (empieza a 0,24 s)
+  expect(pitch.buffer.getChannelData()[100]).toBe(0) // first note: nothing to add
+  expect(pitch.buffer.getChannelData()[300]).toBe(NOTE2_HZ - NOTE1_HZ) // second note (starts at 0.24 s)
   expect(buffers.every((b) => b.loop)).toBe(true)
-  expect(buffers.every((b) => b.buffer.length === CYCLE_S * 1000)).toBe(true) // a 1000 muestras/s
-  // Todo arranca en el mismo instante del reloj de audio: la primera nota suena ya y siguen a la par.
+  expect(buffers.every((b) => b.buffer.length === CYCLE_S * 1000)).toBe(true) // at 1000 samples/s
+  // Everything starts at the same instant of the audio clock: the first note plays right away and they
+  // stay in step.
   expect([osc, ...buffers].map((s) => s.startedAt)).toEqual([5, 5, 5])
   const targets = buffers.map((b) => b.target)
   expect(targets).toContain(osc.frequency)
   const gate = buffers.find((b) => b.target !== osc.frequency)!
-  expect(gate.buffer.getChannelData()[100]).toBeGreaterThan(0) // a 0,1 s, dentro de la primera nota
+  expect(gate.buffer.getChannelData()[100]).toBeGreaterThan(0) // at 0.1 s, inside the first note
 })
 
-test('start() dos veces no crea otro oscilador', () => {
+test('start() twice does not create another oscillator', () => {
   const { ctx, log } = fakeContext()
   const alarm = createAlarm(ctx)
   alarm.start()
   alarm.start()
-  expect(log.started).toBe(3) // oscilador, ganancia y tono, una sola vez
+  expect(log.started).toBe(3) // oscillator, gain and pitch, only once
 })
 
-test('stop() sin sonar no falla, y tras stop() no queda nada sonando', () => {
+test('stop() while not sounding does not fail, and after stop() nothing keeps sounding', () => {
   const { ctx, log } = fakeContext()
   const alarm = createAlarm(ctx)
   alarm.stop()
@@ -160,7 +161,7 @@ test('stop() sin sonar no falla, y tras stop() no queda nada sonando', () => {
   expect(log.sources.every((s) => !s.running)).toBe(true)
 })
 
-test('vuelve a sonar tras stop()', () => {
+test('sounds again after stop()', () => {
   const { ctx, log } = fakeContext()
   const alarm = createAlarm(ctx)
   alarm.start()
@@ -170,7 +171,7 @@ test('vuelve a sonar tras stop()', () => {
   expect(log.sources.filter((s) => s.running)).toHaveLength(3)
 })
 
-test('con el contexto suspendido intenta reanudarlo', () => {
+test('with the context suspended it tries to resume it', () => {
   const { ctx, log } = fakeContext('suspended')
   createAlarm(ctx).start()
   expect(log.resumed).toBe(1)

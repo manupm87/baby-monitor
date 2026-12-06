@@ -6,7 +6,7 @@ const clock = () => {
   return { now: () => t, advance: (ms: number) => void (t += ms) }
 }
 
-test('el estado sale de los latidos, no de lo pedido', () => {
+test('the state comes from the beats, not from what was requested', () => {
   const c = clock()
   const v = new NightView(c.now)
   expect(v.on).toBe(false)
@@ -19,7 +19,7 @@ test('el estado sale de los latidos, no de lo pedido', () => {
   expect(v.on).toBe(false)
 })
 
-test('si a los 6 s los latidos no lo muestran, no se admite hasta la próxima petición', () => {
+test('if the beats do not show it after 6 s, it is unsupported until the next request', () => {
   const c = clock()
   const v = new NightView(c.now)
   v.ask()
@@ -30,11 +30,11 @@ test('si a los 6 s los latidos no lo muestran, no se admite hasta la próxima pe
   expect(v.unsupported).toBe(true)
   v.beat(false)
   expect(v.unsupported).toBe(true)
-  v.ask() // otra petición: vuelve a esperar
+  v.ask() // another request: waits again
   expect(v.unsupported).toBe(false)
 })
 
-test('confirmado a tiempo, no hay aviso', () => {
+test('confirmed in time, no warning', () => {
   const c = clock()
   const v = new NightView(c.now)
   v.ask()
@@ -44,7 +44,7 @@ test('confirmado a tiempo, no hay aviso', () => {
   expect(v.unsupported).toBe(false)
 })
 
-test('un latido tardío que lo confirma quita el aviso', () => {
+test('a late beat that confirms it clears the warning', () => {
   const c = clock()
   const v = new NightView(c.now)
   v.ask()
@@ -54,19 +54,19 @@ test('un latido tardío que lo confirma quita el aviso', () => {
   expect(v.unsupported).toBe(false)
 })
 
-test('beat() dice si confirma una petición de este espectador, y solo la primera vez', () => {
+test('beat() says whether it confirms a request from this viewer, and only the first time', () => {
   const v = new NightView(() => 0)
-  expect(v.beat(true)).toBe(false) // lo encendió otro espectador
+  expect(v.beat(true)).toBe(false) // another viewer turned it on
   v.beat(false)
   v.ask()
-  expect(v.beat(false)).toBe(false) // aún no
+  expect(v.beat(false)).toBe(false) // not yet
   expect(v.beat(true)).toBe(true)
   expect(v.beat(true)).toBe(false)
-  v.ask() // pedir apagarlo
+  v.ask() // ask to turn it off
   expect(v.beat(false)).toBe(true)
 })
 
-test('reset() lo deja apagado y sin petición pendiente', () => {
+test('reset() leaves it off with no pending request', () => {
   const v = new NightView(() => 0)
   v.ask()
   v.beat(true)
@@ -77,28 +77,28 @@ test('reset() lo deja apagado y sin petición pendiente', () => {
   expect(v.beat(false)).toBe(false)
 })
 
-test('NightBoost: sube el brillo hasta el del modo noche y recuerda el de antes', () => {
+test('NightBoost: raises brightness to the night mode level and remembers the previous one', () => {
   const boost = new NightBoost(200)
   expect(boost.raise(120)).toBe(200)
   expect(boost.end()).toBe(120)
 })
 
-test('NightBoost: si ya estaba por encima, no sube ni recuerda nada', () => {
+test('NightBoost: if it was already above, it neither raises nor remembers anything', () => {
   const boost = new NightBoost(200)
   expect(boost.raise(250)).toBe(250)
   expect(boost.end()).toBeNull()
-  expect(boost.raise(200)).toBe(200) // justo en el mínimo tampoco
+  expect(boost.raise(200)).toBe(200) // exactly at the minimum, neither
   expect(boost.end()).toBeNull()
 })
 
-test('NightBoost: end() devuelve lo recordado una sola vez', () => {
+test('NightBoost: end() returns what it remembered only once', () => {
   const boost = new NightBoost(200)
   boost.raise(80)
   expect(boost.end()).toBe(80)
   expect(boost.end()).toBeNull()
 })
 
-test('NightBoost: dos subidas sin final guardan el primer "antes"', () => {
+test('NightBoost: two raises without an end keep the first "before"', () => {
   const boost = new NightBoost(200)
   expect(boost.raise(120)).toBe(200)
   expect(boost.raise(150)).toBe(200)

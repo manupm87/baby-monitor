@@ -1,5 +1,5 @@
-/* La página de presentación: el mismo "Lamparilla" de la aplicación (tokens.css), pero una página que se
-   lee y se desplaza, no una aplicación a pantalla fija. Sin scripts: todo es HTML y esta hoja. */
+/* The landing page: the app's same "Lamparilla" (tokens.css), but a page that is read and scrolled, not an
+   app on a fixed screen. No scripts: it is all HTML and this stylesheet. */
 
 @import '@fontsource-variable/fraunces';
 @import '@fontsource-variable/figtree';
@@ -18,7 +18,7 @@
 html {
   background: var(--bg);
   scroll-behavior: smooth;
-  /* Un ancla no queda debajo de la cabecera fija. */
+  /* An anchor doesn't end up under the fixed header. */
   scroll-padding-top: 84px;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -73,7 +73,7 @@ a {
   stroke-linejoin: round;
 }
 
-/* El ancho de lectura de toda la página y sus márgenes (con las zonas seguras del dispositivo). */
+/* The reading width of the whole page and its margins (with the device's safe areas). */
 .top,
 main > section,
 .foot {
@@ -84,12 +84,12 @@ main > section,
   padding-inline: calc(var(--gutter) + env(safe-area-inset-left)) calc(var(--gutter) + env(safe-area-inset-right));
 }
 
-/* Nada se sale de lado: el resplandor y la pantalla girada de la portada se recortan aquí. */
+/* Nothing overflows sideways: the glow and the hero's tilted screen are clipped here. */
 main {
   overflow-x: clip;
 }
 
-/* ——— Piezas ——— */
+/* ——— Pieces ——— */
 
 .btn {
   display: inline-flex;
@@ -165,7 +165,7 @@ main {
   color: var(--muted);
 }
 
-/* La media luna ámbar de la aplicación (src/style.css, .mark), a escala con --mark. */
+/* The app's amber crescent moon (src/style.css, .mark), scaled with --mark. */
 .mark {
   --mark: 28px;
   position: relative;
@@ -196,7 +196,7 @@ main {
   --mark: 64px;
 }
 
-/* ——— Aviso del otro idioma ——— */
+/* ——— Other-language notice ——— */
 
 .lang-hint {
   padding: 10px 20px;
@@ -211,7 +211,7 @@ main {
   font-weight: var(--weight-strong);
 }
 
-/* ——— Cabecera ——— */
+/* ——— Header ——— */
 
 .top {
   position: sticky;
@@ -263,8 +263,8 @@ main {
   color: var(--fg);
 }
 
-/* En pantallas estrechas, la cabecera es la marca y el botón; las secciones están a un desplazamiento, y el
-   otro idioma, en el pie. */
+/* On narrow screens, the header is the brand and the button; the sections are a scroll away, and the
+   other language is in the footer. */
 @media (max-width: 860px) {
   .nav {
     display: none;
@@ -286,7 +286,7 @@ main {
   }
 }
 
-/* ——— Portada ——— */
+/* ——— Hero ——— */
 
 .hero {
   display: grid;
@@ -338,8 +338,8 @@ main {
   font-size: var(--text-sm);
 }
 
-/* Las dos pantallas: delante, el espectador; detrás y más pequeña, la cámara. Todo va en em: la
-   ilustración entera se escala con su `font-size`. */
+/* The two screens: in front, the viewer; behind and smaller, the camera. Everything is in em: the whole
+   illustration scales with its `font-size`. */
 .hero-art {
   position: relative;
   justify-self: center;
@@ -400,7 +400,7 @@ main {
   background: #1c1826;
 }
 
-/* El halo ámbar del espectador cuando hay ruido. */
+/* The viewer's amber halo when there is noise. */
 .shot-glow {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent), 0 0 1.6em color-mix(in srgb, var(--accent) 38%, transparent);
 }
@@ -568,7 +568,7 @@ main {
   height: 1.6em;
 }
 
-/* ——— Secciones ——— */
+/* ——— Sections ——— */
 
 .band {
   padding-block: clamp(48px, 8vw, 96px);
@@ -627,7 +627,7 @@ main {
   font-size: var(--title-sm);
 }
 
-/* Los pasos: el número a la izquierda y el texto a su lado. */
+/* The steps: the number on the left and the text beside it. */
 .step {
   display: flex;
   gap: 18px;
@@ -692,7 +692,7 @@ main {
   height: 18px;
 }
 
-/* La banda de privacidad, sobre un fondo propio de lado a lado. */
+/* The privacy band, on its own edge-to-edge background. */
 .band-surface .feature {
   background: var(--surface-2);
 }
@@ -713,15 +713,15 @@ main > .band-surface {
   border-top: 0;
 }
 
-/* ——— El emparejamiento, animado ———
-   Dos dispositivos y lo que pasa entre ellos, en un ciclo de 16 s con cuatro tiempos:
-     1 (0–22 %)   en la cámara se pulsa «Cámara» y empieza a emitir;
-     2 (22–47 %)  la cámara enseña el QR y el otro dispositivo lo escanea;
-     3 (47–66 %)  se encuentran por internet: dos mensajes cifrados, de ida y de vuelta;
-     4 (66–100 %) el vídeo y el sonido van directos por la wifi; internet se apaga.
-   Cada pieza tiene su animación con esos porcentajes; todas duran lo mismo y empiezan a la vez, así que van
-   acompasadas (también los tres pasos de al lado). El estado sin animación de cada pieza es el del tiempo 4:
-   es lo que se ve con prefers-reduced-motion. Todo va en em: la escena se escala con su `font-size`. */
+/* ——— Pairing, animated ———
+   Two devices and what happens between them, in a 16 s cycle with four beats:
+     1 (0–22 %)   on the camera, «Cámara» is tapped and it starts streaming;
+     2 (22–47 %)  the camera shows the QR and the other device scans it;
+     3 (47–66 %)  they find each other over the internet: two encrypted messages, there and back;
+     4 (66–100 %) video and sound go directly over the Wi-Fi; the internet goes dark.
+   Each piece has its animation with those percentages; they all last the same and start together, so they
+   stay in step (the three steps beside them too). Each piece's non-animated state is that of beat 4: it
+   is what shows with prefers-reduced-motion. Everything is in em: the scene scales with its `font-size`. */
 
 .flow {
   --cycle: 16s;
@@ -754,7 +754,7 @@ main > .band-surface {
   animation: step-3 var(--cycle) infinite;
 }
 
-/* El ancho de la escena es el de su caja: 30em = 100cqw. */
+/* The scene's width is its box's: 30em = 100cqw. */
 .stage-box {
   container-type: inline-size;
   width: 100%;
@@ -835,7 +835,7 @@ main > .band-surface {
   font-size: 0.62em;
 }
 
-/* Cámara: el inicio (se pulsa «Cámara»), la emisión y la hoja del QR. */
+/* Camera: home («Cámara» is tapped), streaming and the QR sheet. */
 .a-home {
   align-content: center;
   gap: 0.6em;
@@ -863,7 +863,7 @@ main > .band-surface {
   height: 1.5em;
 }
 
-/* El toque: un círculo que se abre y se va. */
+/* The tap: a circle that opens up and fades away. */
 .tap {
   position: absolute;
   top: 50%;
@@ -917,7 +917,7 @@ main > .band-surface {
   fill: #16131d;
 }
 
-/* Espectador: en reposo, escaneando, buscando y en directo. */
+/* Viewer: idle, scanning, searching and live. */
 .b-idle {
   place-content: center;
   opacity: 0;
@@ -1034,13 +1034,13 @@ main > .band-surface {
   background: var(--surface);
 }
 
-/* Las barras que se mueven (aquí y en la demostración del sonido). */
+/* The moving bars (here and in the sound demo). */
 .bars-live i {
   transform-origin: center;
   animation: bar var(--t, 1s) ease-in-out var(--d, 0s) infinite;
 }
 
-/* Entre los dos: arriba, internet (solo en el tiempo 3); abajo, la wifi (siempre, y con vídeo en el 4). */
+/* Between the two: on top, the internet (only in beat 3); below, the Wi-Fi (always, and with video in 4). */
 .lane-net,
 .lane-wifi {
   position: absolute;
@@ -1095,7 +1095,7 @@ main > .band-surface {
   color: var(--ok);
 }
 
-/* Los mensajes cifrados: de la cámara a internet y al espectador, y de vuelta. */
+/* The encrypted messages: from the camera to the internet and to the viewer, and back. */
 .packet {
   position: absolute;
   top: 7.6em;
@@ -1130,7 +1130,7 @@ main > .band-surface {
   animation: flow-wifi var(--cycle) infinite;
 }
 
-/* Un cable de puntos por el que corren otros más vivos, de la cámara al espectador. */
+/* A dotted wire along which brighter dots run, from the camera to the viewer. */
 .wire {
   position: relative;
   display: block;
@@ -1303,9 +1303,9 @@ main > .band-surface {
   to { opacity: 0; transform: scale(1.9); }
 }
 
-/* ——— Las funciones, cada una con su demostración ———
-   Una pantalla pequeña en la cabecera de la tarjeta, con un ciclo propio. Sin animación queda un estado
-   que también se entiende. */
+/* ——— The features, each with its demo ———
+   A small screen at the top of the card, with its own cycle. Without animation, a state that still makes
+   sense remains. */
 
 .feature-demo {
   padding: 14px 14px 24px;
@@ -1348,7 +1348,7 @@ main > .band-surface {
   font-size: 0.78em;
 }
 
-/* Alarma: de «En directo» a la capa roja de «Sin señal», y vuelta. */
+/* Alarm: from «En directo» to the red «Sin señal» overlay, and back. */
 .alarm {
   position: absolute;
   inset: 0;
@@ -1370,7 +1370,7 @@ main > .band-surface {
   animation: demo-shake 0.5s ease-in-out infinite alternate;
 }
 
-/* Sonido: las barras y el halo ámbar que se enciende con ellas. */
+/* Sound: the bars and the amber halo that lights up with them. */
 .demo-sound {
   padding: 0 1.4em;
 }
@@ -1390,7 +1390,7 @@ main > .band-surface {
   animation: demo-halo 2.4s ease-in-out infinite;
 }
 
-/* Modo noche: la misma habitación, a oscuras y aclarada. */
+/* Night mode: the same room, dark and brightened. */
 .night-scene {
   position: absolute;
   inset: 0;
@@ -1401,7 +1401,7 @@ main > .band-surface {
   animation: demo-night-chip 7s infinite;
 }
 
-/* Red local: el vídeo va de un dispositivo al otro; la ruta hacia fuera aparece y se corta. */
+/* Local network: the video goes from one device to the other; the route outside appears and is cut. */
 .demo-lan {
   flex-direction: column;
   gap: 0.7em;
@@ -1466,7 +1466,7 @@ main > .band-surface {
   animation: demo-lan-cross 6s infinite;
 }
 
-/* Más espectadores: van llegando de uno en uno. */
+/* More viewers: they arrive one by one. */
 .crowd {
   display: flex;
   gap: 0.4em;
@@ -1484,7 +1484,7 @@ main > .band-surface {
   animation-name: demo-join-3;
 }
 
-/* La cámara: la pantalla se atenúa y sigue emitiendo; un toque la despierta. */
+/* The camera: the screen dims and keeps streaming; a tap wakes it. */
 .dimmer {
   position: absolute;
   inset: 0;
@@ -1581,8 +1581,8 @@ main > .band-surface {
   84%, 100% { opacity: 0; transform: scale(1.9); }
 }
 
-/* Fuera de la vista, paradas (lo pone el script del final de la página); al volver a empezar, un instante
-   sin animación para que arranquen todas de cero. */
+/* Out of view, stopped (set by the script at the end of the page); when starting again, an instant with no
+   animation so that they all start from zero. */
 .anim.off,
 .anim.off *,
 .anim.off *::after {
@@ -1595,7 +1595,7 @@ main > .band-surface {
   animation: none !important;
 }
 
-/* ——— Las dos versiones ——— */
+/* ——— The two versions ——— */
 
 .versions {
   display: grid;
@@ -1656,7 +1656,7 @@ main > .band-surface {
   font-size: var(--text-sm);
 }
 
-/* ——— Requisitos y preguntas ——— */
+/* ——— Requirements and questions ——— */
 
 .band-split {
   display: grid;
@@ -1719,7 +1719,7 @@ main > .band-surface {
   text-wrap: pretty;
 }
 
-/* ——— Cierre y pie ——— */
+/* ——— Closing and footer ——— */
 
 .closing {
   display: grid;
@@ -1787,7 +1787,7 @@ main > .band-surface {
     transition: none;
   }
 
-  /* Sin movimiento: cada pieza se queda en su estado de reposo (la escena, con los dos en directo). */
+  /* No motion: each piece stays in its resting state (the scene, with both live). */
   .anim,
   .anim *,
   .anim *::after {

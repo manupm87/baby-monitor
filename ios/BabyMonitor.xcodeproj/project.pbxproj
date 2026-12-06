@@ -156,11 +156,11 @@
 				};
 			};
 			buildConfigurationList = BB0000000000000000000030 /* Build configuration list for PBXProject "BabyMonitor" */;
-			developmentRegion = es;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				es,
 				en,
+				es,
 				Base,
 			);
 			mainGroup = BB0000000000000000000003;
@@ -279,11 +279,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
-				INFOPLIST_KEY_NSCameraUsageDescription = "En modo cámara, la cámara emite al bebé a los espectadores de casa. También se usa para leer el QR de la cámara.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para encontrar la cámara y los espectadores en la wifi de casa. El vídeo y el sonido no salen de tu red.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "En modo cámara, el micrófono emite el sonido del bebé a los espectadores de casa. Al mirar, solo se usa mientras mantienes pulsado Hablar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "In camera mode, the camera streams your baby to the viewers at home. It’s also used to read the camera’s QR code.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "To find the camera and viewers on your home Wi-Fi. Video and sound never leave your network.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "In camera mode, the microphone streams your baby’s sound to the viewers at home. When watching, it’s only used while you hold down Talk.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para guardar en Fotos las fotos y los vídeos que hagas del bebé.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "To save the photos and videos you take of your baby to Photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -315,11 +315,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
-				INFOPLIST_KEY_NSCameraUsageDescription = "En modo cámara, la cámara emite al bebé a los espectadores de casa. También se usa para leer el QR de la cámara.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para encontrar la cámara y los espectadores en la wifi de casa. El vídeo y el sonido no salen de tu red.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "En modo cámara, el micrófono emite el sonido del bebé a los espectadores de casa. Al mirar, solo se usa mientras mantienes pulsado Hablar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "In camera mode, the camera streams your baby to the viewers at home. It’s also used to read the camera’s QR code.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "To find the camera and viewers on your home Wi-Fi. Video and sound never leave your network.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "In camera mode, the microphone streams your baby’s sound to the viewers at home. When watching, it’s only used while you hold down Talk.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para guardar en Fotos las fotos y los vídeos que hagas del bebé.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "To save the photos and videos you take of your baby to Photos.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

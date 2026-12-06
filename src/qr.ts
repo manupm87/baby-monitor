@@ -1,13 +1,14 @@
 import qrcode from 'qrcode-generator'
 
-// Dibuja `text` como código QR en `canvas`, en blanco y negro y con su margen. El texto queda también
-// en `data-url` (es lo mismo que lee cualquiera que escanee el QR; las pruebas lo leen de ahí).
+// Draws `text` as a QR code on `canvas`, in black and white and with its margin. The text is also kept
+// in `data-url` (it is what anyone scanning the QR reads; the tests read it from there).
 export function drawQr(canvas: HTMLCanvasElement, text: string): void {
   canvas.dataset.url = text
   const qr = qrcode(0, 'M')
   qr.addData(text)
   qr.make()
-  const quiet = 4 // margen blanco que piden los lectores de QR, en módulos
+  const quiet = 4 // white margin QR readers need, in modules
+
   const cell = 6
   const modules = qr.getModuleCount()
   canvas.width = canvas.height = (modules + quiet * 2) * cell

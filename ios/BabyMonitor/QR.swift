@@ -3,7 +3,7 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 import UIKit
 
-/// El QR de la cámara, dibujado sin suavizar para que se lea bien.
+/// The camera's QR code, drawn without smoothing so it scans well.
 struct QRCodeView: View {
     let text: String
 

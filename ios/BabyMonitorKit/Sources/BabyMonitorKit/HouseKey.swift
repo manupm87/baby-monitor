@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// La clave de casa: 32 bytes aleatorios que crea la cámara y viajan en el QR.
-/// Con ella se reconoce el servicio Bonjour de la cámara y se cifra el canal de control.
+/// The house key: 32 random bytes the camera creates, carried in the QR code.
+/// It identifies the camera's Bonjour service and encrypts the control channel.
 public struct HouseKey: Equatable, Sendable {
     public static let byteCount = 32
 
@@ -20,10 +20,10 @@ public struct HouseKey: Equatable, Sendable {
 
     var symmetricKey: SymmetricKey { SymmetricKey(data: data) }
 
-    /// Nombre del servicio Bonjour: `bm-` y los 8 primeros bytes de `HMAC(clave, "servicio")`.
-    /// La red ve el nombre, no la clave, y dos casas en la misma wifi no se mezclan.
+    /// Bonjour service name: `bm-` and the first 8 bytes of `HMAC(key, "service")`.
+    /// The network sees the name, not the key, and two houses on the same Wi-Fi don't mix.
     public var serviceName: String {
-        let mac = HMAC<SHA256>.authenticationCode(for: Data("servicio".utf8), using: symmetricKey)
+        let mac = HMAC<SHA256>.authenticationCode(for: Data("service".utf8), using: symmetricKey)
         return "bm-" + Data(mac).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -35,11 +35,11 @@ public struct HouseKey: Equatable, Sendable {
     }
 }
 
-/// El enlace del QR: `babymonitor://casa#<clave en base64url>`.
-/// La clave va en el fragmento, como en la web.
+/// The QR link: `babymonitor://home#<key in base64url>`.
+/// The key goes in the fragment, as on the web.
 public enum PairingLink {
     public static let scheme = "babymonitor"
-    public static let host = "casa"
+    public static let host = "home"
 
     public static func url(for key: HouseKey) -> URL {
         URL(string: "\(scheme)://\(host)#\(key.base64URL)")!
@@ -52,7 +52,7 @@ public enum PairingLink {
         return HouseKey(base64URL: fragment)
     }
 
-    /// Para un enlace pegado a mano: admite espacios y saltos de línea alrededor.
+    /// For a link pasted by hand: allows surrounding spaces and line breaks.
     public static func key(from text: String) -> HouseKey? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed) else { return nil }

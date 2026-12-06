@@ -1,15 +1,15 @@
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-// Con extensión, como todo lo que carga este archivo (src/landing/page.ts y lo que importa): así lo puede
-// cargar también Node sin empaquetar, que es como Vite leerá su configuración.
+// With the extension, like everything this file loads (src/landing/page.ts and its imports): that way Node
+// can load it without bundling, which is how Vite reads its configuration.
 import { landingLanguage, renderLanding } from './src/landing/page.ts'
 
-// Tres páginas: la de presentación en español (index.html) y en inglés (en/index.html), y la versión web
-// (app/index.html, la aplicación de src/main.ts).
+// Three pages: the landing page in Spanish (index.html) and in English (en/index.html), and the web version
+// (app/index.html, the app in src/main.ts).
 const PAGES = { index: 'index.html', en: 'en/index.html', app: 'app/index.html' }
 
-// Rellena las dos páginas de presentación con su HTML (src/landing/page.ts) antes de que Vite las procese:
-// así las hojas de estilo y las direcciones que llevan pasan por el empaquetado como las de cualquier página.
+// Fills the two landing pages with their HTML (src/landing/page.ts) before Vite processes them: that way the
+// stylesheets and addresses they carry go through the bundler like any page's.
 function landing(): Plugin {
   return {
     name: 'landing',
@@ -19,7 +19,7 @@ function landing(): Plugin {
         const lang = landingLanguage(path)
         if (!lang) return html
         const { head, body } = renderLanding(lang)
-        // Con función: en un texto de reemplazo, "$'" y "$&" tienen significado, y los scripts los llevan.
+        // With a function: in a replacement string, "$'" and "$&" have a meaning, and the scripts contain them.
         return html.replace('<!--landing:head-->', () => head).replace('<!--landing:body-->', () => body)
       },
     },
@@ -36,9 +36,9 @@ export default defineConfig({
     },
   },
   test: {
-    // e2e/ es de Playwright: Vitest solo ejecuta las pruebas de unidad.
+    // e2e/ belongs to Playwright: Vitest only runs the unit tests.
     include: ['tests/**/*.test.ts'],
-    // Las pruebas de unidad, en español aunque la máquina esté en otro idioma.
+    // The unit tests run in Spanish even if the machine is in another language.
     setupFiles: ['tests/setup.ts'],
   },
 })
