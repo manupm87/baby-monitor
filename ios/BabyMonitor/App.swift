@@ -205,10 +205,13 @@ struct RootView: View {
 /// El menú discreto de arriba a la derecha: cambiar de modo, pegar un enlace…
 struct OptionsMenu<Content: View>: View {
     @ViewBuilder let content: Content
+    @State private var showsAbout = false
 
     var body: some View {
         Menu {
             content
+            Divider()
+            Button("Acerca de", systemImage: "info.circle") { showsAbout = true }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.headline)
@@ -217,6 +220,7 @@ struct OptionsMenu<Content: View>: View {
                 .background(.black.opacity(0.55), in: Circle())
         }
         .accessibilityLabel("Opciones")
+        .sheet(isPresented: $showsAbout) { AboutView() }
     }
 }
 

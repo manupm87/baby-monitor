@@ -23,5 +23,8 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<!-- Solo cifrado estándar (TLS/DTLS-SRTP de WebRTC y AES-GCM de CryptoKit): exento. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
