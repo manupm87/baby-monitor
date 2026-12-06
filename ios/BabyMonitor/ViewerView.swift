@@ -84,6 +84,7 @@ struct ViewerView: View {
                 controller.media.stopVideo()
                 controller.talk(false)
             }
+            if phase == .active { controller.pip.appBecameActive() }
         }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true

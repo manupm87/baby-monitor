@@ -68,6 +68,12 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate {
         notice.isHidden = text == nil
     }
 
+    /// Se vuelve a la app por otro camino (la Live Activity, el icono): la ventana flotante sobra.
+    func appBecameActive() {
+        guard let controller, controller.isPictureInPictureActive else { return }
+        controller.stopPictureInPicture()
+    }
+
     func stop() {
         controller?.stopPictureInPicture()
         controller = nil
