@@ -12,7 +12,7 @@ final class LullabyPlayer {
 
     static let duration: TimeInterval = 30 * 60
     private static let fadeOut: TimeInterval = 8
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "audio")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "audio")
 
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private var timer: Task<Void, Never>?

@@ -27,7 +27,7 @@ final class ViewerMedia {
     private(set) var shots = 0
     let toast: Toast
 
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "video")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
     @ObservationIgnored private let tap = FrameTap()
     @ObservationIgnored private var track: RTCVideoTrack?
     @ObservationIgnored private var recorder: VideoRecorder?
@@ -198,7 +198,7 @@ enum FrameImage {
 /// de cada trozo de sonido. Empieza con el primer fotograma.
 final class VideoRecorder: @unchecked Sendable {
     private let url: URL
-    private let queue = DispatchQueue(label: "com.manupm87.babymonitor.grabacion")
+    private let queue = DispatchQueue(label: "com.dobratechlabs.babymonitor.grabacion")
     private var writer: AVAssetWriter?
     private var video: AVAssetWriterInputPixelBufferAdaptor?
     private var audio: AVAssetWriterInput?
@@ -208,7 +208,7 @@ final class VideoRecorder: @unchecked Sendable {
     /// Empieza en -∞: un CMTime inválido compara como mayor que cualquier otro.
     private var lastVideo: CMTime = .negativeInfinity
     private var finished = false
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "video")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
 
     init(url: URL) {
         self.url = url

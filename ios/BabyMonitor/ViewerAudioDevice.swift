@@ -31,7 +31,7 @@ final class ViewerAudioDevice: NSObject, RTCAudioDevice {
     /// Lo que se va reproduciendo, para grabar: muestras de 16 bits, cuántas y su hora (host time).
     typealias Sink = @Sendable (UnsafePointer<Int16>, Int, UInt64) -> Void
 
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "audio")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "audio")
     static let rate = 48_000.0
     /// Fotogramas que se piden a WebRTC de una vez (el render los trocea si pide más).
     private static let chunk = 1024

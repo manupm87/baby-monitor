@@ -7,9 +7,10 @@ Lo que hay que poner en App Store Connect y los pasos para subir la app.
 - Cuenta del Apple Developer Program (de pago). La cuenta gratuita no sube a la tienda.
 - En Xcode, el equipo de firma (`DEVELOPMENT_TEAM`) debe ser el de esa cuenta en los cuatro
   ajustes del proyecto (app y widget, Debug y Release).
-- Los identificadores se quedan como están: `com.manupm87.babymonitor`,
-  `com.manupm87.babymonitor.actividad` y `group.com.manupm87.babymonitor`. Xcode los registra
-  solo con la firma automática. El identificador de la app no se puede cambiar después de la primera subida.
+- Identificadores: `com.dobratechlabs.babymonitor` (app), `com.dobratechlabs.babymonitor.actividad`
+  (Live Activity) y `group.com.dobratechlabs.babymonitor` (App Group). Son de la empresa aunque la
+  cuenta sea personal: así no cambian al pasar la app a la cuenta de Dobra Tech Labs. Xcode los
+  registra solo con la firma automática. El de la app no se puede cambiar después de la primera subida.
 - Subir `MARKETING_VERSION` (hoy 0.1) a 1.0 para la primera versión pública y
   `CURRENT_PROJECT_VERSION` en cada subida.
 

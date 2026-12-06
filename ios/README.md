@@ -32,7 +32,7 @@ para cerrarla y pausa), con "Sin señal" en rojo si se pierde. Mientras mira, ha
 Dynamic Island: el estado, una foto de la cámara que se renueva cada 10 s y
 botones de Noche y Nana (poner/parar y siguiente), que funcionan sin abrir la
 app. La extensión (`BabyMonitorWidget/`) comparte con la app `Shared/` y la
-carpeta del App Group `group.com.manupm87.babymonitor`. Una cámara sin espectadores enseña un visor de QR: ahí se pone el QR
+carpeta del App Group `group.com.dobratechlabs.babymonitor`. Una cámara sin espectadores enseña un visor de QR: ahí se pone el QR
 de otra cámara para pasar a mirarla.
 
 Hace: cámara → espectador con vídeo, sonido, QR, latidos, "Sin señal" en

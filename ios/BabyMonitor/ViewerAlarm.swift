@@ -51,7 +51,7 @@ enum AudioClips {
 /// - Si una llamada u otra app le quita el sonido, desde cuándo (más de 5 s es "Sin señal").
 @Observable @MainActor
 final class ViewerAudio {
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "audio")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "audio")
 
     private(set) var stoppedSince: Date?
     private var keepAlive: AVAudioPlayer?

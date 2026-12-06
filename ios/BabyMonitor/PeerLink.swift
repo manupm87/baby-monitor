@@ -72,7 +72,7 @@ enum RTC {
 /// Envía por el canal sus candidatos y solo acepta los del otro si son de la red local.
 /// Todo se usa desde el hilo principal; las llamadas de WebRTC se pasan a él.
 final class PeerLink: NSObject, RTCPeerConnectionDelegate {
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "webrtc")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "webrtc")
     let connection: RTCPeerConnection
     private let channel: ControlChannel
     private var pendingCandidates: [RTCIceCandidate] = []

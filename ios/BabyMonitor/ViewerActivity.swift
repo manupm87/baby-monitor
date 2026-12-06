@@ -10,7 +10,7 @@ import UIKit
 final class ViewerActivity {
     typealias State = MonitorActivityAttributes.ContentState
 
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "actividad")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "actividad")
     private static let staleAfter: TimeInterval = 60
     /// Aunque nada cambie, se vuelve a mandar cada tanto para que no se vea caducada.
     private static let refreshEvery: TimeInterval = 20

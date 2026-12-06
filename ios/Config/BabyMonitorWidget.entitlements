@@ -5,7 +5,7 @@
 	<!-- Carpeta compartida con la Live Activity: la última imagen de la cámara. -->
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.manupm87.babymonitor</string>
+		<string>group.com.dobratechlabs.babymonitor</string>
 	</array>
 </dict>
 </plist>

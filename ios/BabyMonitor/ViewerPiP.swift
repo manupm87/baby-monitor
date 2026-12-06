@@ -9,7 +9,7 @@ import WebRTC
 /// plano. La cámara manda la imagen ya girada (`PeerLink.withoutRotationFlag`): la capa no gira.
 @MainActor
 final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
-    private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "video")
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
 
     /// La vista que pinta el vídeo; la pantalla del espectador la coloca donde toca.
     let view = SampleView()

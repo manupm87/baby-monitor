@@ -20,7 +20,7 @@ struct MonitorActivityAttributes: ActivityAttributes {
 }
 
 enum MonitorShared {
-    static let group = "group.com.manupm87.babymonitor"
+    static let group = "group.com.dobratechlabs.babymonitor"
 
     /// La última foto pequeña de la cámara, en la carpeta compartida con la extensión.
     static var snapshotURL: URL? {
