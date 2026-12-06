@@ -199,7 +199,9 @@ final class VideoRecorder: @unchecked Sendable {
     private var audio: AVAssetWriterInput?
     private var audioFormat: CMAudioFormatDescription?
     private var start: CMTime?
-    private var lastVideo: CMTime = .invalid
+    /// El tiempo del último fotograma escrito (cada uno tiene que ir después del anterior).
+    /// Empieza en -∞: un CMTime inválido compara como mayor que cualquier otro.
+    private var lastVideo: CMTime = .negativeInfinity
     private var finished = false
     private static let log = Logger(subsystem: "com.manupm87.babymonitor", category: "video")
 
