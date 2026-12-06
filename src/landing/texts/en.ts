@@ -8,7 +8,7 @@
 //
 // Every sentence about the web version is a public promise, checked against the README and the code; if
 // they change, change this too. About the iPhone app, only what its design has settled is said
-// (docs/superpowers/specs/2026-12-04-apps-nativas-design.md, on the `construccion` branch), as an intention
+// (docs/superpowers/specs/2026-12-05-native-app-design.md), as an intention
 // and not as a fact: it isn't published yet.
 export const en = {
   'meta title': 'Baby monitor: live video and sound that stay on your Wi-Fi',

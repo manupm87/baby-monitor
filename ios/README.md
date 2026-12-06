@@ -4,7 +4,8 @@ The same idea as the web app, without the internet: the camera advertises itself
 the home Wi-Fi, the handshake is encrypted with the QR code's key, and video and sound travel over
 WebRTC directly between the devices. It doesn't talk to the web app.
 Design: `docs/superpowers/specs/2026-12-05-native-app-design.md`. Protocol
-(the contract with the future Android app): `docs/protocol.md`.
+(the contract with the Android app, `android/`): `docs/protocol.md`, with test vectors that both
+apps check (`docs/protocol-vectors.json`).
 
 The UI is in English, with a Spanish translation: `BabyMonitor/Localizable.xcstrings`,
 `BabyMonitorWidget/Localizable.xcstrings` and, for the permission prompts and the app name,
@@ -60,7 +61,7 @@ real devices.
 ## Development
 
 ```sh
-cd ios/BabyMonitorKit && swift test   # protocol, encryption, local network, channel over localhost
+cd ios/BabyMonitorKit && swift test   # protocol, shared vectors, encryption, local network, channel over localhost
 ```
 
 The simulator has no camera: it's useful for the viewer and the screens. Real testing needs two

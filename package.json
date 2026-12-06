@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "relays:check": "node scripts/relays/check.mjs",
-    "og": "node scripts/landing/og.mjs"
+    "og": "node scripts/landing/og.mjs",
+    "protocol:vectors": "node scripts/protocol/write.mjs"
   },
   "dependencies": {
     "@trystero-p2p/torrent": "0.27.0",

@@ -112,7 +112,8 @@ public enum Message: Equatable, Sendable {
         case let .unknown(type):
             object = ["t": type]
         }
-        return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        // Canonical form (`docs/protocol.md`): sorted keys, no whitespace, slashes not escaped.
+        return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 
     public static func decode(_ data: Data) throws -> Message {
@@ -125,15 +126,19 @@ public enum Message: Equatable, Sendable {
             return value
         }
         func int(_ key: String) throws -> Int {
-            // JSONSerialization yields NSNumber: a Bool would also pass as 0/1, so it's rejected.
-            guard let number = object[key] as? NSNumber, !number.isBool else { throw MessageError.malformed }
-            return number.intValue
+            // JSONSerialization yields NSNumber: a Bool would also pass as 0/1, so it's rejected, and so
+            // is a number with a fractional part.
+            guard let number = object[key] as? NSNumber, !number.isBool,
+                  let value = Int(exactly: number.doubleValue)
+            else { throw MessageError.malformed }
+            return value
         }
-        /// A string that may be missing; if present, it must be a string.
+        /// An optional field: missing or `null` is absent; anything else must have the right type.
+        func isAbsent(_ key: String) -> Bool {
+            object[key] == nil || object[key] is NSNull
+        }
         func optionalString(_ key: String) throws -> String? {
-            guard let value = object[key] else { return nil }
-            guard let text = value as? String else { throw MessageError.malformed }
-            return text
+            isAbsent(key) ? nil : try string(key)
         }
         func bool(_ key: String) throws -> Bool {
             guard let number = object[key] as? NSNumber, number.isBool else { throw MessageError.malformed }
@@ -151,14 +156,14 @@ public enum Message: Equatable, Sendable {
         case "candidate":
             let line = try int("line")
             guard let index = Int32(exactly: line) else { throw MessageError.malformed }
-            return .candidate(Candidate(sdp: try string("sdp"), sdpMid: object["mid"] as? String, sdpMLineIndex: index))
+            return .candidate(Candidate(sdp: try string("sdp"), sdpMid: try optionalString("mid"), sdpMLineIndex: index))
         case "heartbeat":
             return .beat(Beat(
                 streaming: try bool("streaming"),
-                video: object["video"] == nil ? true : try bool("video"),
+                video: isAbsent("video") ? true : try bool("video"),
                 viewers: try int("viewers"),
                 night: try bool("night"),
-                reason: object["reason"] as? String,
+                reason: try optionalString("reason"),
                 lullaby: try optionalString("lullaby")
             ))
         case "night":
