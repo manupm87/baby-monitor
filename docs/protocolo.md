@@ -67,6 +67,7 @@ falta o tiene otro tipo hace que se ignore ese mensaje.
 | `latido` | cámara, cada 2 s | `emitiendo` (bool: llega sonido), `imagen` (bool, opcional, `true` si falta: llega imagen), `espectadores` (entero), `noche` (bool, lo aplicado), `motivo` (texto, opcional), `nana` (texto, opcional: lo que suena) | Estado de la cámara. Sin imagen pero emitiendo (app en segundo plano, cámara ocupada): el espectador oye y lo dice, sin alarma. |
 | `noche` | espectador | `on` (bool) | Pedir el modo noche; gana la última petición, también la de la propia cámara. La cámara contesta con un `latido`. Si a los 6 s `noche` no coincide, el espectador dice que la cámara no lo admite. |
 | `nana` | espectador | `id` (texto, opcional: `brahms`, `estrellita`, `luna`, `ruido`; sin `id`, parar) | Que suene en la cámara, en bucle, hasta 30 min. Gana la última petición; la cámara también puede pararla. Un `id` desconocido se ignora. La cámara contesta con un `latido`. |
+| `foto` | los dos | `jpg` (texto base64, solo de la cámara) | Sin `jpg`, el espectador pide una foto pequeña (el lado mayor ≤ 480 px); la cámara contesta con una si tiene imagen. Para la Live Activity del espectador, cada 10 s: con el móvil bloqueado el espectador no puede decodificar vídeo. |
 | `adios` | los dos | — | Se va a propósito. |
 
 ## WebRTC

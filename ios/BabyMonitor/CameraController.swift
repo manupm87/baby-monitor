@@ -42,6 +42,8 @@ final class CameraController {
     private var running = false
     private var device: AVCaptureDevice?
     private let keepAlive = BackgroundKeepAlive()
+    /// El último fotograma, para las fotos pequeñas que piden los espectadores.
+    private let frames = FrameTap()
     private let scanner = AVCaptureMetadataOutput()
     private let scanDelegate = ScanDelegate()
     private static let nightKey = "bm.noche"
@@ -63,6 +65,7 @@ final class CameraController {
         videoTrack = factory.videoTrack(with: source, trackId: "video0")
         audioTrack = factory.audioTrack(with: factory.audioSource(with: RTC.microphoneConstraints), trackId: "audio0")
         advertiser = CameraAdvertiser(house: house)
+        videoTrack.add(frames)
     }
 
     func start() {
@@ -346,12 +349,24 @@ final class CameraController {
             viewer.channel.close()
         case let .night(on):
             setNight(on)
+        case .snapshot(nil):
+            sendSnapshot(to: viewer.channel)
         case let .lullaby(id):
             // Un identificador desconocido (de una versión nueva) no para lo que suena.
             if let id, Lullaby(rawValue: id) == nil { return }
             lullaby.play(id.flatMap(Lullaby.init))
-        case .offer, .beat, .unknown:
+        case .offer, .beat, .snapshot, .unknown:
             break
+        }
+    }
+
+    /// Una foto pequeña de lo que se ve ahora (sin imagen, nada: el espectador ya lo sabe por el latido).
+    private func sendSnapshot(to channel: ControlChannel) {
+        guard capture == .running, let frame = frames.latest else { return }
+        Task {
+            let jpeg = await Task.detached { FrameImage.jpeg(frame, maxSide: 480, quality: 0.6) }.value
+            guard let jpeg else { return }
+            channel.send(.snapshot(jpeg))
         }
     }
 

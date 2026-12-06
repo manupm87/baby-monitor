@@ -9,14 +9,42 @@
 /* Begin PBXBuildFile section */
 		BB0000000000000000000010 /* BabyMonitorKit in Frameworks */ = {isa = PBXBuildFile; productRef = BB0000000000000000000011 /* BabyMonitorKit */; };
 		BB0000000000000000000012 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = BB0000000000000000000013 /* WebRTC */; };
+		BB0000000000000000000070 /* BabyMonitorWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000060 /* BabyMonitorWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BB0000000000000000000072 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BB0000000000000000000006 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BB0000000000000000000062;
+			remoteInfo = BabyMonitorWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BB0000000000000000000069 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BB0000000000000000000070 /* BabyMonitorWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		BB0000000000000000000001 /* BabyMonitor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BabyMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000000000000000000060 /* BabyMonitorWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BabyMonitorWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		BB0000000000000000000002 /* BabyMonitor */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BabyMonitor; sourceTree = "<group>"; };
+		BB0000000000000000000061 /* BabyMonitorWidget */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BabyMonitorWidget; sourceTree = "<group>"; };
+		BB0000000000000000000067 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -29,6 +57,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BB0000000000000000000064 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -36,6 +71,8 @@
 			isa = PBXGroup;
 			children = (
 				BB0000000000000000000002 /* BabyMonitor */,
+				BB0000000000000000000061 /* BabyMonitorWidget */,
+				BB0000000000000000000067 /* Shared */,
 				BB0000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -44,6 +81,7 @@
 			isa = PBXGroup;
 			children = (
 				BB0000000000000000000001 /* BabyMonitor.app */,
+				BB0000000000000000000060 /* BabyMonitorWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -58,13 +96,16 @@
 				BB0000000000000000000021 /* Sources */,
 				BB0000000000000000000020 /* Frameworks */,
 				BB0000000000000000000022 /* Resources */,
+				BB0000000000000000000069 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				BB0000000000000000000071 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				BB0000000000000000000002 /* BabyMonitor */,
+				BB0000000000000000000067 /* Shared */,
 			);
 			name = BabyMonitor;
 			packageProductDependencies = (
@@ -74,6 +115,27 @@
 			productName = BabyMonitor;
 			productReference = BB0000000000000000000001 /* BabyMonitor.app */;
 			productType = "com.apple.product-type.application";
+		};
+		BB0000000000000000000062 /* BabyMonitorWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BB0000000000000000000066 /* Build configuration list for PBXNativeTarget "BabyMonitorWidget" */;
+			buildPhases = (
+				BB0000000000000000000063 /* Sources */,
+				BB0000000000000000000064 /* Frameworks */,
+				BB0000000000000000000065 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				BB0000000000000000000061 /* BabyMonitorWidget */,
+				BB0000000000000000000067 /* Shared */,
+			);
+			name = BabyMonitorWidget;
+			productName = BabyMonitorWidget;
+			productReference = BB0000000000000000000060 /* BabyMonitorWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -86,6 +148,9 @@
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					BB0000000000000000000005 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					BB0000000000000000000062 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -110,12 +175,20 @@
 			projectRoot = "";
 			targets = (
 				BB0000000000000000000005 /* BabyMonitor */,
+				BB0000000000000000000062 /* BabyMonitorWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		BB0000000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000065 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -132,7 +205,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BB0000000000000000000063 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BB0000000000000000000071 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BB0000000000000000000062 /* BabyMonitorWidget */;
+			targetProxy = BB0000000000000000000072 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		BB0000000000000000000050 /* Debug */ = {
@@ -184,6 +272,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/BabyMonitor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = H4V3LVTG7J;
@@ -193,6 +282,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "En modo cámara, la cámara emite al bebé a los espectadores de casa. También se usa para leer el QR de la cámara.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para encontrar la cámara y los espectadores en la wifi de casa. El vídeo y el sonido no salen de tu red.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "En modo cámara, el micrófono emite el sonido del bebé a los espectadores de casa. Al mirar, solo se usa mientras mantienes pulsado Hablar.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para guardar en Fotos las fotos y los vídeos que hagas del bebé.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -218,6 +308,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/BabyMonitor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = H4V3LVTG7J;
@@ -227,6 +318,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "En modo cámara, la cámara emite al bebé a los espectadores de casa. También se usa para leer el QR de la cámara.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para encontrar la cámara y los espectadores en la wifi de casa. El vídeo y el sonido no salen de tu red.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "En modo cámara, el micrófono emite el sonido del bebé a los espectadores de casa. Al mirar, solo se usa mientras mantienes pulsado Hablar.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para guardar en Fotos las fotos y los vídeos que hagas del bebé.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -239,6 +331,62 @@
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.manupm87.babymonitor;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BB0000000000000000000068 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/BabyMonitorWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H4V3LVTG7J;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/WidgetInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manupm87.babymonitor.actividad;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BB0000000000000000000073 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/BabyMonitorWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = H4V3LVTG7J;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/WidgetInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manupm87.babymonitor.actividad;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -264,6 +412,15 @@
 			buildConfigurations = (
 				BB0000000000000000000052 /* Debug */,
 				BB0000000000000000000053 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BB0000000000000000000066 /* Build configuration list for PBXNativeTarget "BabyMonitorWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB0000000000000000000068 /* Debug */,
+				BB0000000000000000000073 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

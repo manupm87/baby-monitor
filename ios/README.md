@@ -28,7 +28,11 @@ como los modos de la app Cámara), Hablar (mantener pulsado, como un walkie:
 vibra al pulsar y al soltar, y mientras tanto calla al bebé en tu móvil), Foto
 y Vídeo (de lo que llega, a la app Fotos). Al salir de la app, la imagen sigue
 en una ventana flotante (Picture in Picture), con "Sin señal" encima si se
-pierde. Una cámara sin espectadores enseña un visor de QR: ahí se pone el QR
+pierde. Mientras mira, hay una Live Activity en la pantalla de bloqueo y la
+Dynamic Island: el estado, una foto de la cámara que se renueva cada 10 s y
+botones de Noche y Nana (poner/parar y siguiente), que funcionan sin abrir la
+app. La extensión (`BabyMonitorWidget/`) comparte con la app `Shared/` y la
+carpeta del App Group `group.com.manupm87.babymonitor`. Una cámara sin espectadores enseña un visor de QR: ahí se pone el QR
 de otra cámara para pasar a mirarla.
 
 Hace: cámara → espectador con vídeo, sonido, QR, latidos, "Sin señal" en

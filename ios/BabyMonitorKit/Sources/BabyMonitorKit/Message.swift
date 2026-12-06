@@ -84,6 +84,9 @@ public enum Message: Equatable, Sendable {
     case night(on: Bool)
     /// Pedir una nana a la cámara (su `rawValue`), o pararla con `nil`.
     case lullaby(String?)
+    /// Una foto pequeña de la cámara (JPEG), para la Live Activity del espectador. Sin datos, el
+    /// espectador la pide; la cámara contesta con una.
+    case snapshot(Data?)
     case bye
     /// Un tipo que esta versión no conoce: se ignora, para que una versión nueva pueda añadir mensajes.
     case unknown(String)
@@ -109,6 +112,9 @@ public enum Message: Equatable, Sendable {
         case let .lullaby(id):
             object = ["t": "nana"]
             if let id { object["id"] = id }
+        case let .snapshot(jpeg):
+            object = ["t": "foto"]
+            if let jpeg { object["jpg"] = jpeg.base64EncodedString() }
         case .bye:
             object = ["t": "adios"]
         case let .unknown(type):
@@ -167,6 +173,10 @@ public enum Message: Equatable, Sendable {
             return .night(on: try bool("on"))
         case "nana":
             return .lullaby(try optionalString("id"))
+        case "foto":
+            guard let text = try optionalString("jpg") else { return .snapshot(nil) }
+            guard let jpeg = Data(base64Encoded: text) else { throw MessageError.malformed }
+            return .snapshot(jpeg)
         case "adios":
             return .bye
         default:

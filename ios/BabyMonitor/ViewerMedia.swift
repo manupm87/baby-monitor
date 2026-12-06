@@ -138,12 +138,17 @@ final class FrameTap: NSObject, RTCVideoRenderer, @unchecked Sendable {
 enum FrameImage {
     private static let context = CIContext()
 
-    static func jpeg(_ frame: RTCVideoFrame) -> Data? {
+    /// En JPEG, girada como se ve. Con `maxSide`, reducida para que su lado mayor no pase de ahí.
+    static func jpeg(_ frame: RTCVideoFrame, maxSide: CGFloat? = nil, quality: CGFloat = 0.92) -> Data? {
         guard let buffer = pixelBuffer(frame.buffer) else { return nil }
-        let image = CIImage(cvPixelBuffer: buffer).oriented(orientation(frame.rotation))
+        var image = CIImage(cvPixelBuffer: buffer).oriented(orientation(frame.rotation))
+        if let maxSide {
+            let scale = min(1, maxSide / max(image.extent.width, image.extent.height))
+            image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        }
         guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return context.jpegRepresentation(of: image, colorSpace: space,
-                                          options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.92])
+                                          options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality])
     }
 
     static func orientation(_ rotation: RTCVideoRotation) -> CGImagePropertyOrientation {

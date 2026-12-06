@@ -43,6 +43,8 @@ import Testing
         .beat(Beat(streaming: true, viewers: 1, night: false, lullaby: "brahms")),
         .lullaby("ruido"),
         .lullaby(nil),
+        .snapshot(nil),
+        .snapshot(Data([0xFF, 0xD8, 0xFF, 0x00])),
         .bye,
     ]
 

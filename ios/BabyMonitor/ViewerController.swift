@@ -21,6 +21,13 @@ final class ViewerController {
     let toast = Toast()
     /// La ventana flotante con la imagen, al salir de la app.
     let pip = ViewerPiP()
+    /// La Live Activity (pantalla de bloqueo y Dynamic Island).
+    private let activity = ViewerActivity()
+    /// La última nana pedida, para el botón de la Live Activity.
+    private var lastLullaby: Lullaby = .brahms
+    private var lastSnapshotRequest: Date?
+    /// Cada cuánto se pide una foto pequeña a la cámara para la Live Activity.
+    static let snapshotEvery: TimeInterval = 10
     let media: ViewerMedia
     /// Por qué no encuentra la cámara, si tarda.
     private(set) var searchProblem: String?
@@ -114,6 +121,20 @@ final class ViewerController {
         running = true
         audio.start()
         notifier.requestPermission()
+        activity.start()
+        MonitorActions.toggleNight = { [weak self] in
+            guard let self, case let .live(beat) = status else { return }
+            requestNight(!beat.night)
+        }
+        MonitorActions.toggleLullaby = { [weak self] in
+            guard let self else { return }
+            playLullaby(lullaby == nil ? lastLullaby : nil)
+        }
+        MonitorActions.nextLullaby = { [weak self] in
+            guard let self, let current = lullaby,
+                  let index = Lullaby.allCases.firstIndex(of: current) else { return }
+            playLullaby(Lullaby.allCases[(index + 1) % Lullaby.allCases.count])
+        }
         finder.onFound = { [weak self] endpoint in self?.connect(to: endpoint) }
         finder.onProblem = { [weak self] problem in
             switch problem {
@@ -146,6 +167,10 @@ final class ViewerController {
         audio.stop()
         notifier.stop()
         pip.stop()
+        activity.stop()
+        MonitorActions.toggleNight = nil
+        MonitorActions.toggleLullaby = nil
+        MonitorActions.nextLullaby = nil
         alarmSounding = false
         latch = AlarmLatch()
         currentLoss = nil
@@ -222,6 +247,8 @@ final class ViewerController {
             refresh()
         case .bye:
             channel?.close()
+        case let .snapshot(jpeg):
+            if let jpeg { activity.saveSnapshot(jpeg) }
         case .answer, .night, .lullaby, .unknown:
             break
         }
@@ -235,6 +262,11 @@ final class ViewerController {
         }
         // Sin latidos: la conexión está muerta aunque TCP no lo sepa todavía. Se corta y se busca otra vez.
         if case .lost(.noBeat) = status, channel != nil { channel?.close() }
+        if case let .live(beat) = status, beat.video,
+           Date().timeIntervalSince(lastSnapshotRequest ?? .distantPast) >= Self.snapshotEvery {
+            lastSnapshotRequest = Date()
+            channel?.send(.snapshot(nil))
+        }
         if watch.lastBeat == nil, let since = connectedAt, Date().timeIntervalSince(since) > Self.firstBeatTimeout {
             channel?.close()
         }
@@ -251,6 +283,14 @@ final class ViewerController {
         if let loss, loss != currentLoss, alarmSounding { notifier.lost(Self.text(for: loss)) }
         currentLoss = loss
         pip.setNotice(loss.map { _ in "Sin señal" })
+        if let lullaby { lastLullaby = lullaby }
+        let signal: ViewerActivity.State.Signal = switch status {
+        case .searching: .searching
+        case let .live(beat): beat.video ? .live : .soundOnly
+        case .lost: .lost
+        }
+        let night = if case let .live(beat) = status { beat.night } else { false }
+        activity.update(signal: signal, night: night, lullaby: lullaby?.title)
         audio.alarm(alarmSounding)
         if case .live = status { notifier.update(live: true) } else { notifier.update(live: false) }
     }
