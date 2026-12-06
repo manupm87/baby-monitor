@@ -49,20 +49,31 @@ enum AudioClips {
 ///   when the camera cut out all sound would stop and the app with it: no alarm and no reconnecting).
 /// - The alarm chime.
 /// - If a call or another app takes the audio away, since when (more than 5 s is "No signal").
+/// - Whether the phone's volume is so low the alarm may not be heard.
 @Observable @MainActor
 final class ViewerAudio {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "audio")
+    /// Below this output volume (0...1) the alarm may go unheard.
+    static let lowVolume: Float = 0.3
 
     private(set) var stoppedSince: Date?
+    /// The phone's volume is below `lowVolume`: the alarm may not be heard.
+    private(set) var volumeLow = false
     private var keepAlive: AVAudioPlayer?
     private var chime: AVAudioPlayer?
     private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var volumeObservation: NSKeyValueObservation?
 
     func start() {
         guard keepAlive == nil else { return }
         activate()
         keepAlive = Self.player(AudioClips.silence)
         keepAlive?.play()
+        // The volume buttons: KVO arrives on any thread.
+        volumeObservation = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.initial, .new]) { [weak self] session, _ in
+            let volume = session.outputVolume
+            Task { @MainActor in self?.volumeLow = volume < Self.lowVolume }
+        }
         let center = NotificationCenter.default
         observers = [
             center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
@@ -94,6 +105,9 @@ final class ViewerAudio {
     func stop() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        volumeObservation?.invalidate()
+        volumeObservation = nil
+        volumeLow = false
         keepAlive?.stop()
         keepAlive = nil
         chime?.stop()
@@ -138,18 +152,49 @@ final class ViewerAudio {
 /// - When the signal is lost with the app in the background, one right away.
 /// - While there's a signal, another is scheduled 30 s ahead and keeps being postponed: if iOS
 ///   suspends or closes the app, nobody postpones it and it fires on its own.
-@MainActor
+/// Both are Time Sensitive, to get through a Focus and Notification Summary. That only takes effect
+/// with the `com.apple.developer.usernotifications.time-sensitive` entitlement, which personal teams
+/// can't sign: add it with a paid team.
+@Observable @MainActor
 final class SignalNotifier {
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "notifications")
     private static let watchdogID = "bm.watchdog"
     private static let lostID = "bm.signal-lost"
     private static let watchdogDelay: TimeInterval = 30
     private static let refreshEvery: TimeInterval = 5
 
-    private let center = UNUserNotificationCenter.current()
-    private var lastRefresh: Date?
+    /// Notifications are off (denied) or only delivered quietly (provisional): a "No signal" would
+    /// go unnoticed with the app in the background.
+    private(set) var notificationsDenied = false
+
+    @ObservationIgnored private let center = UNUserNotificationCenter.current()
+    @ObservationIgnored private var lastRefresh: Date?
+    @ObservationIgnored private var activeObserver: NSObjectProtocol?
 
     func requestPermission() {
-        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Task {
+            do {
+                let granted = try await center.requestAuthorization(options: [.alert, .sound])
+                Self.log.info("Notifications granted: \(granted, privacy: .public)")
+            } catch {
+                Self.log.error("Notifications: \(error.localizedDescription, privacy: .public)")
+            }
+            await checkSettings()
+        }
+        // Back from Settings: they may have been turned on (or off).
+        guard activeObserver == nil else { return }
+        activeObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Task { await self.checkSettings() }
+            }
+        }
+    }
+
+    private func checkSettings() async {
+        let status = await center.notificationSettings().authorizationStatus
+        notificationsDenied = status == .denied || status == .provisional
     }
 
     /// On every viewer tick (once a second).
@@ -165,14 +210,17 @@ final class SignalNotifier {
              after: Self.watchdogDelay)
     }
 
-    /// The signal was lost (a new reason). If the app isn't on screen, notify right away.
+    /// The signal was lost (a new reason): a vibration, and if the app isn't on screen, notify right away.
     func lost(_ reason: String) {
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
         guard UIApplication.shared.applicationState != .active else { return }
         post(id: Self.lostID, body: reason, after: nil)
     }
 
     /// Leaving the viewer on purpose: nothing to monitor.
     func stop() {
+        if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
+        activeObserver = nil
         cancelWatchdog()
         center.removeDeliveredNotifications(withIdentifiers: [Self.lostID, Self.watchdogID])
     }
@@ -187,6 +235,7 @@ final class SignalNotifier {
         content.title = String(localized: "No signal")
         content.body = body
         content.sound = .default
+        content.interruptionLevel = .timeSensitive
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }

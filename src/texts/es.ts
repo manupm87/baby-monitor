@@ -16,7 +16,7 @@
 import type { TextKey } from './en'
 
 export const es: Record<TextKey, string> = {
-  'title': 'Monitor de bebé',
+  'title': 'Nana',
   'home tagline': 'Vídeo y sonido en directo. No se graban ni salen de tu wifi.',
   'camera button': 'Cámara',
   'viewer button': 'Espectador',
@@ -103,9 +103,14 @@ export const es: Record<TextKey, string> = {
   'long search':
     'No se encuentra la cámara. Comprueba que el dispositivo cámara está encendido y con esta página abierta, que hay conexión a internet y que ambos dispositivos están en la misma wifi (las redes de invitados no son compatibles).',
   NotAllowedError: 'Permiso de cámara o micrófono denegado. Actívalo en Ajustes > Safari > Cámara y Micrófono y recarga la página.',
-  NotFoundError: 'No se ha encontrado cámara o micrófono en este dispositivo.',
-  NotReadableError: 'Otra aplicación está usando la cámara. Ciérrala y recarga la página.',
-  'other capture error': 'No se ha podido iniciar la cámara: {name}',
+  NotFoundError: 'No se ha encontrado cámara o micrófono en este dispositivo. Usa otro dispositivo como cámara.',
+  NotReadableError: 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentarlo.',
+  NotSupportedError: 'Este navegador no puede usar la cámara. Abre la página en Safari o Chrome.',
+  OverconstrainedError: 'La cámara de este dispositivo no puede iniciarse con los ajustes que necesita. Vuelve a intentarlo o usa otro dispositivo.',
+  SecurityError: 'La cámara está bloqueada en esta página. Ábrela directamente en Safari o Chrome, no dentro de otra aplicación.',
+  AbortError: 'Algo ha interrumpido la cámara mientras se iniciaba. Vuelve a intentarlo.',
+  'other capture error': 'No se ha podido iniciar la cámara. Vuelve a intentarlo o recarga la página.',
+  'try again': 'Reintentar',
   'peer-connect-failed':
     'No se ha podido conectar directamente con el otro dispositivo. Comprueba que ambos están en la misma wifi; las redes de invitados no son compatibles.',
   'relay-failed': 'No se ha podido contactar con el servicio de emparejamiento. Comprueba la conexión a internet.',
@@ -140,6 +145,7 @@ export const es: Record<TextKey, string> = {
   'diag restarts': 'reinicios {n}',
   'diag last': 'último: {reason}',
   'diag error': 'error {name}',
+  'diag capture error': 'Error de captura: {name}',
   'diag background': 'en segundo plano',
   'restart missing track': 'falta una pista',
   'restart track ended': 'pista terminada',

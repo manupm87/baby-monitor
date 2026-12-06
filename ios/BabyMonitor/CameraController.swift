@@ -24,7 +24,13 @@ final class CameraController {
     private(set) var viewers = 0
     private(set) var position: AVCaptureDevice.Position = .back
     /// A network or advertising problem, for the notice below the pills.
-    private(set) var networkProblem: String?
+    private(set) var networkProblem: Problem?
+    /// Access to the camera or the microphone is turned off in Settings.
+    private(set) var cameraDenied = false
+    private(set) var microphoneDenied = false
+    /// Look for another camera's QR code even with viewers connected ("Watch Another Camera…").
+    /// Switching then asks first.
+    var scanRequested = false
     /// What's playing on this phone, requested by a viewer.
     let lullaby = LullabyPlayer()
     /// The camera saw another camera's QR code (with no viewers of its own): this phone switches to watching it.
@@ -72,6 +78,7 @@ final class CameraController {
         guard !running else { return }
         running = true
         UIApplication.shared.isIdleTimerDisabled = true
+        checkPermissions()
         observeCaptureSession()
         startCapture()
 
@@ -79,8 +86,10 @@ final class CameraController {
             guard let self else { return }
             switch state {
             case .advertising: networkProblem = nil
-            case .duplicate: networkProblem = String(localized: "Another camera is already streaming with the same QR code.")
-            case let .failed(error): networkProblem = String(localized: "Can’t advertise the camera on the Wi-Fi network (\(error)).")
+            case .duplicate: networkProblem = Problem(text: String(localized: "Another camera is already streaming with the same QR code."))
+            case let .failed(error):
+                Self.log.error("Advertising failed: \(error, privacy: .public)")
+                networkProblem = Self.networkProblem(error)
             }
         }
         advertiser.onChannel = { [weak self] channel in self?.accept(channel) }
@@ -142,9 +151,32 @@ final class CameraController {
         nightApplied = accepted && nightRequested
     }
 
+    /// A raw network error (logged) in plain words, with what to do about it.
+    private static func networkProblem(_ error: String) -> Problem {
+        // kDNSServiceErr_PolicyDenied: local network access is off for this app.
+        if error.contains("-65570") || error.contains("PolicyDenied") {
+            return Problem(text: String(localized: "Local network access is off, so viewers can’t find this camera. Turn it on in Settings › Privacy & Security › Local Network."),
+                           opensSettings: true)
+        }
+        return Problem(text: String(localized: "Viewers can’t reach this camera on the Wi-Fi right now. Check that Wi-Fi is on. The app keeps trying on its own."))
+    }
+
+    /// Permissions can change in Settings while the app is in the background.
+    private func checkPermissions() {
+        cameraDenied = [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video))
+        microphoneDenied = [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio))
+    }
+
     // MARK: Capture
 
     private func startCapture() {
+        checkPermissions()
+        if cameraDenied {
+            capture = .stopped(String(localized: "Camera access is off"))
+            nightApplied = false
+            sendBeats()
+            return
+        }
         guard let device = RTCCameraVideoCapturer.captureDevices().first(where: { $0.position == position })
             ?? RTCCameraVideoCapturer.captureDevices().first,
             let format = Self.bestFormat(for: device)
@@ -161,7 +193,10 @@ final class CameraController {
                 guard let self else { return }
                 Self.log.info("Camera opened: \(error == nil ? "yes" : "no", privacy: .public)")
                 if let error {
-                    self.capture = .stopped(String(localized: "Couldn’t open the camera: \(error.localizedDescription)"))
+                    Self.log.error("Couldn't open the camera: \(error.localizedDescription, privacy: .public)")
+                    self.checkPermissions()
+                    self.capture = .stopped(self.cameraDenied ? String(localized: "Camera access is off")
+                        : String(localized: "The camera couldn’t be opened. Another app may be using it"))
                 } else {
                     self.device = device
                     self.capture = .running
@@ -187,8 +222,9 @@ final class CameraController {
         scanner.metadataObjectTypes = [.qr]
         scanDelegate.onCode = { [weak self] code in
             MainActor.assumeIsolated {
-                guard let self, self.running, self.viewers == 0, let key = PairingLink.key(from: code), key != self.house else { return }
+                guard let self, self.running, self.viewers == 0 || self.scanRequested, let key = PairingLink.key(from: code), key != self.house else { return }
                 Self.log.info("Another camera's QR code: switching to viewer")
+                self.scanRequested = false
                 self.onScannedKey?(key)
             }
         }
@@ -199,6 +235,7 @@ final class CameraController {
     /// end of the interruption arrive almost together, and each one reopens the camera). On every
     /// heartbeat the real session is checked and what's reported is corrected.
     private func checkCapture() {
+        checkPermissions()
         let session = capturer.captureSession
         let working = session.isRunning && !session.isInterrupted
         switch capture {
@@ -297,7 +334,7 @@ final class CameraController {
         case .videoDeviceInUseByAnotherClient:
             String(localized: "Another app is using the camera")
         case .videoDeviceNotAvailableWithMultipleForegroundApps:
-            String(localized: "The camera isn’t alone on screen")
+            String(localized: "The camera pauses in Split View or Slide Over. Use the app full screen.")
         case .videoDeviceNotAvailableDueToSystemPressure:
             String(localized: "The camera has overheated")
         default:

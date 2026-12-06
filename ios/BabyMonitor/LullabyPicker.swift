@@ -3,13 +3,17 @@ import SwiftUI
 
 /// Choose what plays on the camera by swiping, like the modes in the Camera app: the option in the
 /// middle is the chosen one, with a haptic tick on each. The camera is asked once the swiping stops.
+/// VoiceOver sees one adjustable element: swipe up or down to change it.
 struct LullabyPicker: View {
     /// What's playing on the camera right now.
     let playing: Lullaby?
     let onPick: (Lullaby?) -> Void
 
     @State private var selection: String?
-    private static let itemWidth: CGFloat = 86
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .caption) private var itemWidth: CGFloat = 86
+    @ScaledMetric(relativeTo: .title3) private var circle: CGFloat = 52
+    @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 92
 
     private struct Choice: Identifiable {
         let id: String
@@ -28,18 +32,18 @@ struct LullabyPicker: View {
                 LazyHStack(spacing: 0) {
                     ForEach(Self.choices) { choice in
                         item(choice)
-                            .frame(width: Self.itemWidth)
+                            .frame(width: itemWidth)
                             .id(choice.id)
-                            .onTapGesture { withAnimation(.snappy) { selection = choice.id } }
+                            .onTapGesture { withAnimation(reduceMotion ? nil : .snappy) { selection = choice.id } }
                     }
                 }
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, (geometry.size.width - Self.itemWidth) / 2, for: .scrollContent)
+            .contentMargins(.horizontal, max(0, (geometry.size.width - itemWidth) / 2), for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $selection)
         }
-        .frame(height: 92)
+        .frame(height: height)
         .sensoryFeedback(.selection, trigger: selection)
         .onAppear { selection = playing?.rawValue ?? Self.off }
         // The camera is asked once the swiping pauses for a moment.
@@ -49,6 +53,19 @@ struct LullabyPicker: View {
             guard !Task.isCancelled else { return }
             onPick(Lullaby(rawValue: selection))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Lullaby")
+        .accessibilityValue(Self.choices.first { $0.id == selection }?.title ?? "")
+        .accessibilityHint("Swipe up or down to choose what plays on the camera")
+        .accessibilityAdjustableAction { direction in
+            let index = Self.choices.firstIndex { $0.id == selection } ?? 0
+            let next = switch direction {
+            case .increment: min(index + 1, Self.choices.count - 1)
+            case .decrement: max(index - 1, 0)
+            @unknown default: index
+            }
+            selection = Self.choices[next].id
+        }
     }
 
     private func item(_ choice: Choice) -> some View {
@@ -56,19 +73,19 @@ struct LullabyPicker: View {
         return VStack(spacing: 6) {
             Image(systemName: choice.symbol)
                 .font(.title3)
-                .frame(width: 52, height: 52)
+                .frame(width: circle, height: circle)
                 .foregroundStyle(chosen ? Palette.onAccent : Palette.foreground)
                 .background(chosen ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(.white.opacity(0.12)), in: Circle())
             Text(choice.title)
                 .font(.caption.weight(chosen ? .semibold : .regular))
                 .foregroundStyle(Palette.foreground)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-        .scaleEffect(chosen ? 1 : 0.82)
+        .scaleEffect(chosen || reduceMotion ? 1 : 0.82)
         .opacity(chosen ? 1 : 0.6)
-        .animation(.snappy, value: chosen)
+        .animation(reduceMotion ? nil : .snappy, value: chosen)
         .contentShape(Rectangle())
-        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 

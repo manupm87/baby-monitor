@@ -114,28 +114,48 @@ final class SampleView: UIView {
 }
 
 /// Passes each WebRTC frame to the layer to show it right away. Called on the WebRTC thread.
-/// While paused it passes none; with a notice it passes the notice instead.
+/// With a notice it passes the notice instead; while paused, a "Paused" frame (the notice comes first).
 final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
-    private let lock = OSAllocatedUnfairLock<(paused: Bool, notice: String?)>(initialState: (false, nil))
+    private typealias State = (paused: Bool, notice: String?)
+    private static let pausedText = String(localized: "Paused · sound continues",
+                                           comment: "Picture in Picture while paused: the baby's sound keeps playing")
+    private let lock = OSAllocatedUnfairLock<State>(initialState: (false, nil))
     var layer: AVSampleBufferDisplayLayer?
     private var lastSize = CGSize(width: 640, height: 480)
 
+    /// Paused from the floating window: the sound keeps going, the picture says so.
     var paused: Bool {
         get { lock.withLock { $0.paused } }
-        set { lock.withLock { $0.paused = newValue } }
+        set { change { $0.paused = newValue } }
     }
 
     /// Text in place of the picture ("No signal"). It's drawn when set, without waiting for frames.
     var notice: String? {
         get { lock.withLock { $0.notice } }
-        set {
-            let changed = lock.withLock { state in
-                defer { state.notice = newValue }
-                return state.notice != newValue
-            }
-            guard changed, let newValue, let buffer = Self.noticeBuffer(newValue, size: lastSize) else { return }
-            enqueue(buffer)
+        set { change { $0.notice = newValue } }
+    }
+
+    /// Applies a change and, if what's drawn in place of the picture changes, draws it right away.
+    private func change(_ apply: (inout State) -> Void) {
+        let (before, after) = lock.withLock { state in
+            let before = state
+            apply(&state)
+            return (before, state)
         }
+        guard let card = Self.card(after), Self.card(before)?.text != card.text,
+              let buffer = Self.noticeBuffer(card.text, background: card.background, size: lastSize) else { return }
+        enqueue(buffer)
+    }
+
+    /// What's drawn instead of the picture, if anything: "No signal" first, then "Paused".
+    private static func card(_ state: State) -> (text: String, background: UIColor)? {
+        if let notice = state.notice {
+            return (notice, UIColor(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255, alpha: 1))
+        }
+        if state.paused {
+            return (pausedText, UIColor(red: 0x1c / 255, green: 0x17 / 255, blue: 0x24 / 255, alpha: 1))
+        }
+        return nil
     }
 
     func setSize(_ size: CGSize) {}
@@ -172,12 +192,12 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
         if renderer.isReadyForMoreMediaData { renderer.enqueue(sample) }
     }
 
-    /// Red background with white text, the size of the video.
-    private static func noticeBuffer(_ text: String, size: CGSize) -> CVPixelBuffer? {
+    /// White text on a solid background, the size of the video.
+    private static func noticeBuffer(_ text: String, background: UIColor, size: CGSize) -> CVPixelBuffer? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255, alpha: 1).setFill()
+            background.setFill()
             context.fill(CGRect(origin: .zero, size: size))
             let style = NSMutableParagraphStyle()
             style.alignment = .center
@@ -186,9 +206,13 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
                 .foregroundColor: UIColor.white,
                 .paragraphStyle: style,
             ]
-            let height = (text as NSString).size(withAttributes: attributes).height
-            (text as NSString).draw(in: CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height),
-                                    withAttributes: attributes)
+            // It may take two lines ("Paused · sound continues" in a narrow picture).
+            let box = CGSize(width: size.width * 0.9, height: size.height)
+            let height = ceil((text as NSString).boundingRect(with: box, options: .usesLineFragmentOrigin,
+                                                              attributes: attributes, context: nil).height)
+            (text as NSString).draw(with: CGRect(x: size.width * 0.05, y: (size.height - height) / 2,
+                                                 width: box.width, height: height),
+                                    options: .usesLineFragmentOrigin, attributes: attributes, context: nil)
         }
         guard let cgImage = image.cgImage else { return nil }
         var buffer: CVPixelBuffer?

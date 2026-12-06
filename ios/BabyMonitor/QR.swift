@@ -15,6 +15,9 @@ struct QRCodeView: View {
                 .scaledToFit()
                 .padding(16)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityElement()
+                .accessibilityLabel("Pairing QR code")
+                .accessibilityAddTraits(.isImage)
         }
     }
 

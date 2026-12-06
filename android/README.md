@@ -1,6 +1,6 @@
 # Android
 
-The baby monitor's Android app. For now there's only its **core** (`core`): the native app protocol
+Nana Baby Monitor's Android app. For now there's only its **core** (`core`): the native app protocol
 (`docs/protocol.md`), the encrypted control channel over TCP, and the whole camera and viewer except
 what belongs to Android (screens, WebRTC, Bonjour). It's pure Kotlin, so it builds and tests on any
 computer with a JDK, without the Android SDK, an emulator or a phone. The app (screens, WebRTC,

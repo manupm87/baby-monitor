@@ -5,15 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#16131d" />
     <meta name="color-scheme" content="dark" />
+    <!-- The app itself isn't for search results: the landing page (../ and ../en/) is. -->
+    <meta name="robots" content="noindex" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>Monitor de bebé</title>
-    <meta name="description" content="Monitor de bebé en directo, privado y local: el vídeo y el sonido no se graban ni salen de tu wifi." />
-    <meta property="og:title" content="Monitor de bebé" />
-    <meta property="og:description" content="Monitor de bebé en directo, privado y local: el vídeo y el sonido no se graban ni salen de tu wifi." />
+    <title>Nana</title>
+    <meta name="description" content="Nana, el monitor de bebé en directo, privado y local: el vídeo y el sonido no se graban ni salen de tu wifi." />
+    <meta property="og:title" content="Nana Baby Monitor" />
+    <meta property="og:description" content="Nana, el monitor de bebé en directo, privado y local: el vídeo y el sonido no se graban ni salen de tu wifi." />
   </head>
   <body>
     <div id="app"></div>
+    <!-- Both languages: without JavaScript, the app can't tell which one the browser prefers. -->
+    <noscript>
+      <p>Esta aplicación necesita JavaScript. <a href="../?info">Más información sobre Nana</a>.</p>
+      <p lang="en">This app needs JavaScript. <a href="../en/">More about Nana Baby Monitor</a>.</p>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

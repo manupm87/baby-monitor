@@ -161,7 +161,8 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
     'header',
     { className: 'brand' },
     mark,
-    h('h1', { className: 'brand-title', textContent: T['title'] }),
+    // Focused when the screen is shown (main.ts), like the hidden <h1> of the camera and the viewer.
+    h('h1', { className: 'brand-title', textContent: T['title'], tabIndex: -1 }),
     h('p', { className: 'brand-tagline', textContent: T['home tagline'] }),
   )
   const viewer = modeCard('setup-viewer', T['viewer button'], T[code ? 'viewer description' : 'viewer description unpaired'], 'eye', !!code)
@@ -175,7 +176,7 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
   }
 
   // Without a code, the three steps between the brand and the cards.
-  const screen = h('div', { className: 'screen setup' }, brand, ...(code ? [] : [stepsList()]), viewer, camera)
+  const screen = h('main', { className: 'screen setup' }, brand, ...(code ? [] : [stepsList()]), viewer, camera)
   // The sheets sit next to the screen, not inside it: while open, the whole screen is inert.
   const helpSheet = createHelpSheet()
   const help = h('button', { type: 'button', className: 'link', textContent: T['help link'] })
