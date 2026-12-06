@@ -25,6 +25,8 @@ final class CameraController {
     private(set) var position: AVCaptureDevice.Position = .back
     /// Un problema de la red o del anuncio, para el aviso bajo las píldoras.
     private(set) var networkProblem: String?
+    /// Lo que suena en este móvil, pedido por un espectador.
+    let lullaby = LullabyPlayer()
     /// La cámara ha visto el QR de otra cámara (sin espectadores propios): este móvil pasa a mirarla.
     var onScannedKey: ((HouseKey) -> Void)?
 
@@ -79,6 +81,7 @@ final class CameraController {
             }
         }
         advertiser.onChannel = { [weak self] channel in self?.accept(channel) }
+        lullaby.onChange = { [weak self] in self?.sendBeats() }
         advertiser.start()
 
         beatTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -104,6 +107,8 @@ final class CameraController {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         keepAlive.stop()
+        lullaby.onChange = nil
+        lullaby.stop()
         scanDelegate.onCode = nil
         capturer.captureSession.removeOutput(scanner)
         capturer.stopCapture()
@@ -341,6 +346,10 @@ final class CameraController {
             viewer.channel.close()
         case let .night(on):
             setNight(on)
+        case let .lullaby(id):
+            // Un identificador desconocido (de una versión nueva) no para lo que suena.
+            if let id, Lullaby(rawValue: id) == nil { return }
+            lullaby.play(id.flatMap(Lullaby.init))
         case .offer, .beat, .unknown:
             break
         }
@@ -371,7 +380,8 @@ final class CameraController {
             video: capture == .running,
             viewers: viewers,
             night: nightApplied,
-            reason: reason
+            reason: reason,
+            lullaby: lullaby.playing?.rawValue
         )
         for viewer in peers.values where viewer.link != nil {
             viewer.channel.send(.beat(beat))

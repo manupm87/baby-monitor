@@ -51,10 +51,7 @@ final class BackgroundKeepAlive {
 
     func start() {
         guard player == nil else { return }
-        let session = RTCAudioSession.sharedInstance()
-        session.lockForConfiguration()
-        try? session.setConfiguration(RTCAudioSessionConfiguration.webRTC(), active: true)
-        session.unlockForConfiguration()
+        RTC.activateCameraAudio()
         guard let player = try? AVAudioPlayer(data: AudioClips.silence, fileTypeHint: AVFileType.wav.rawValue) else { return }
         player.numberOfLoops = -1
         player.play()

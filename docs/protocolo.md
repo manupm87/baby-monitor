@@ -64,15 +64,18 @@ falta o tiene otro tipo hace que se ignore ese mensaje.
 | `oferta` | cámara | `sdp` | Oferta WebRTC, tras recibir el `hola` del espectador. |
 | `respuesta` | espectador | `sdp` | Respuesta WebRTC. |
 | `candidato` | los dos | `sdp` (línea `candidate:…`), `mid` (texto, opcional), `linea` (entero) | Candidato ICE. |
-| `latido` | cámara, cada 2 s | `emitiendo` (bool: llega sonido), `imagen` (bool, opcional, `true` si falta: llega imagen), `espectadores` (entero), `noche` (bool, lo aplicado), `motivo` (texto, opcional) | Estado de la cámara. Sin imagen pero emitiendo (app en segundo plano, cámara ocupada): el espectador oye y lo dice, sin alarma. |
+| `latido` | cámara, cada 2 s | `emitiendo` (bool: llega sonido), `imagen` (bool, opcional, `true` si falta: llega imagen), `espectadores` (entero), `noche` (bool, lo aplicado), `motivo` (texto, opcional), `nana` (texto, opcional: lo que suena) | Estado de la cámara. Sin imagen pero emitiendo (app en segundo plano, cámara ocupada): el espectador oye y lo dice, sin alarma. |
 | `noche` | espectador | `on` (bool) | Pedir el modo noche; gana la última petición, también la de la propia cámara. La cámara contesta con un `latido`. Si a los 6 s `noche` no coincide, el espectador dice que la cámara no lo admite. |
+| `nana` | espectador | `id` (texto, opcional: `brahms`, `estrellita`, `luna`, `ruido`; sin `id`, parar) | Que suene en la cámara, en bucle, hasta 30 min. Gana la última petición; la cámara también puede pararla. Un `id` desconocido se ignora. La cámara contesta con un `latido`. |
 | `adios` | los dos | — | Se va a propósito. |
 
 ## WebRTC
 
 - Plan unificado, sin servidores ICE, sin candidatos TCP.
-- La cámara envía vídeo y audio (`sendonly`) en un flujo `camara`; el
-  espectador solo recibe.
+- La cámara envía vídeo (`sendonly`) y audio (`sendrecv`) en un flujo
+  `camara`. El espectador recibe los dos y pone en el audio su voz
+  (`sendrecv`), callada salvo mientras se le habla al bebé. Si la cámara
+  ofrece el audio `sendonly`, el espectador no puede hablar.
 - Vídeo: H.264 de preferencia, VP8 si no. Audio: Opus.
 - Solo se envían y solo se aceptan candidatos `typ host` con dirección local:
   10/8, 172.16/12, 192.168/16, 169.254/16, `fe80::/10`, `fc00::/7`, o un

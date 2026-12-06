@@ -41,6 +41,20 @@ struct CameraView: View {
                         .background(Palette.alert.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
                 }
                 Spacer()
+                if let playing = controller.lullaby.playing {
+                    Button {
+                        wake()
+                        controller.lullaby.stop()
+                    } label: {
+                        Label("\(playing.title) · Parar", systemImage: "music.note")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Palette.foreground)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(.black.opacity(0.55), in: Capsule())
+                    }
+                    .frame(maxWidth: .infinity)
+                }
                 HStack(spacing: 12) {
                     ActionButton(title: "Girar", symbol: "arrow.triangle.2.circlepath.camera") { controller.flip() }
                     ActionButton(title: "Noche", symbol: controller.nightRequested ? "moon.fill" : "moon",

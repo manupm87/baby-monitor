@@ -1,3 +1,4 @@
+import AVFoundation
 import BabyMonitorKit
 import Foundation
 import Network
@@ -8,7 +9,14 @@ import WebRTC
 @Observable @MainActor
 final class ViewerController {
     private(set) var status: SignalWatch.Status = .searching
-    private(set) var videoTrack: RTCVideoTrack?
+    private(set) var videoTrack: RTCVideoTrack? {
+        didSet { media.attach(videoTrack) }
+    }
+    /// La cámara acepta voz: se le puede hablar.
+    private(set) var canTalk = false
+    private(set) var talking = false
+    let toast = Toast()
+    let media: ViewerMedia
     /// Por qué no encuentra la cámara, si tarda.
     private(set) var searchProblem: String?
     /// La otra parte tiene otra versión del protocolo.
@@ -22,6 +30,8 @@ final class ViewerController {
     private var currentLoss: SignalWatch.Loss?
     let audio = ViewerAudio()
     private let notifier = SignalNotifier()
+    /// Tu voz hacia la cámara: callada hasta que se mantiene pulsado "Hablar".
+    private let voice: RTCAudioTrack
     static let nightAnswerTimeout: TimeInterval = 6
 
     static let searchHint: TimeInterval = 30
@@ -48,6 +58,50 @@ final class ViewerController {
         self.house = house
         self.deviceID = deviceID
         finder = CameraFinder(house: house)
+        media = ViewerMedia(toast: toast)
+        let factory = RTC.viewerFactory
+        voice = factory.audioTrack(with: factory.audioSource(with: RTC.constraints), trackId: "voz0")
+        voice.isEnabled = false
+    }
+
+    /// Lo que suena en la cámara, según el último latido.
+    var lullaby: Lullaby? {
+        guard case let .live(beat) = status else { return nil }
+        return beat.lullaby.flatMap(Lullaby.init)
+    }
+
+    /// Pide a la cámara una nana, o que pare (`nil`). Lo que suena llega en el latido.
+    func playLullaby(_ lullaby: Lullaby?) {
+        channel?.send(.lullaby(lullaby?.rawValue))
+    }
+
+    /// Mantener pulsado: abre el micrófono hacia la cámara y calla al bebé en este móvil.
+    func talk(_ on: Bool) {
+        guard on else { return stopTalking() }
+        guard canTalk, !talking else { return }
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted:
+            guard ViewerAudioDevice.shared.startTalking() else { return toast.show("No se puede abrir el micrófono") }
+            voice.isEnabled = true
+            talking = true
+        case .undetermined:
+            AVAudioApplication.requestRecordPermission { granted in
+                Task { @MainActor in
+                    self.toast.show(granted ? "Listo: mantén pulsado para hablar" : Self.micDenied)
+                }
+            }
+        default:
+            toast.show(Self.micDenied)
+        }
+    }
+
+    private static let micDenied = "Sin permiso de micrófono. Actívalo en Ajustes."
+
+    private func stopTalking() {
+        guard talking else { return }
+        ViewerAudioDevice.shared.stopTalking()
+        voice.isEnabled = false
+        talking = false
     }
 
     func start() {
@@ -140,12 +194,13 @@ final class ViewerController {
                 return
             }
             link.onRemoteVideo = { [weak self] track in self?.videoTrack = track }
+            link.onVoiceReady = { [weak self] ready in self?.canTalk = ready }
             link.onIceState = { [weak self] state in
                 if state == .failed { self?.channel?.close() }
             }
             link.onFailure = { [weak self] in self?.channel?.close() }
             self.link = link
-            link.acceptOffer(sdp)
+            link.acceptOffer(sdp, voice: voice)
             earlyCandidates.forEach(link.addRemoteCandidate)
             earlyCandidates = []
         case let .candidate(candidate):
@@ -161,7 +216,7 @@ final class ViewerController {
             refresh()
         case .bye:
             channel?.close()
-        case .answer, .night, .unknown:
+        case .answer, .night, .lullaby, .unknown:
             break
         }
     }
@@ -203,6 +258,8 @@ final class ViewerController {
     }
 
     private func teardown(sayingBye: Bool) {
+        stopTalking()
+        canTalk = false
         link?.close()
         link = nil
         videoTrack = nil

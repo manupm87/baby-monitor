@@ -40,6 +40,9 @@ import Testing
         .beat(Beat(streaming: false, viewers: 0, night: true, reason: "Cámara interrumpida")),
         .beat(Beat(streaming: true, video: false, viewers: 1, night: false)),
         .night(on: true),
+        .beat(Beat(streaming: true, viewers: 1, night: false, lullaby: "brahms")),
+        .lullaby("ruido"),
+        .lullaby(nil),
         .bye,
     ]
 
@@ -60,6 +63,8 @@ import Testing
     @Test func unknownTypeAndMalformed() throws {
         #expect(try Message.decode(Data(#"{"t":"futuro","x":1}"#.utf8)) == .unknown("futuro"))
         #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"noche","on":1}"#.utf8)) }
+        #expect(try Message.decode(Data(#"{"t":"nana"}"#.utf8)) == .lullaby(nil))
+        #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"nana","id":3}"#.utf8)) }
         #expect(throws: MessageError.self) { try Message.decode(Data(#"{"t":"hola","rol":"otro","id":"x","v":1}"#.utf8)) }
         #expect(throws: (any Error).self) { try Message.decode(Data("no json".utf8)) }
     }

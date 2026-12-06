@@ -19,13 +19,22 @@ enum RTC {
         )
     }()
 
-    /// La fábrica del espectador: su sonido solo reproduce (`PlaybackAudioDevice`).
+    /// Activa la sesión de audio de la cámara (la de WebRTC) aunque no haya espectadores: para el
+    /// silencio que la mantiene viva en segundo plano y para las nanas.
+    static func activateCameraAudio() {
+        let session = RTCAudioSession.sharedInstance()
+        session.lockForConfiguration()
+        try? session.setConfiguration(RTCAudioSessionConfiguration.webRTC(), active: true)
+        session.unlockForConfiguration()
+    }
+
+    /// La fábrica del espectador: su sonido es `ViewerAudioDevice` (reproduce, y el micrófono solo al hablar).
     static let viewerFactory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
         return RTCPeerConnectionFactory(
             encoderFactory: RTCDefaultVideoEncoderFactory(),
             decoderFactory: RTCDefaultVideoDecoderFactory(),
-            audioDevice: PlaybackAudioDevice()
+            audioDevice: ViewerAudioDevice.shared
         )
     }()
 
@@ -46,7 +55,8 @@ enum RTC {
     static let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
     /// El micrófono de la cámara sin supresión de ruido: los sonidos flojos de la habitación
-    /// (respirar, un quejido) importan. Sin cancelación de eco, porque la cámara no reproduce nada.
+    /// (respirar, un quejido) importan. Sin cancelación de eco: lo que suena en la cámara (una nana,
+    /// la voz de un espectador) es bueno que se oiga, y quien habla calla su altavoz mientras tanto.
     /// El control de ganancia se deja, para que lo flojo se oiga.
     static let microphoneConstraints = RTCMediaConstraints(
         mandatoryConstraints: [
@@ -87,12 +97,13 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
 
     // MARK: Cámara
 
+    /// Vídeo solo de ida; el sonido de ida y vuelta, para que un espectador pueda hablar.
     func addTracks(video: RTCVideoTrack, audio: RTCAudioTrack) {
         connection.add(video, streamIds: ["camara"])
         connection.add(audio, streamIds: ["camara"])
         for transceiver in connection.transceivers {
             var error: NSError?
-            transceiver.setDirection(.sendOnly, error: &error)
+            transceiver.setDirection(transceiver.mediaType == .audio ? .sendRecv : .sendOnly, error: &error)
         }
     }
 
@@ -140,12 +151,17 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
 
     // MARK: Espectador
 
-    func acceptOffer(_ sdp: String) {
+    /// Si la cámara acepta voz (su sonido va de ida y vuelta), se pone esta pista para hablar.
+    /// Devuelve, ya en el hilo principal, si se puede hablar.
+    var onVoiceReady: ((Bool) -> Void)?
+
+    func acceptOffer(_ sdp: String, voice: RTCAudioTrack) {
         let offer = RTCSessionDescription(type: .offer, sdp: LocalNetwork.filterSDP(sdp))
         connection.setRemoteDescription(offer) { [weak self] error in
             guard let self else { return }
             guard error == nil else { return fail() }
             DispatchQueue.main.async { self.remoteDescriptionSet() }
+            let canTalk = attachVoice(voice, offer: sdp)
             connection.answer(for: RTC.constraints) { description, error in
                 guard let description, error == nil else { return self.fail() }
                 self.connection.setLocalDescription(description) { error in
@@ -153,10 +169,28 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
                     DispatchQueue.main.async {
                         self.channel.send(.answer(sdp: description.sdp))
                         self.announceRemoteVideo()
+                        self.onVoiceReady?(canTalk)
                     }
                 }
             }
         }
+    }
+
+    /// Una cámara que no acepta voz ofrece su sonido solo de ida (`sendonly`): entonces no se habla.
+    private func attachVoice(_ voice: RTCAudioTrack, offer: String) -> Bool {
+        guard Self.audioIsTwoWay(offer),
+              let transceiver = connection.transceivers.first(where: { $0.mediaType == .audio })
+        else { return false }
+        var error: NSError?
+        transceiver.sender.track = voice
+        transceiver.setDirection(.sendRecv, error: &error)
+        return error == nil
+    }
+
+    static func audioIsTwoWay(_ sdp: String) -> Bool {
+        let sections = sdp.components(separatedBy: "\r\nm=")
+        guard let audio = sections.first(where: { $0.hasPrefix("audio ") || $0.hasPrefix("m=audio ") }) else { return false }
+        return audio.contains("a=sendrecv")
     }
 
     private func announceRemoteVideo() {
@@ -192,6 +226,7 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         onIceState = nil
         onRemoteVideo = nil
         onFailure = nil
+        onVoiceReady = nil
         connection.delegate = nil
         connection.close()
     }

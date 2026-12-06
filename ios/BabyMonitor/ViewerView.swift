@@ -8,6 +8,7 @@ struct ViewerView: View {
     @Environment(AppModel.self) private var model
     /// En segundo plano no se pinta el vídeo (el sonido sigue): iOS no deja usar la GPU entonces.
     @Environment(\.scenePhase) private var scenePhase
+    @State private var flash = false
 
     var body: some View {
         ZStack {
@@ -22,6 +23,11 @@ struct ViewerView: View {
                     .font(.system(size: 56))
                     .foregroundStyle(Palette.foreground.opacity(0.7))
             }
+            // El destello de la foto.
+            Color.white
+                .ignoresSafeArea()
+                .opacity(flash ? 0.7 : 0)
+                .allowsHitTesting(false)
             if case let .lost(loss) = controller.status {
                 LostOverlay(
                     reason: ViewerController.text(for: loss),
@@ -58,11 +64,22 @@ struct ViewerView: View {
                         .background(Palette.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
                 }
                 Spacer()
-                if case let .live(beat) = controller.status, beat.video {
-                    nightControls(beat)
+                if case let .live(beat) = controller.status {
+                    controls(beat)
                 }
             }
             .padding()
+        }
+        .onChange(of: controller.media.shots) {
+            flash = true
+            withAnimation(.easeOut(duration: 0.35)) { flash = false }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // En segundo plano no llega imagen: lo grabado se guarda, y no se habla sin ver el botón.
+            if phase == .background {
+                controller.media.stopVideo()
+                controller.talk(false)
+            }
         }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
@@ -74,17 +91,74 @@ struct ViewerView: View {
         }
     }
 
-    private func nightControls(_ beat: Beat) -> some View {
-        VStack(spacing: 6) {
-            ActionButton(title: "Noche", symbol: beat.night ? "moon.fill" : "moon", active: beat.night) {
-                controller.requestNight(!beat.night)
+    private func controls(_ beat: Beat) -> some View {
+        VStack(spacing: 12) {
+            if let line = controlsLine {
+                Text(line)
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .transition(.opacity)
             }
-            Text(controller.nightUnsupported ? "La cámara no admite el modo noche."
-                 : beat.night ? "Modo noche: activado" : "Modo noche: desactivado")
-                .font(.footnote)
-                .foregroundStyle(Palette.foreground.opacity(0.8))
+            HStack(alignment: .top, spacing: 0) {
+                RoundControl(title: "Noche", symbol: beat.night ? "moon.fill" : "moon", active: beat.night) {
+                    controller.requestNight(!beat.night)
+                }
+                .disabled(!beat.video)
+                Menu {
+                    ForEach(Lullaby.allCases, id: \.self) { lullaby in
+                        Button {
+                            controller.playLullaby(lullaby)
+                        } label: {
+                            if controller.lullaby == lullaby {
+                                Label(lullaby.title, systemImage: "checkmark")
+                            } else {
+                                Text(lullaby.title)
+                            }
+                        }
+                    }
+                    if controller.lullaby != nil {
+                        Button("Parar", systemImage: "stop.fill", role: .destructive) { controller.playLullaby(nil) }
+                    }
+                } label: {
+                    RoundControl.Face(title: "Nana", symbol: "music.note", active: controller.lullaby != nil)
+                }
+                TalkButton(talking: controller.talking) { controller.talk($0) }
+                    .disabled(!controller.canTalk)
+                RoundControl(title: "Foto", symbol: "camera") { controller.media.takePhoto() }
+                    .disabled(!beat.video)
+                videoControl
+                    .disabled(!beat.video && controller.media.recordingSince == nil)
+            }
         }
         .frame(maxWidth: .infinity)
+        .animation(.easeInOut(duration: 0.2), value: controlsLine)
+    }
+
+    /// Una línea sobre los botones: un aviso, o lo que suena en la cámara.
+    private var controlsLine: String? {
+        if let text = controller.toast.text { return text }
+        if controller.nightUnsupported { return "La cámara no admite el modo noche" }
+        if let lullaby = controller.lullaby { return "♪ \(lullaby.title) suena en la cámara" }
+        return nil
+    }
+
+    private var videoControl: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let since = controller.media.recordingSince
+            RoundControl(
+                title: since.map { Self.elapsed(context.date.timeIntervalSince($0)) } ?? "Vídeo",
+                symbol: since == nil ? "record.circle" : "stop.fill",
+                active: since != nil,
+                tint: Palette.alert
+            ) { controller.media.toggleVideo() }
+        }
+    }
+
+    private static func elapsed(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     @ViewBuilder private var statusPill: some View {

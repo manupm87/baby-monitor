@@ -5,7 +5,7 @@ import UserNotifications
 
 /// Sonidos hechos al vuelo, en WAV de 16 bits mono.
 enum AudioClips {
-    private static let rate = 22_050
+    static let rate = 22_050
 
     /// Un segundo de silencio.
     static let silence = wav([Int16](repeating: 0, count: rate))
@@ -30,7 +30,7 @@ enum AudioClips {
         return wav(samples)
     }()
 
-    private static func wav(_ samples: [Int16]) -> Data {
+    static func wav(_ samples: [Int16]) -> Data {
         var data = Data()
         func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
         let bytes = UInt32(samples.count * 2)
@@ -121,8 +121,7 @@ final class ViewerAudio {
 
     private func activate() {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-            try AVAudioSession.sharedInstance().setActive(true)
+            try ViewerAudioSession.activate()
         } catch {
             Self.log.error("No se puede activar el sonido: \(error.localizedDescription, privacy: .public)")
         }

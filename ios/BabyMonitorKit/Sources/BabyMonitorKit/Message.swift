@@ -44,13 +44,33 @@ public struct Beat: Equatable, Sendable {
     public var night: Bool
     /// Por qué no emite, si no emite.
     public var reason: String?
+    /// La nana que suena en la cámara (`Lullaby.rawValue`), si suena alguna.
+    public var lullaby: String?
 
-    public init(streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil) {
+    public init(streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil, lullaby: String? = nil) {
         self.streaming = streaming
         self.video = video
         self.viewers = viewers
         self.night = night
         self.reason = reason
+        self.lullaby = lullaby
+    }
+}
+
+/// Lo que puede sonar en la cámara. El identificador es el del cable.
+public enum Lullaby: String, CaseIterable, Sendable {
+    case brahms
+    case estrellita
+    case luna
+    case ruido
+
+    public var title: String {
+        switch self {
+        case .brahms: "Brahms"
+        case .estrellita: "Estrellita"
+        case .luna: "A la luz de la luna"
+        case .ruido: "Ruido blanco"
+        }
     }
 }
 
@@ -62,6 +82,8 @@ public enum Message: Equatable, Sendable {
     case candidate(Candidate)
     case beat(Beat)
     case night(on: Bool)
+    /// Pedir una nana a la cámara (su `rawValue`), o pararla con `nil`.
+    case lullaby(String?)
     case bye
     /// Un tipo que esta versión no conoce: se ignora, para que una versión nueva pueda añadir mensajes.
     case unknown(String)
@@ -81,8 +103,12 @@ public enum Message: Equatable, Sendable {
         case let .beat(b):
             object = ["t": "latido", "emitiendo": b.streaming, "imagen": b.video, "espectadores": b.viewers, "noche": b.night]
             if let reason = b.reason { object["motivo"] = reason }
+            if let lullaby = b.lullaby { object["nana"] = lullaby }
         case let .night(on):
             object = ["t": "noche", "on": on]
+        case let .lullaby(id):
+            object = ["t": "nana"]
+            if let id { object["id"] = id }
         case .bye:
             object = ["t": "adios"]
         case let .unknown(type):
@@ -104,6 +130,12 @@ public enum Message: Equatable, Sendable {
             // JSONSerialization da NSNumber: un Bool también pasaría como 0/1, así que se descarta.
             guard let number = object[key] as? NSNumber, !number.isBool else { throw MessageError.malformed }
             return number.intValue
+        }
+        /// Un texto que puede faltar; si está, tiene que ser texto.
+        func optionalString(_ key: String) throws -> String? {
+            guard let value = object[key] else { return nil }
+            guard let text = value as? String else { throw MessageError.malformed }
+            return text
         }
         func bool(_ key: String) throws -> Bool {
             guard let number = object[key] as? NSNumber, number.isBool else { throw MessageError.malformed }
@@ -128,10 +160,13 @@ public enum Message: Equatable, Sendable {
                 video: object["imagen"] == nil ? true : try bool("imagen"),
                 viewers: try int("espectadores"),
                 night: try bool("noche"),
-                reason: object["motivo"] as? String
+                reason: object["motivo"] as? String,
+                lullaby: try optionalString("nana")
             ))
         case "noche":
             return .night(on: try bool("on"))
+        case "nana":
+            return .lullaby(try optionalString("id"))
         case "adios":
             return .bye
         default:

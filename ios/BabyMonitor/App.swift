@@ -228,4 +228,6 @@ enum Palette {
     static let accent = Color(red: 0xf4 / 255, green: 0xb5 / 255, blue: 0x6a / 255)
     static let ok = Color(red: 0x9a / 255, green: 0xd7 / 255, blue: 0xae / 255)
     static let alert = Color(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255)
+    /// El texto sobre el color de acento.
+    static let onAccent = Color(red: 0x2b / 255, green: 0x1a / 255, blue: 0x04 / 255)
 }
