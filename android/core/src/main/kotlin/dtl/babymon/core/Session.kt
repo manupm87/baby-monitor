@@ -11,7 +11,7 @@ public class Session(
     private val side: Side,
     houseKey: ByteArray,
     // El `hola` propio. Quien escucha siempre es una cámara.
-    private val hello: Hello,
+    public val hello: Hello,
     // El azar del saludo; null para sacarlo del generador del sistema. Las pruebas lo fijan.
     nonce: ByteArray? = null,
 ) {

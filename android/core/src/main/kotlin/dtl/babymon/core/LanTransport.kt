@@ -120,6 +120,9 @@ public class LanConnection private constructor(
     // El saludo está completo.
     public val isSecure: Boolean get() = synchronized(lock) { session.isSecure }
 
+    // El `hola` propio: el que se manda en esta conexión.
+    public val localHello: Hello get() = session.hello
+
     // El `hola` del otro lado, con el saludo completo.
     public val peerHello: Hello? get() = synchronized(lock) { session.peerHello }
 

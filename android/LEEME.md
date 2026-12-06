@@ -1,14 +1,14 @@
 # Android
 
 Aquí va la app de Android del monitor de bebé. Por ahora solo está el **núcleo** (`core`): el
-protocolo entre apps de `docs/protocolo-apps.md`, la conexión TCP y la vigilancia del espectador,
-sin interfaz y sin nada de Android. Es Kotlin puro, así que se compila y se prueba en cualquier
+protocolo entre apps de `docs/protocolo-apps.md`, la conexión TCP, y el espectador y la cámara
+enteros menos lo que es de Android (pantallas, WebRTC, búsqueda en la wifi), sin interfaz. Es Kotlin puro, así que se compila y se prueba en cualquier
 ordenador, sin el SDK de Android, sin emulador y sin móvil. La app (pantallas, WebRTC, búsqueda en
 la wifi) irá en un módulo `app` aparte.
 
 Diseño: `docs/superpowers/specs/2026-12-04-apps-nativas-design.md`. El núcleo sigue, tarea a tarea,
 lo que el plan pide al núcleo de Swift (`docs/superpowers/plans/2026-12-04-apps-nativas-fase0-y-nucleo.md`,
-tareas 7 a 12), y añade la búsqueda de la cámara desde el espectador.
+tareas 7 a 12), y añade la búsqueda de la cámara, el espectador y la cámara.
 
 ## Probarlo
 
@@ -40,17 +40,20 @@ Paquete `dtl.babymon.core`, en `core/src/main/kotlin/`:
 | `LanTransport.kt` | La conexión TCP con el saludo dentro y sus plazos, y la cámara escuchando | 6, 8 y 10 |
 | `CameraSearch.kt` | El espectador buscando: prueba varias direcciones y se queda con la primera que completa el saludo | 8 y 10 |
 | `ViewerEngine.kt` | El espectador entero, sin pantalla: busca, contesta la oferta, sigue los latidos, da la alarma y vuelve a buscar. WebRTC queda detrás de una interfaz | 8 a 10 |
+| `CameraEngine.kt` | La cámara entera, sin pantalla: mira si ya hay otra cámara de la casa, escucha, acepta hasta 3 espectadores, manda ofertas y latidos, y cede si le toca. WebRTC, detrás de otra interfaz | 8 y 10 |
 | `SignalMonitor.kt`, `LiveStatus.kt` | La vigilancia del espectador: latidos, sonido parado, qué se enseña y cuándo suena la alarma | 8 |
 
 Lo que falta va en el módulo `app`, que aún no existe y ya necesita el SDK de Android:
 
-- buscar la cámara en la wifi con `NsdManager` y dar cada dirección a `ViewerEngine.addressFound`;
-- WebRTC: implementar `RtcFactory` con la librería (sin servidores ICE, solo recibir, canal `control`);
+- buscar en la wifi con `NsdManager` y dar cada dirección a `ViewerEngine.addressFound` (y, en la
+  cámara, a `CameraEngine.cameraFound`, también después de anunciarse);
+- anunciar la cámara (DNS-SD) en el puerto que da `CameraState.port`, y retirar el anuncio cuando
+  es `null`;
+- WebRTC: implementar `RtcFactory` (espectador: solo recibir) y `CameraRtcFactory` (cámara: solo
+  enviar, con el canal `control`) con la librería, sin servidores ICE;
+- la captura de la cámara y el micrófono, y decir su estado con `CameraEngine.update`;
 - guardar el código y la última dirección de la cámara, solo en el dispositivo;
-- las pantallas (inicio y espectador), los textos en español e inglés, el sonido y la alarma.
-
-Para la cámara de Android (fase 3) falta además su lado del núcleo: aceptar hasta 3 espectadores,
-la oferta y su plazo, los latidos y la comprobación de la cámara duplicada.
+- las pantallas, los textos en español e inglés, el sonido y la alarma.
 
 La conexión TCP solo llama a direcciones IP de la red local escritas en números, nunca a un
 nombre, y la cámara solo acepta conexiones que vengan de la red local.
@@ -66,6 +69,10 @@ nombre, y la cámara solo acepta conexiones que vengan de la red local.
 - **Conexiones de verdad**: la conexión TCP y la búsqueda se prueban con sockets reales en la misma
   máquina (`127.0.0.1`): saludo, oferta y respuesta, códigos distintos, otra versión, plazos,
   puerto ocupado. Repetidas 40 veces seguidas sin un fallo.
+- **La cámara y el espectador, uno contra otro** (`EndToEndTest`): la conexión TCP de verdad y un
+  WebRTC de mentira que une los dos lados. Encontrarse, verse en directo, el modo noche, el cuarto
+  espectador, la alarma al parar la cámara y la vuelta sola. Es Kotlin contra Kotlin: no dice nada
+  de si se entiende con el iPhone.
 - **Casos del plan** ("En qué fijarse al revisar"): marcos partidos o pegados, longitud hostil,
   mensaje repetido, devuelto o fuera de orden, y enlaces pegados a mano.
 - **Contra la referencia, una vez**: el enlace y las reglas de red local se han comparado con la
@@ -112,5 +119,12 @@ escribirlas en la especificación, con un vector, antes de hacer el núcleo de S
   15 s (`ViewerEngine.FULL_RETRY_MS`).
 - **Cada cuánto se reintenta una dirección que no contesta.** No lo dice; aquí, cada 3 s
   (`ViewerEngine.RETRY_MS`).
+- **Cuánto busca una cámara a otra antes de anunciarse.** Dice "antes de anunciarse", no cuánto;
+  aquí, 2 s (`CameraEngine.CHECK_MS`), y sigue comprobando después con cada instancia que ve.
+- **`emitiendo` mientras se hace esa comprobación.** Aquí es `false` hasta que la cámara escucha:
+  así la recién puesta cede ante la que ya emite, aunque tenga el `id` menor.
+- **Un espectador que responde y cuyo WebRTC nunca conecta.** La especificación solo pone plazo a
+  la respuesta. Aquí pierde el hueco a los 20 s (`CameraEngine.CONNECT_TIMEOUT_MS`), para que no
+  se quede ocupado uno de los 3.
 - **Espacio en blanco alrededor del enlace.** Se quita lo mismo que `trim()` de JavaScript,
   incluido U+FEFF, que es lo que hace la referencia (el plan ya lo tenía anotado).
