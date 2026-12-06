@@ -1,13 +1,14 @@
 # Android
 
 Aquí va la app de Android del monitor de bebé. Por ahora solo está el **núcleo** (`core`): el
-protocolo entre apps de `docs/protocolo-apps.md`, sin interfaz, sin red y sin nada de Android. Es
-Kotlin puro, así que se compila y se prueba en cualquier ordenador, sin el SDK de Android, sin
-emulador y sin móvil. La app (pantallas, WebRTC, búsqueda en la wifi) irá en un módulo `app` aparte.
+protocolo entre apps de `docs/protocolo-apps.md`, la conexión TCP y la vigilancia del espectador,
+sin interfaz y sin nada de Android. Es Kotlin puro, así que se compila y se prueba en cualquier
+ordenador, sin el SDK de Android, sin emulador y sin móvil. La app (pantallas, WebRTC, búsqueda en
+la wifi) irá en un módulo `app` aparte.
 
 Diseño: `docs/superpowers/specs/2026-12-04-apps-nativas-design.md`. El núcleo sigue, tarea a tarea,
 lo que el plan pide al núcleo de Swift (`docs/superpowers/plans/2026-12-04-apps-nativas-fase0-y-nucleo.md`,
-tareas 7 a 10).
+tareas 7 a 12), y añade la búsqueda de la cámara desde el espectador.
 
 ## Probarlo
 
@@ -36,16 +37,27 @@ Paquete `dtl.babymon.core`, en `core/src/main/kotlin/`:
 | `CameraArbiter.kt` | Cuál cede cuando hay dos cámaras con el mismo código | 10 |
 | `LanAddress.kt`, `LanFilter.kt` | Solo red local: direcciones, candidatos, limpieza del SDP y la ruta elegida | 9 |
 | `ProtocolV1.kt` | Los valores del protocolo y los motivos de cierre | 3 y 11 |
+| `LanTransport.kt` | La conexión TCP con el saludo dentro y sus plazos, y la cámara escuchando | 6, 8 y 10 |
+| `CameraSearch.kt` | El espectador buscando: prueba varias direcciones y se queda con la primera que completa el saludo | 8 y 10 |
+| `SignalMonitor.kt`, `LiveStatus.kt` | La vigilancia del espectador: latidos, sonido parado, qué se enseña y cuándo suena la alarma | 8 |
 
-Lo que falta, y va con la app: la conexión TCP con sus plazos, anunciarse y buscar en la wifi
-(`NsdManager`), WebRTC, guardar el código y la vigilancia del espectador (latidos y alarma).
+Lo que falta, y va con la app: anunciarse y buscar en la wifi (`NsdManager`), WebRTC, guardar el
+código, las pantallas, el sonido y la alarma.
+
+La conexión TCP solo llama a direcciones IP de la red local escritas en números, nunca a un
+nombre, y la cámara solo acepta conexiones que vengan de la red local.
 
 ## Cómo se ha comprobado
 
 - **Vectores** (`docs/protocolo-apps-vectores.json`): todos. Claves de casa y de sesión, marcos, los
   enlaces buenos y malos, y el saludo completo byte a byte en los dos sentidos. Los mensajes se
   escriben con los campos en el orden de la referencia, así que salen sus mismos bytes.
-- **Pruebas de la web traducidas**: `tests/lan.test.ts` entero, con las mismas entradas y resultados.
+- **Pruebas de la web traducidas**: `tests/lan.test.ts`, `tests/monitor.test.ts` y
+  `tests/status.test.ts`, con las mismas entradas y resultados. De la última quedan fuera los
+  cuatro casos del botón "Toca para ver", que en la app no existe.
+- **Conexiones de verdad**: la conexión TCP y la búsqueda se prueban con sockets reales en la misma
+  máquina (`127.0.0.1`): saludo, oferta y respuesta, códigos distintos, otra versión, plazos,
+  puerto ocupado. Repetidas 40 veces seguidas sin un fallo.
 - **Casos del plan** ("En qué fijarse al revisar"): marcos partidos o pegados, longitud hostil,
   mensaje repetido, devuelto o fuera de orden, y enlaces pegados a mano.
 - **Contra la referencia, una vez**: el enlace y las reglas de red local se han comparado con la
@@ -53,7 +65,8 @@ Lo que falta, y va con la app: la conexión TCP con sus plazos, anunciarse y bus
   entradas al azar, sin ninguna diferencia. Esa comparación no está en el repositorio.
 
 **Sin comprobar:** nada de esto ha corrido en Android, ni en un emulador ni en un móvil; solo en la
-JVM de un ordenador (Java 21). El cifrado usa `javax.crypto`, que existe en los dos sitios.
+JVM de un ordenador (Java 21). El cifrado usa `javax.crypto` y la red `java.net`, que existen en
+los dos sitios. Tampoco se ha probado entre dos máquinas, ni contra la app de iPhone.
 
 ## Decisiones tomadas aquí (propuestas)
 

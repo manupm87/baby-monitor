@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Núcleo del protocolo entre apps (docs/protocolo-apps.md), sin interfaz, sin red y sin nada de
@@ -32,8 +33,12 @@ tasks.test {
     val vectors = rootProject.file("../docs/protocolo-apps-vectores.json")
     inputs.file(vectors).withPropertyName("vectors")
     systemProperty("babymon.vectors", vectors.absolutePath)
+    // Los fallos se leen en la consola. El informe HTML se quita: usa el nombre de cada prueba
+    // como nombre de archivo, y con tildes falla donde el sistema no usa UTF-8.
+    reports.html.required = false
     testLogging {
         events("failed")
+        exceptionFormat = TestExceptionFormat.FULL
         showStandardStreams = true
     }
 }

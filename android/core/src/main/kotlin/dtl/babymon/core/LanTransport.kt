@@ -20,7 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 //
 // Hilos: cada conexión lee en un hilo propio y escribe en otro, así que se puede usar desde el
 // hilo principal de Android. Los avisos se entregan por el `Executor` que se le da, que tiene
-// que ejecutarlos de uno en uno y en orden.
+// que ejecutarlos de uno en uno, en orden y más tarde: nunca dentro de la propia llamada a
+// `execute` (vale el del hilo principal o uno de un solo hilo).
 
 private fun daemon(name: String) = ThreadFactory { task -> Thread(task, name).apply { isDaemon = true } }
 
