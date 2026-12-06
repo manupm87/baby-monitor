@@ -42,8 +42,15 @@ Paquete `dtl.babymon.core`, en `core/src/main/kotlin/`:
 | `ViewerEngine.kt` | El espectador entero, sin pantalla: busca, contesta la oferta, sigue los latidos, da la alarma y vuelve a buscar. WebRTC queda detrás de una interfaz | 8 a 10 |
 | `SignalMonitor.kt`, `LiveStatus.kt` | La vigilancia del espectador: latidos, sonido parado, qué se enseña y cuándo suena la alarma | 8 |
 
-Lo que falta, y va con la app: anunciarse y buscar en la wifi (`NsdManager`), WebRTC, guardar el
-código, las pantallas, el sonido y la alarma.
+Lo que falta va en el módulo `app`, que aún no existe y ya necesita el SDK de Android:
+
+- buscar la cámara en la wifi con `NsdManager` y dar cada dirección a `ViewerEngine.addressFound`;
+- WebRTC: implementar `RtcFactory` con la librería (sin servidores ICE, solo recibir, canal `control`);
+- guardar el código y la última dirección de la cámara, solo en el dispositivo;
+- las pantallas (inicio y espectador), los textos en español e inglés, el sonido y la alarma.
+
+Para la cámara de Android (fase 3) falta además su lado del núcleo: aceptar hasta 3 espectadores,
+la oferta y su plazo, los latidos y la comprobación de la cámara duplicada.
 
 La conexión TCP solo llama a direcciones IP de la red local escritas en números, nunca a un
 nombre, y la cámara solo acepta conexiones que vengan de la red local.
@@ -79,6 +86,16 @@ los dos sitios. Tampoco se ha probado entre dos máquinas, ni contra la app de i
 - **Gradle 9.9.3 y Kotlin 2.5.0**, las versiones estables del 2026-12-06, fijadas en
   `gradle/wrapper/gradle-wrapper.properties` y `gradle/libs.versions.toml`.
 
+## Por decidir antes del módulo `app`
+
+- **Librería de WebRTC.** Google ya no publica la suya para Android. Las dos que se mantienen
+  (`io.github.webrtc-sdk:android` y `io.getstream:stream-webrtc-android`) llevan cambios propios
+  sobre libwebrtc; el diseño pedía binarios sin cambios, como en iPhone. Las dos tienen la misma
+  API (`org.webrtc`), así que cambiar de una a otra es una línea.
+- **Leer el QR.** Android no trae lector de QR: hace falta una librería (ZXing, o el lector de
+  Google Play) o, de momento, solo pegar el enlace.
+- **Versión mínima de Android** e **identificador de la app** (este no se puede cambiar después).
+
 ## Dudas de la especificación
 
 Cosas que `docs/protocolo-apps.md` no cierra y que este núcleo ha tenido que decidir. Conviene
@@ -91,5 +108,9 @@ escribirlas en la especificación, con un vector, antes de hacer el núcleo de S
   lee como `null`, para no dar una alarma por una cámara que lo omite.
 - **Mensajes antes o después del `hola`.** Un `t` desconocido antes del `hola` se ignora y se sigue
   esperando; un mensaje conocido que no es `hola` antes del `hola`, o un segundo `hola`, cierra.
+- **`lleno`: cuándo reintenta el espectador.** La especificación dice que no enseguida; aquí, a los
+  15 s (`ViewerEngine.FULL_RETRY_MS`).
+- **Cada cuánto se reintenta una dirección que no contesta.** No lo dice; aquí, cada 3 s
+  (`ViewerEngine.RETRY_MS`).
 - **Espacio en blanco alrededor del enlace.** Se quita lo mismo que `trim()` de JavaScript,
   incluido U+FEFF, que es lo que hace la referencia (el plan ya lo tenía anotado).
