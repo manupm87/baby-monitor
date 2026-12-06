@@ -906,6 +906,17 @@
         }
       }
     },
+    "To watch the baby from your phone, on the same Wi-Fi: open Monitor, copy this message and tap ••• › Paste Link to Another Camera.\n%@" : {
+      "comment" : "Shared pairing message. The menu item name must match the one in the app.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para ver al bebé desde tu móvil, en la misma wifi: abre Monitor, copia este mensaje y pulsa ••• › Pegar enlace de otra cámara.\n%@"
+          }
+        }
+      }
+    },
     "Twinkle" : {
       "comment" : "Short lullaby name: Twinkle, Twinkle, Little Star",
       "localizations" : {
