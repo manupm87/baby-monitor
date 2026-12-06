@@ -52,10 +52,17 @@ public enum PairingLink {
         return HouseKey(base64URL: fragment)
     }
 
-    /// For a link pasted by hand: allows surrounding spaces and line breaks.
+    /// For pasted text: the bare link, or a whole message with the link somewhere inside it (as the
+    /// app shares it). Takes the first `babymonitor://` link, up to the next space or line break, and
+    /// ignores sentence punctuation right after it. A character that can't be in a link, such as `+`,
+    /// still makes it invalid.
     public static func key(from text: String) -> HouseKey? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed) else { return nil }
+        guard let start = text.range(of: "\(scheme)://", options: .caseInsensitive) else { return nil }
+        var token = text[start.lowerBound...].prefix { !$0.isWhitespace }
+        while let last = token.last, ".,;:!?)]»\"'”’".contains(last) {
+            token = token.dropLast()
+        }
+        guard let url = URL(string: String(token)) else { return nil }
         return key(from: url)
     }
 }

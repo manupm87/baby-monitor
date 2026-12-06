@@ -34,7 +34,7 @@ struct CameraView: View {
                     Pill(text: String(localized: "Viewers: \(controller.viewers)"), color: Palette.foreground)
                     Spacer()
                     OptionsMenu {
-                        ShareLink("Share Link", item: link)
+                        Button("Share Link", systemImage: "square.and.arrow.up") { ShareSheet.share(link: link) }
                         Button("Paste Link to Another Camera", systemImage: "doc.on.clipboard") { model.pasteLink() }
                         if model.house != nil {
                             Button("Watch the Previous Camera Again", systemImage: "eye") { model.watchAgain() }
@@ -194,6 +194,9 @@ struct QRSheet: View {
                     .frame(width: 220, height: 220)
                 Text("Open this app on the other phone and point it at this code.")
                     .multilineTextAlignment(.center)
+                Button("Share Link", systemImage: "square.and.arrow.up") { ShareSheet.share(link: link) }
+                    .buttonStyle(.bordered)
+                    .tint(Palette.accent)
                 Text("Anyone who scans it and is on your Wi-Fi can see and hear. It’s a homemade aid, not a certified safety device.")
                     .font(.caption)
                     .foregroundStyle(Palette.muted)

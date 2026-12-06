@@ -9,6 +9,10 @@ import Testing
         #expect(url.absoluteString.hasPrefix("babymonitor://home#"))
         #expect(PairingLink.key(from: url) == key)
         #expect(PairingLink.key(from: "  \(url.absoluteString)\n") == key)
+        // A whole shared message, with text before and punctuation after the link.
+        #expect(PairingLink.key(from: "To watch the baby: open Monitor.\n\(url.absoluteString).") == key)
+        #expect(PairingLink.key(from: "Para ver al bebé (\(url.absoluteString)) en casa") == key)
+        #expect(PairingLink.key(from: "no link here") == nil)
     }
 
     @Test func rejectsBadLinks() {
