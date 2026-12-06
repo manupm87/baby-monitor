@@ -46,8 +46,8 @@ final class CameraController {
     private let frames = FrameTap()
     private let scanner = AVCaptureMetadataOutput()
     private let scanDelegate = ScanDelegate()
-    private static let nightKey = "bm.noche"
-    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "camara")
+    private static let nightKey = "bm.night"
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "camera")
 
     /// Un espectador: su canal y, cuando ha saludado, su conexión WebRTC.
     private final class Viewer {

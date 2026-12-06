@@ -36,12 +36,12 @@ final class AppModel {
     /// Un enlace que espera confirmación: cambiaría de cámara o dejaría sin cámara a sus espectadores.
     var pendingKey: HouseKey?
 
-    private static let modeKey = "bm.modo"
+    private static let modeKey = "bm.mode"
     private var noticeTask: Task<Void, Never>?
 
     /// Identificador de este dispositivo, el mismo en cada conexión.
     let deviceID: String = {
-        let key = "bm.dispositivo"
+        let key = "bm.device"
         if let id = UserDefaults.standard.string(forKey: key) { return id }
         let id = UUID().uuidString
         UserDefaults.standard.set(id, forKey: key)
@@ -59,7 +59,7 @@ final class AppModel {
             Keychain.saveHouseKey(key, .camera)
             cameraKey = key
         }
-        screen = UserDefaults.standard.string(forKey: Self.modeKey) == "espectador" && watched != nil ? .viewer : .camera
+        screen = UserDefaults.standard.string(forKey: Self.modeKey) == "viewer" && watched != nil ? .viewer : .camera
         start()
     }
 
@@ -135,7 +135,7 @@ final class AppModel {
         camera = nil
         viewer = nil
         self.screen = screen
-        UserDefaults.standard.set(screen == .viewer ? "espectador" : "camara", forKey: Self.modeKey)
+        UserDefaults.standard.set(screen == .viewer ? "viewer" : "camera", forKey: Self.modeKey)
         start()
     }
 

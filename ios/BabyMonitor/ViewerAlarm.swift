@@ -140,8 +140,8 @@ final class ViewerAudio {
 ///   cierra la app, nadie la aplaza y salta sola.
 @MainActor
 final class SignalNotifier {
-    private static let watchdogID = "bm.vigia"
-    private static let lostID = "bm.sin-senal"
+    private static let watchdogID = "bm.watchdog"
+    private static let lostID = "bm.signal-lost"
     private static let watchdogDelay: TimeInterval = 30
     private static let refreshEvery: TimeInterval = 5
 

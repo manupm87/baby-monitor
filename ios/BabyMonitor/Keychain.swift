@@ -9,8 +9,8 @@ enum Keychain {
     /// Cada dispositivo tiene su clave de cámara (la de su QR) y la de la cámara que mira como espectador.
     /// Separadas, un móvil que pasa de espectador a cámara nunca emite con el QR de otra cámara.
     enum Slot: String {
-        case camera = "camara"
-        case watched = "casa"
+        case camera = "camera"
+        case watched = "watched"
     }
 
     private static func query(_ slot: Slot) -> [String: Any] {

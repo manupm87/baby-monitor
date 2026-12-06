@@ -25,7 +25,7 @@ enum MonitorShared {
     /// La última foto pequeña de la cámara, en la carpeta compartida con la extensión.
     static var snapshotURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
-            .appendingPathComponent("camara.jpg")
+            .appendingPathComponent("camera.jpg")
     }
 }
 

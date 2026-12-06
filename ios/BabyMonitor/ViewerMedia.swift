@@ -71,7 +71,7 @@ final class ViewerMedia {
         Task {
             guard await PhotoLibrary.allowed() else { return toast.show(PhotoLibrary.deniedText) }
             guard recordingSince == nil, track != nil else { return }
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("bebe-\(UUID().uuidString).mp4")
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("baby-\(UUID().uuidString).mp4")
             let recorder = VideoRecorder(url: url)
             self.recorder = recorder
             tap.onFrame = { frame in recorder.append(frame) }
@@ -198,7 +198,7 @@ enum FrameImage {
 /// de cada trozo de sonido. Empieza con el primer fotograma.
 final class VideoRecorder: @unchecked Sendable {
     private let url: URL
-    private let queue = DispatchQueue(label: "com.dobratechlabs.babymonitor.grabacion")
+    private let queue = DispatchQueue(label: "com.dobratechlabs.babymonitor.recording")
     private var writer: AVAssetWriter?
     private var video: AVAssetWriterInputPixelBufferAdaptor?
     private var audio: AVAssetWriterInput?
