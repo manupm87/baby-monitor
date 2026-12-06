@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "constants": {
+    "serviceType": "_babymonitor._tcp",
+    "magic": "424d4e31",
+    "nonceSize": 16,
+    "maxFrame": 1048576,
+    "linkPrefix": "babymonitor://home#",
+    "lullabies": [
+      "brahms",
+      "twinkle",
+      "moonlight",
+      "noise"
+    ]
+  },
+  "houseKeys": [
+    {
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "base64url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "link": "babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "serviceName": "bm-c87c32eb663bb341"
+    },
+    {
+      "key": "0707070707070707070707070707070707070707070707070707070707070707",
+      "base64url": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "link": "babymonitor://home#BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+      "serviceName": "bm-4015a1061d9e2886"
+    },
+    {
+      "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "base64url": "__________________________________________8",
+      "link": "babymonitor://home#__________________________________________8",
+      "serviceName": "bm-4a788e085cc20826"
+    }
+  ],
+  "links": {
+    "valid": [
+      {
+        "text": "babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+        "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+      },
+      {
+        "text": "  babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n",
+        "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+      },
+      {
+        "text": "\tbabymonitor://home#BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc\r\n",
+        "key": "0707070707070707070707070707070707070707070707070707070707070707"
+      },
+      {
+        "text": "BABYMONITOR://HOME#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+        "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+      },
+      {
+        "text": "babymonitor://home/#__________________________________________8",
+        "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      }
+    ],
+    "invalid": [
+      "https://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "babymonitor://casa#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "babymonitor://other#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "babymonitor:home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "babymonitor://home#",
+      "babymonitor://home",
+      "babymonitor://home?AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "babymonitor://home#abc",
+      "babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8A",
+      "babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh+",
+      "babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g",
+      "babymonitor://home#AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHg",
+      "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      ""
+    ]
+  },
+  "sessionKeys": [
+    {
+      "houseKey": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+      "viewerNonce": "000102030405060708090a0b0c0d0e0f",
+      "cameraNonce": "101112131415161718191a1b1c1d1e1f",
+      "cameraToViewer": "322ec33eb12b1ccbcb4e56ba9f070847807cff00a592006de401ac95cbbad7e5",
+      "viewerToCamera": "dc5e054eb96a8621082bf2a375451327cf4cd92d66f819b1836af0118051c8d8"
+    },
+    {
+      "houseKey": "0707070707070707070707070707070707070707070707070707070707070707",
+      "viewerNonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "cameraNonce": "55555555555555555555555555555555",
+      "cameraToViewer": "d1dd7ce1ae2157bee486b2e0a71bb3484d46af76eb250a1ec5f3183de458424e",
+      "viewerToCamera": "48a7b94da47ba0996c3fd63dff06a3fbd15fa7ce10f37f22f39f948f3ddd8414"
+    }
+  ],
+  "sealed": [
+    {
+      "key": "dc5e054eb96a8621082bf2a375451327cf4cd92d66f819b1836af0118051c8d8",
+      "counter": "0",
+      "plaintext": "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":1}",
+      "sealed": "be6c189e694ad59885fbdcf73ffe8199f287ac4ea9934985e97852149b89958b744ad3da7e538897b9be261c32d6d9b5359093f070922bd3cf96b38a95beca8c351c80",
+      "frame": "00000043be6c189e694ad59885fbdcf73ffe8199f287ac4ea9934985e97852149b89958b744ad3da7e538897b9be261c32d6d9b5359093f070922bd3cf96b38a95beca8c351c80"
+    },
+    {
+      "key": "dc5e054eb96a8621082bf2a375451327cf4cd92d66f819b1836af0118051c8d8",
+      "counter": "1",
+      "plaintext": "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":1}",
+      "sealed": "4a1b6d4f54d40f4bf702010b46eb67ad0d5578c808d9c3a3844628a3432ab08e15c52030db16dcf95b0b80a2348ca2a33787696411d38e7d84c1e92c33bf6f5631ecb1",
+      "frame": "000000434a1b6d4f54d40f4bf702010b46eb67ad0d5578c808d9c3a3844628a3432ab08e15c52030db16dcf95b0b80a2348ca2a33787696411d38e7d84c1e92c33bf6f5631ecb1"
+    },
+    {
+      "key": "322ec33eb12b1ccbcb4e56ba9f070847807cff00a592006de401ac95cbbad7e5",
+      "counter": "0",
+      "plaintext": "{\"id\":\"camera-1\",\"role\":\"camera\",\"t\":\"hello\",\"v\":1}",
+      "sealed": "d22ee2cc2081abc6c62335a22ce4f9121a8fb08e9d9770747d0433d19f1a2960049e01e9042186975577d1fd7878425c20b7963e13f786efeee50b190228a2bf3f9d34",
+      "frame": "00000043d22ee2cc2081abc6c62335a22ce4f9121a8fb08e9d9770747d0433d19f1a2960049e01e9042186975577d1fd7878425c20b7963e13f786efeee50b190228a2bf3f9d34"
+    },
+    {
+      "key": "322ec33eb12b1ccbcb4e56ba9f070847807cff00a592006de401ac95cbbad7e5",
+      "counter": "2",
+      "plaintext": "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}",
+      "sealed": "8fefaa31851017bc3002bbb83a5a0ea40e01d1dd80fe35577d7d1f1f09af65720c4d2003fb8c575016b6f7a3c1296be5606a53eacc71540e00996465f28545e650a09c48f90f109c657802900ce59e5b6f1fdcb81cfc83b73a",
+      "frame": "000000598fefaa31851017bc3002bbb83a5a0ea40e01d1dd80fe35577d7d1f1f09af65720c4d2003fb8c575016b6f7a3c1296be5606a53eacc71540e00996465f28545e650a09c48f90f109c657802900ce59e5b6f1fdcb81cfc83b73a"
+    },
+    {
+      "key": "322ec33eb12b1ccbcb4e56ba9f070847807cff00a592006de401ac95cbbad7e5",
+      "counter": "4294967296",
+      "plaintext": "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}",
+      "sealed": "061b2cacb4758aee37a7b7cd73ddca64ed8f424d9663bf1cb48f530292f56b9382bb4568e44ffad143da48f14ac5bc1a24eee2cf2ce20a7cd0ff0fac8748a2f055b682155bec73448db9d0ccde2a6ceead0e54770ce1bca9a7",
+      "frame": "00000059061b2cacb4758aee37a7b7cd73ddca64ed8f424d9663bf1cb48f530292f56b9382bb4568e44ffad143da48f14ac5bc1a24eee2cf2ce20a7cd0ff0fac8748a2f055b682155bec73448db9d0ccde2a6ceead0e54770ce1bca9a7"
+    },
+    {
+      "key": "322ec33eb12b1ccbcb4e56ba9f070847807cff00a592006de401ac95cbbad7e5",
+      "counter": "7",
+      "plaintext": "",
+      "sealed": "7a5033c226362949ce5c89b1b049e3f4",
+      "frame": "000000107a5033c226362949ce5c89b1b049e3f4"
+    }
+  ],
+  "handshake": {
+    "houseKey": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "viewerNonce": "000102030405060708090a0b0c0d0e0f",
+    "cameraNonce": "101112131415161718191a1b1c1d1e1f",
+    "viewerSends": [
+      "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":1}",
+      "{\"sdp\":\"v=0\\r\\no=- 4611731400430051336 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nm=audio 9 UDP/TLS/RTP/SAVPF 111\\r\\na=rtpmap:111 opus/48000/2\\r\\n\",\"t\":\"answer\"}",
+      "{\"on\":true,\"t\":\"night\"}"
+    ],
+    "cameraSends": [
+      "{\"id\":\"camera-1\",\"role\":\"camera\",\"t\":\"hello\",\"v\":1}",
+      "{\"sdp\":\"v=0\\r\\no=- 4611731400430051336 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nm=audio 9 UDP/TLS/RTP/SAVPF 111\\r\\na=rtpmap:111 opus/48000/2\\r\\n\",\"t\":\"offer\"}",
+      "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}"
+    ],
+    "viewerToCamera": "424d4e31000102030405060708090a0b0c0d0e0f00000043be6c189e694ad59885fbdcf73ffe8199f287ac4ea9934985e97852149b89958b744ad3da7e538897b9be261c32d6d9b5359093f070922bd3cf96b38a95beca8c351c80000000a34a1b774f06cc171fe85a4632469a38e01c5a2a93528dd0ae950175f6047bf19c09d26521d20294ae172ea1a051fee0a13c84233698b4ff57f5f0f40f7a19a6bc9ad5269580823a1ae9bd48fb861f9f6c0de0d702a984d4be85c755016bef885c74379175846ed9bccb5e9c630fc31a60e6d80361ec1b5c3afa5d678e8a21cb145e80d2ad0b7f3214adb7ac3072279c4278b6aa06e0d25c1d5240ccfb9afcfc054ad1d500000027a977e1c362b1b6ce9b99869d9f2ee1fd3ca51b045b1974ed546981ca3325c058fe5113c77f76b1",
+    "cameraToViewer": "424d4e31101112131415161718191a1b1c1d1e1f00000043d22ee2cc2081abc6c62335a22ce4f9121a8fb08e9d9770747d0433d19f1a2960049e01e9042186975577d1fd7878425c20b7963e13f786efeee50b190228a2bf3f9d34000000a27e6af27f22240bf0f3d26fba1b9e665aecfe79d756c7e8cd5b82c4e2da05fd2f63e763cd96e0615dec1f018f43177c07d749deacff6472fd827a98764fa7f8a6dc15eb08ea2d795a928b063ae5424f0f028a0ef86fb2ce2a66bf75552c6a87aa66882f75a6f95eb09e74050e4a18996c2cf5dfaf60cdd3ddc15e96c7be59525a85f37e0b5761d2679c2223322b5b00c51aed11076d169c846ac32c4850af91983c76000000598fefaa31851017bc3002bbb83a5a0ea40e01d1dd80fe35577d7d1f1f09af65720c4d2003fb8c575016b6f7a3c1296be5606a53eacc71540e00996465f28545e650a09c48f90f109c657802900ce59e5b6f1fdcb81cfc83b73a"
+  },
+  "messages": [
+    "{\"id\":\"6F0C2D52-6A11-4B8E-9C3A-0D1E2F3A4B5C\",\"role\":\"camera\",\"t\":\"hello\",\"v\":1}",
+    "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":1}",
+    "{\"sdp\":\"v=0\\r\\no=- 4611731400430051336 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nm=audio 9 UDP/TLS/RTP/SAVPF 111\\r\\na=rtpmap:111 opus/48000/2\\r\\n\",\"t\":\"offer\"}",
+    "{\"sdp\":\"v=0\\r\\no=- 4611731400430051336 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nm=audio 9 UDP/TLS/RTP/SAVPF 111\\r\\na=rtpmap:111 opus/48000/2\\r\\n\",\"t\":\"answer\"}",
+    "{\"line\":0,\"mid\":\"0\",\"sdp\":\"candidate:842163049 1 udp 1677729535 192.168.1.20 54321 typ host generation 0\",\"t\":\"candidate\"}",
+    "{\"line\":1,\"sdp\":\"candidate:1 1 udp 2122260223 fe80::1 50000 typ host\",\"t\":\"candidate\"}",
+    "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":2}",
+    "{\"lullaby\":\"twinkle\",\"night\":true,\"reason\":\"The app is in the background\",\"streaming\":true,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}",
+    "{\"night\":false,\"reason\":\"A call has the microphone — try again… ✓\",\"streaming\":false,\"t\":\"heartbeat\",\"video\":false,\"viewers\":0}",
+    "{\"night\":false,\"reason\":\"say \\\"hi\\\"\\\\ \\tnow\\n\",\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}",
+    "{\"on\":true,\"t\":\"night\"}",
+    "{\"on\":false,\"t\":\"night\"}",
+    "{\"id\":\"brahms\",\"t\":\"lullaby\"}",
+    "{\"id\":\"twinkle\",\"t\":\"lullaby\"}",
+    "{\"id\":\"moonlight\",\"t\":\"lullaby\"}",
+    "{\"id\":\"noise\",\"t\":\"lullaby\"}",
+    "{\"t\":\"lullaby\"}",
+    "{\"t\":\"photo\"}",
+    "{\"jpg\":\"/9j/+/+/AA==\",\"t\":\"photo\"}",
+    "{\"t\":\"bye\"}"
+  ],
+  "readings": [
+    {
+      "text": " { \"v\" : 1 , \"id\" : \"viewer-1\" , \"role\" : \"viewer\" , \"t\" : \"hello\" } ",
+      "reads": "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":1}"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"viewer\",\"id\":\"viewer-1\",\"v\":1,\"os\":\"android\"}",
+      "reads": "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":1}"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"viewer\",\"id\":\"viewer-1\",\"v\":2}",
+      "reads": "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":2}"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"viewer\",\"id\":\"viewer-1\",\"v\":1.0}",
+      "reads": "{\"id\":\"viewer-1\",\"role\":\"viewer\",\"t\":\"hello\",\"v\":1}"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"camara\",\"id\":\"x\",\"v\":1}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"viewer\",\"id\":\"x\",\"v\":\"1\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"viewer\",\"id\":\"x\",\"v\":1.5}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"viewer\",\"v\":1}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"hello\",\"role\":\"viewer\",\"id\":7,\"v\":1}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false}",
+      "reads": "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"video\":null,\"viewers\":1,\"night\":false,\"reason\":null,\"lullaby\":null}",
+      "reads": "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":\"true\",\"viewers\":1,\"night\":false}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":1,\"viewers\":1,\"night\":false}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"night\":false}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":true,\"night\":false}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"reason\":5}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"lullaby\":false}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"lullaby\":\"lullaby-from-the-future\"}",
+      "reads": "{\"lullaby\":\"lullaby-from-the-future\",\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"candidate\",\"sdp\":\"candidate:x\",\"line\":0,\"mid\":null}",
+      "reads": "{\"line\":0,\"sdp\":\"candidate:x\",\"t\":\"candidate\"}"
+    },
+    {
+      "text": "{\"t\":\"candidate\",\"sdp\":\"candidate:x\",\"mid\":\"0\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"candidate\",\"sdp\":\"candidate:x\",\"line\":0,\"mid\":3}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"candidate\",\"sdp\":\"candidate:x\",\"line\":4294967296}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"offer\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"answer\",\"sdp\":null}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"night\",\"on\":1}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"night\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"lullaby\",\"id\":null}",
+      "reads": "{\"t\":\"lullaby\"}"
+    },
+    {
+      "text": "{\"t\":\"lullaby\",\"id\":\"unknown-tune\"}",
+      "reads": "{\"id\":\"unknown-tune\",\"t\":\"lullaby\"}"
+    },
+    {
+      "text": "{\"t\":\"lullaby\",\"id\":3}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"photo\",\"jpg\":null}",
+      "reads": "{\"t\":\"photo\"}"
+    },
+    {
+      "text": "{\"t\":\"photo\",\"jpg\":\"not base64!\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"photo\",\"jpg\":\"/9j/\"}",
+      "reads": "{\"jpg\":\"/9j/\",\"t\":\"photo\"}"
+    },
+    {
+      "text": "{\"t\":\"bye\",\"why\":\"tired\"}",
+      "reads": "{\"t\":\"bye\"}"
+    },
+    {
+      "text": "{\"t\":\"dance\",\"with\":\"the baby\"}",
+      "reads": "ignored"
+    },
+    {
+      "text": "{\"t\":5}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"type\":\"hello\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "[{\"t\":\"bye\"}]",
+      "reads": "malformed"
+    },
+    {
+      "text": "\"bye\"",
+      "reads": "malformed"
+    },
+    {
+      "text": "not json",
+      "reads": "malformed"
+    },
+    {
+      "text": "",
+      "reads": "malformed"
+    }
+  ],
+  "localAddresses": {
+    "local": [
+      "10.0.0.1",
+      "10.255.255.255",
+      "172.16.0.1",
+      "172.31.255.255",
+      "192.168.1.20",
+      "169.254.10.20",
+      "fe80::1",
+      "FE80::1C2D:3E4F",
+      "fe80::1%en0",
+      "fd12:3456:789a::1",
+      "fc00::1",
+      "0b6c8d3e-1234-4c3a-9d2e-1f2a3b4c5d6e.local",
+      "Living-Room-iPhone.local"
+    ],
+    "notLocal": [
+      "8.8.8.8",
+      "172.15.255.255",
+      "172.32.0.1",
+      "192.169.0.1",
+      "100.64.0.1",
+      "127.0.0.1",
+      "0.0.0.0",
+      "255.255.255.255",
+      "256.1.1.1",
+      "192.168.1",
+      "::1",
+      "::",
+      "2001:db8::1",
+      "fec0::1",
+      "::ffff:192.168.1.1",
+      "localhost",
+      "example.com",
+      ""
+    ]
+  },
+  "candidates": [
+    {
+      "sdp": "candidate:842163049 1 udp 1677729535 192.168.1.20 54321 typ host generation 0",
+      "allowed": true
+    },
+    {
+      "sdp": "a=candidate:842163049 1 udp 1677729535 192.168.1.20 54321 typ host generation 0",
+      "allowed": true
+    },
+    {
+      "sdp": "candidate:1 1 udp 2122260223 fe80::1 50000 typ host",
+      "allowed": true
+    },
+    {
+      "sdp": "candidate:2 1 udp 2122260223 0b6c8d3e-1234-4c3a-9d2e-1f2a3b4c5d6e.local 50000 typ host",
+      "allowed": true
+    },
+    {
+      "sdp": "candidate:3 1 udp 1686052607 83.44.12.9 50000 typ srflx raddr 192.168.1.20 rport 50000",
+      "allowed": false
+    },
+    {
+      "sdp": "candidate:4 1 udp 1686052607 192.168.1.20 50000 typ srflx raddr 0.0.0.0 rport 0",
+      "allowed": false
+    },
+    {
+      "sdp": "candidate:5 1 udp 41885439 192.168.1.20 50000 typ relay raddr 192.168.1.20 rport 50000",
+      "allowed": false
+    },
+    {
+      "sdp": "candidate:6 1 udp 2122260223 2001:db8::1 50000 typ host",
+      "allowed": false
+    },
+    {
+      "sdp": "candidate:7 1 udp 2122260223 8.8.8.8 50000 typ host",
+      "allowed": false
+    },
+    {
+      "sdp": "candidate:8 1 udp 2122260223 192.168.1.20 50000",
+      "allowed": false
+    },
+    {
+      "sdp": "192.168.1.20 50000 typ host",
+      "allowed": false
+    },
+    {
+      "sdp": "",
+      "allowed": false
+    }
+  ]
+}

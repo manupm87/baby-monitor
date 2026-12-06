@@ -29,6 +29,14 @@ struct SessionCrypto {
         receiveKey = role == .camera ? viewerToCamera : cameraToViewer
     }
 
+    /// One key both ways, starting at `counter`: for checking the test vectors.
+    init(key: Data, counter: UInt64) {
+        sendKey = SymmetricKey(data: key)
+        receiveKey = sendKey
+        sendCounter = counter
+        receiveCounter = counter
+    }
+
     mutating func seal(_ plaintext: Data) throws -> Data {
         let nonce = try Self.nonce(sendCounter)
         sendCounter += 1

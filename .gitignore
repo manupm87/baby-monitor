@@ -7,3 +7,7 @@ ios/**/.build
 ios/**/.swiftpm
 ios/**/xcuserdata
 ios/build
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/local.properties

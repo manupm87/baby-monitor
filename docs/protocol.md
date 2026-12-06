@@ -1,7 +1,8 @@
 # Native app protocol (version 1)
 
-The contract between camera and viewer, whether iOS or Android. The reference
-implementation is in `ios/BabyMonitorKit`; its tests pin down the details. The
+The contract between camera and viewer, whether iOS or Android. It's implemented
+in `ios/BabyMonitorKit` (Swift) and `android/core` (Kotlin), and both check the
+same test vectors (`docs/protocol-vectors.json`, see "Test vectors" below). The
 web app doesn't speak this protocol.
 
 ## House key and QR code
@@ -56,7 +57,16 @@ other one.
 ### Content
 
 UTF-8 JSON with the type in `t`. An unknown type is ignored; a missing field or
-one of the wrong type causes that message to be ignored.
+one of the wrong type causes that message to be ignored (it has decrypted, so it
+isn't an attack: it's a bug, or a newer version). Unknown fields are ignored.
+
+- Optional fields may be missing or `null`; both mean absent.
+- Integers are JSON numbers with an integer value (`1` and `1.0` are the same);
+  `line` fits in 32 bits.
+- Booleans are `true`/`false`, never `0`/`1` or strings.
+- Messages are written in canonical form: keys sorted, no whitespace, slashes
+  not escaped (`\/`), non-ASCII as UTF-8. Readers accept any valid JSON; the
+  canonical form only lets the vectors pin the exact bytes.
 
 | `t` | Sent by | Fields | Purpose |
 |---|---|---|---|
@@ -91,3 +101,19 @@ one of the wrong type causes that message to be ignored.
   `streaming` is false (no microphone: a call or another app), or if the
   channel closes. Without heartbeat or without channel, it also closes
   whatever it has open and starts searching again.
+
+## Test vectors
+
+`docs/protocol-vectors.json` holds, from fixed inputs: house keys with their
+base64url, link and service name; valid and invalid links; session keys; sealed
+messages and their frames (counters up to 2^32, so all 8 bytes count); a whole
+connection in both directions, byte for byte; every message type in canonical
+form; how other texts read (`malformed`, `ignored`, or their canonical form);
+and which addresses and candidates are local.
+
+It's written by the reference implementation in `scripts/protocol/`
+(TypeScript, WebCrypto): `npm run protocol:vectors` after changing it, and
+`npm test` checks that the file matches. The iOS kit
+(`ios/BabyMonitorKit/Tests/BabyMonitorKitTests/VectorTests.swift`) and the
+Android core (`android/core/src/test/.../VectorTest.kt`) both check every
+vector, so a change to the protocol changes the three together.

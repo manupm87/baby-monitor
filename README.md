@@ -34,10 +34,10 @@ The web version used to live at the root, and what was already handed out still 
 
 The landing page does not redirect by language: if the browser prefers the other language, it offers it in a line at the top. It stores nothing; the root only reads whether the device is paired.
 
-The iPhone app is in development (branch `construccion`) and the page presents it that way, with no date and no download link.
+The iPhone app is in development (in [`ios/`](ios/README.md)) and the page presents it that way, with no date and no download link.
 The day it has an App Store listing, it is enough to set its address in `APP_STORE_URL` (`src/landing/site.ts`): the page swaps "In development" for the download button. The texts on that card talk about intentions ("this is what we're aiming for"); they need reviewing that day.
 The app and the web version don't pair with each other.
-The Android app is shown as "Future development": it will come after the iPhone app, and it hasn't started yet and has no date.
+The Android app is shown as "Future development": it will come after the iPhone app and has no date. So far only its core exists, without screens ([`android/`](android/README.md)); it speaks the same protocol as the iPhone app ([`docs/protocol.md`](docs/protocol.md)).
 
 ## Status
 
