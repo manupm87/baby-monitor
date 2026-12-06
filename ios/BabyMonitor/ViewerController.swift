@@ -10,12 +10,17 @@ import WebRTC
 final class ViewerController {
     private(set) var status: SignalWatch.Status = .searching
     private(set) var videoTrack: RTCVideoTrack? {
-        didSet { media.attach(videoTrack) }
+        didSet {
+            media.attach(videoTrack)
+            pip.attach(videoTrack)
+        }
     }
     /// La cámara acepta voz: se le puede hablar.
     private(set) var canTalk = false
     private(set) var talking = false
     let toast = Toast()
+    /// La ventana flotante con la imagen, al salir de la app.
+    let pip = ViewerPiP()
     let media: ViewerMedia
     /// Por qué no encuentra la cámara, si tarda.
     private(set) var searchProblem: String?
@@ -140,6 +145,7 @@ final class ViewerController {
         teardown(sayingBye: true)
         audio.stop()
         notifier.stop()
+        pip.stop()
         alarmSounding = false
         latch = AlarmLatch()
         currentLoss = nil
@@ -244,6 +250,7 @@ final class ViewerController {
         alarmSounding = latch.update(loss)
         if let loss, loss != currentLoss, alarmSounding { notifier.lost(Self.text(for: loss)) }
         currentLoss = loss
+        pip.setNotice(loss.map { _ in "Sin señal" })
         audio.alarm(alarmSounding)
         if case .live = status { notifier.update(live: true) } else { notifier.update(live: false) }
     }

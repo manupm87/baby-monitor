@@ -23,9 +23,13 @@ el QR de otro.
 ## Estado
 
 El espectador tiene abajo una fila: Noche, Nana (suena en la cámara: tres
-nanas de caja de música o ruido blanco, hasta 30 min), Hablar (mantener
-pulsado, como un walkie: mientras tanto calla al bebé en tu móvil), Foto y
-Vídeo (de lo que llega, a la app Fotos).
+nanas de caja de música o ruido blanco, hasta 30 min; se eligen deslizando,
+como los modos de la app Cámara), Hablar (mantener pulsado, como un walkie:
+vibra al pulsar y al soltar, y mientras tanto calla al bebé en tu móvil), Foto
+y Vídeo (de lo que llega, a la app Fotos). Al salir de la app, la imagen sigue
+en una ventana flotante (Picture in Picture), con "Sin señal" encima si se
+pierde. Una cámara sin espectadores enseña un visor de QR: ahí se pone el QR
+de otra cámara para pasar a mirarla.
 
 Hace: cámara → espectador con vídeo, sonido, QR, latidos, "Sin señal" en
 pantalla y reconexión sola; modo noche (exposición larga y más brillo en la

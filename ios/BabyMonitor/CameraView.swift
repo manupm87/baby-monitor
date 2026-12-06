@@ -21,6 +21,13 @@ struct CameraView: View {
             CameraPreview(session: controller.capturer.captureSession)
                 .ignoresSafeArea()
 
+            // Mientras esta cámara puede leer QR (sin espectadores), un visor guía dónde poner el
+            // QR de otra cámara para pasar a mirarla. Con la hoja del QR abierta, en el hueco de arriba.
+            if controller.viewers == 0, controller.capture == .running {
+                QRViewfinder(sheetOpen: showingQR)
+                    .allowsHitTesting(false)
+            }
+
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     statusPill
@@ -228,5 +235,62 @@ enum Brightness {
         guard let screen, let saved else { return }
         screen.brightness = saved
         self.saved = nil
+    }
+}
+
+/// El marco de un lector de QR, con una línea que explica para qué.
+struct QRViewfinder: View {
+    let sheetOpen: Bool
+    @State private var breathe = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let height = geometry.size.height
+            // Con la hoja abierta (media pantalla) queda libre la mitad de arriba, bajo las píldoras.
+            let free = sheetOpen ? height / 2 - 70 : height - 260
+            let side = max(120, min(210, free - 70))
+            let centerY = sheetOpen ? 70 + free / 2 - 14 : height / 2 - 30
+            VStack(spacing: 12) {
+                ViewfinderCorners()
+                    .stroke(Palette.foreground.opacity(0.9), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    .frame(width: side, height: side)
+                    .scaleEffect(breathe ? 1.04 : 0.98)
+                    .shadow(color: .black.opacity(0.5), radius: 6)
+                Text("Para mirar otra cámara, pon aquí su QR")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Palette.foreground)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.black.opacity(0.55), in: Capsule())
+            }
+            .position(x: geometry.size.width / 2, y: centerY)
+            .animation(.easeInOut(duration: 0.3), value: sheetOpen)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.6).repeatForever()) { breathe = true }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Las cuatro esquinas de un visor.
+struct ViewfinderCorners: Shape {
+    func path(in rect: CGRect) -> Path {
+        let arm = rect.width * 0.22
+        let radius = rect.width * 0.08
+        var path = Path()
+        let corners: [(CGPoint, CGFloat, CGFloat)] = [
+            (CGPoint(x: rect.minX, y: rect.minY), 1, 1),
+            (CGPoint(x: rect.maxX, y: rect.minY), -1, 1),
+            (CGPoint(x: rect.minX, y: rect.maxY), 1, -1),
+            (CGPoint(x: rect.maxX, y: rect.maxY), -1, -1),
+        ]
+        for (corner, dx, dy) in corners {
+            path.move(to: CGPoint(x: corner.x, y: corner.y + dy * arm))
+            path.addLine(to: CGPoint(x: corner.x, y: corner.y + dy * radius))
+            path.addQuadCurve(to: CGPoint(x: corner.x + dx * radius, y: corner.y), control: corner)
+            path.addLine(to: CGPoint(x: corner.x + dx * arm, y: corner.y))
+        }
+        return path
     }
 }

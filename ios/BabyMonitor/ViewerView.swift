@@ -6,15 +6,19 @@ import WebRTC
 struct ViewerView: View {
     let controller: ViewerController
     @Environment(AppModel.self) private var model
-    /// En segundo plano no se pinta el vídeo (el sonido sigue): iOS no deja usar la GPU entonces.
+    /// En segundo plano la vista de vídeo no pinta (iOS no deja usar la GPU entonces): la imagen
+    /// sigue en la ventana flotante, y el sonido sigue siempre.
     @Environment(\.scenePhase) private var scenePhase
     @State private var flash = false
+    /// El selector de nanas, abierto sobre la fila de botones.
+    @State private var showingLullabies = false
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if scenePhase != .background, let track = controller.videoTrack {
-                RemoteVideo(track: track).ignoresSafeArea()
+            if let track = controller.videoTrack {
+                RemoteVideo(track: track, active: scenePhase != .background) { controller.pip.setSource($0) }
+                    .ignoresSafeArea()
             }
             // Sin imagen, el último fotograma se queda congelado: que no parezca en directo.
             if case let .live(beat) = controller.status, !beat.video {
@@ -93,7 +97,11 @@ struct ViewerView: View {
 
     private func controls(_ beat: Beat) -> some View {
         VStack(spacing: 12) {
-            if let line = controlsLine {
+            if showingLullabies {
+                LullabyPicker(playing: controller.lullaby) { controller.playLullaby($0) }
+                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 22))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if let line = controlsLine {
                 Text(line)
                     .font(.footnote.weight(.medium))
                     .padding(.horizontal, 12)
@@ -106,23 +114,8 @@ struct ViewerView: View {
                     controller.requestNight(!beat.night)
                 }
                 .disabled(!beat.video)
-                Menu {
-                    ForEach(Lullaby.allCases, id: \.self) { lullaby in
-                        Button {
-                            controller.playLullaby(lullaby)
-                        } label: {
-                            if controller.lullaby == lullaby {
-                                Label(lullaby.title, systemImage: "checkmark")
-                            } else {
-                                Text(lullaby.title)
-                            }
-                        }
-                    }
-                    if controller.lullaby != nil {
-                        Button("Parar", systemImage: "stop.fill", role: .destructive) { controller.playLullaby(nil) }
-                    }
-                } label: {
-                    RoundControl.Face(title: "Nana", symbol: "music.note", active: controller.lullaby != nil)
+                RoundControl(title: "Nana", symbol: "music.note", active: controller.lullaby != nil || showingLullabies) {
+                    withAnimation(.snappy) { showingLullabies.toggle() }
                 }
                 TalkButton(talking: controller.talking) { controller.talk($0) }
                     .disabled(!controller.canTalk)
@@ -199,25 +192,28 @@ struct LostOverlay: View {
     }
 }
 
-/// El vídeo que llega de la cámara.
+/// El vídeo que llega de la cámara. Sin pintar mientras la app no está activa (`active`); de esta
+/// vista sale la ventana flotante (`onView`).
 struct RemoteVideo: UIViewRepresentable {
     let track: RTCVideoTrack
+    let active: Bool
+    let onView: (UIView) -> Void
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
         let view = RTCMTLVideoView()
         view.delegate = context.coordinator
         view.videoContentMode = .scaleAspectFill  // toda la pantalla, sin franjas
         view.clipsToBounds = true
-        track.add(view)
-        context.coordinator.track = track
+        onView(view)
         return view
     }
 
     func updateUIView(_ view: RTCMTLVideoView, context: Context) {
-        guard context.coordinator.track !== track else { return }
+        let wanted = active ? track : nil
+        guard context.coordinator.track !== wanted else { return }
         context.coordinator.track?.remove(view)
-        track.add(view)
-        context.coordinator.track = track
+        wanted?.add(view)
+        context.coordinator.track = wanted
     }
 
     static func dismantleUIView(_ view: RTCMTLVideoView, coordinator: Coordinator) {

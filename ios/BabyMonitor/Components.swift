@@ -78,23 +78,35 @@ struct RoundControl: View {
     }
 }
 
-/// Mantener pulsado para hablar, como un walkie.
+/// Mantener pulsado para hablar, como un walkie. Responde al tocar (vibración y color) sin esperar a
+/// que se abra el micrófono, y vibra otra vez al soltar.
 struct TalkButton: View {
     let talking: Bool
     let onChange: (Bool) -> Void
     @State private var pressed = false
+    @State private var pulse = false
     @Environment(\.isEnabled) private var enabled
+
+    private var lit: Bool { pressed || talking }
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: talking ? "mic.fill" : "mic")
-                .font(.title)
-                .frame(width: 74, height: 74)
-                .foregroundStyle(talking ? Palette.onAccent : Palette.foreground)
-                .background(talking ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(.black.opacity(0.55)), in: Circle())
-                .scaleEffect(pressed ? 1.08 : 1)
-                .animation(.easeOut(duration: 0.15), value: pressed)
-            Text(talking ? "Hablando" : "Hablar")
+            ZStack {
+                // Mientras se habla, un anillo que late.
+                Circle()
+                    .stroke(Palette.accent.opacity(0.6), lineWidth: 3)
+                    .frame(width: 74, height: 74)
+                    .scaleEffect(pulse ? 1.35 : 1)
+                    .opacity(talking && pulse ? 0 : (talking ? 0.9 : 0))
+                Image(systemName: lit ? "mic.fill" : "mic")
+                    .font(.title)
+                    .frame(width: 74, height: 74)
+                    .foregroundStyle(lit ? Palette.onAccent : Palette.foreground)
+                    .background(lit ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(.black.opacity(0.55)), in: Circle())
+                    .scaleEffect(pressed ? 1.12 : 1)
+                    .animation(.spring(response: 0.2, dampingFraction: 0.6), value: pressed)
+            }
+            Text(lit ? "Hablando" : "Hablar")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Palette.foreground)
         }
@@ -106,14 +118,21 @@ struct TalkButton: View {
                 .onChanged { _ in
                     guard enabled, !pressed else { return }
                     pressed = true
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     onChange(true)
                 }
                 .onEnded { _ in
                     guard pressed else { return }
                     pressed = false
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     onChange(false)
                 }
         )
+        .onChange(of: talking) { _, now in
+            pulse = false
+            guard now else { return }
+            withAnimation(.easeOut(duration: 1).repeatForever(autoreverses: false)) { pulse = true }
+        }
         .accessibilityLabel("Hablar")
         .accessibilityHint("Mantén pulsado para hablar al bebé")
     }

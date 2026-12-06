@@ -18,7 +18,9 @@ Desde el espectador, sin pantallas nuevas:
 
 El espectador en directo tiene una sola fila abajo:
 `Noche · Nana · (Hablar) · Foto · Vídeo`. Hablar es el botón grande del
-centro. Nana abre un menú con las cuatro y "Parar". Sin imagen (cámara en
+centro y vibra al pulsar y al soltar. Nana abre sobre la fila un selector que
+se desliza como los modos de la app Cámara (Apagado, Brahms, Estrellita, Luna,
+Ruido): la del centro es la elegida y se pide al quedarse quieto. Sin imagen (cámara en
 segundo plano), Foto y Vídeo se apagan; Nana y Hablar siguen. Grabando, Vídeo
 se pone rojo con el tiempo. Los avisos ("Foto guardada") salen un momento
 sobre la fila.
