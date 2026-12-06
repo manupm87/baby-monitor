@@ -39,6 +39,7 @@ Paquete `dtl.babymon.core`, en `core/src/main/kotlin/`:
 | `ProtocolV1.kt` | Los valores del protocolo y los motivos de cierre | 3 y 11 |
 | `LanTransport.kt` | La conexión TCP con el saludo dentro y sus plazos, y la cámara escuchando | 6, 8 y 10 |
 | `CameraSearch.kt` | El espectador buscando: prueba varias direcciones y se queda con la primera que completa el saludo | 8 y 10 |
+| `ViewerEngine.kt` | El espectador entero, sin pantalla: busca, contesta la oferta, sigue los latidos, da la alarma y vuelve a buscar. WebRTC queda detrás de una interfaz | 8 a 10 |
 | `SignalMonitor.kt`, `LiveStatus.kt` | La vigilancia del espectador: latidos, sonido parado, qué se enseña y cuándo suena la alarma | 8 |
 
 Lo que falta, y va con la app: anunciarse y buscar en la wifi (`NsdManager`), WebRTC, guardar el
