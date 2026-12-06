@@ -109,6 +109,34 @@ test('sin ficha en el App Store: "En desarrollo", el repositorio y ninguna desca
   expect(hrefs(page('es').body).filter((h) => /^https?:/.test(h)).every((h) => h.startsWith(REPO_URL))).toBe(true)
 })
 
+test('la aplicación para Android sale como desarrollo futuro: sin fecha, sin enlace y también con la de iPhone ya publicada', () => {
+  for (const lang of ['es', 'en'] as const) {
+    const L = LANDING_TEXTS[lang]
+    for (const store of [null, 'https://apps.apple.com/app/id0000000000']) {
+      const { body } = page(lang, store)
+      const card = /<article class="version version-later"[^>]*>(.*?)<\/article>/s.exec(body)![1]
+      expect(card).toContain(`<p class="tag tag-later">${L['android etiqueta']}</p>`)
+      expect(card).toContain(L['android nombre'])
+      expect(card).toContain(L['android nota'])
+      expect(hrefs(card)).toEqual([])
+      expect(body).toContain(L['respuesta android'])
+    }
+  }
+})
+
+test('la animación del emparejamiento lleva su descripción, y cada función su demostración, que es decoración', () => {
+  for (const lang of ['es', 'en'] as const) {
+    const { body } = page(lang)
+    expect(body).toContain(`<div class="stage" role="img" aria-label="${LANDING_TEXTS[lang]['flujo imagen']}">`)
+    // Los tres pasos van dentro de la animación (se encienden con ella), numerados.
+    expect(body.match(/<li class="step step-[123]">/g)).toHaveLength(3)
+    expect(body.match(/<div class="demo demo-\w+" aria-hidden="true">/g)).toHaveLength(6)
+    // Los degradados de cada dibujo de la habitación no se repiten.
+    const ids = [...body.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
+    expect(new Set(ids).size).toBe(ids.length)
+  }
+})
+
 test('con ficha en el App Store: el botón de descarga, "Disponible", y sin el aviso de que no está disponible', () => {
   const store = 'https://apps.apple.com/app/id0000000000'
   for (const lang of ['es', 'en'] as const) {

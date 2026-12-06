@@ -36,6 +36,9 @@ export const en: Record<LandingKey, string> = {
     'The camera shows a QR code. Scan it with the device you will watch from, or send it the link. Only needed the first time.',
   'paso 3 título': 'Watch and listen live',
   'paso 3 texto': 'After that, just open the page and tap “Viewer”.',
+  'flujo imagen':
+    'Animation: the camera starts streaming and shows a QR code; the other device scans it; the two find each other over the internet with encrypted messages; after that, video and sound go directly from one to the other over the Wi-Fi.',
+  'flujo internet': 'Only to find each other',
 
   'funciones título': 'Made for the night',
   'funciones texto': 'Just enough for peace of mind in the next room, and nothing more.',
@@ -72,9 +75,9 @@ export const en: Record<LandingKey, string> = {
   'privacidad código texto': 'Anyone can read it and check what it does.',
   'privacidad código enlace': 'See the code on GitHub',
 
-  'versiones título': 'Two versions',
+  'versiones título': 'Web today, apps on the way',
   'versiones texto':
-    'The web version is the one you can use today. The iPhone app is on its way, to go where a browser can’t.',
+    'The web version is the one you can use today. The iPhone app is in development, to go where a browser can’t; the Android app will come later.',
   'web nombre': 'Web version',
   'web etiqueta': 'Lite · Available',
   'web texto': 'Runs in the browser, with nothing to install.',
@@ -91,11 +94,17 @@ export const en: Record<LandingKey, string> = {
   'aplicación punto 2': 'Pairing without the internet: devices find each other on your Wi-Fi, with no third-party servers.',
   'aplicación punto 3': 'Sound keeps playing with the viewer locked or the app in the background.',
   'aplicación punto 4': 'A notification on the lock screen if the alarm goes off.',
-  'aplicación punto 5': 'Later, Android: a viewer on one system will see a camera on the other.',
   'aplicación nota': 'It isn’t available yet, and these features may change.',
   'aplicación aparte': 'The app and the web version don’t pair with each other.',
   'aplicación seguir': 'Follow development on GitHub',
   'aplicación descargar': 'Download on the App Store',
+  'android nombre': 'Android app',
+  'android etiqueta': 'Future development',
+  'android texto': 'It will come after the iPhone app, and the two will work with each other.',
+  'android punto 1': 'First the viewer; later, the camera too.',
+  'android punto 2': 'A viewer on Android will see a camera on iPhone, and the other way round.',
+  'android punto 3': 'As on iPhone: no internet needed to pair and no third-party servers.',
+  'android nota': 'Its development hasn’t started yet and it has no date.',
 
   'requisitos título': 'What you need',
   'requisito 1': 'Every device on the same Wi-Fi. Guest networks, and networks that isolate devices from each other, don’t work.',
@@ -121,6 +130,9 @@ export const en: Record<LandingKey, string> = {
   'pregunta fecha': 'When is the iPhone app coming out?',
   'respuesta fecha': 'There is no date. It is in development; when it is available, the link will be on this page.',
   'respuesta fecha disponible': 'It is already available on the App Store.',
+  'pregunta android': 'Will there be an Android app?',
+  'respuesta android':
+    'It is planned as future development, after the iPhone app, and still without a date. The viewer will come first and the camera later.',
   'pregunta supervisión': 'Does it replace watching the baby?',
   'respuesta supervisión':
     'No. It is an aid, not a medical device or a certified safety device: it doesn’t replace adult supervision.',

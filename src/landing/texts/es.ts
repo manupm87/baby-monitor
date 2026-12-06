@@ -40,6 +40,10 @@ export const es = {
     'La cámara enseña un código QR. Escanéalo con el dispositivo desde el que vas a mirar, o envíale el enlace. Solo hace falta la primera vez.',
   'paso 3 título': 'Mira y escucha en directo',
   'paso 3 texto': 'Las siguientes veces basta con abrir la página y pulsar «Espectador».',
+  // La animación del emparejamiento: su descripción (para quien no la ve) y el rótulo del paso por internet.
+  'flujo imagen':
+    'Animación: la cámara empieza a emitir y enseña un código QR; el otro dispositivo lo escanea; los dos se encuentran por internet con mensajes cifrados; después, el vídeo y el sonido van directos de uno a otro por la wifi.',
+  'flujo internet': 'Solo para encontrarse',
 
   'funciones título': 'Pensado para la noche',
   'funciones texto': 'Lo justo para estar tranquilo en la otra habitación, y nada más.',
@@ -77,9 +81,9 @@ export const es = {
   'privacidad código texto': 'Cualquiera puede leerlo y comprobar lo que hace.',
   'privacidad código enlace': 'Ver el código en GitHub',
 
-  'versiones título': 'Dos versiones',
+  'versiones título': 'Web hoy, aplicaciones en camino',
   'versiones texto':
-    'La versión web es la que puedes usar hoy. La aplicación para iPhone está en camino, para llegar a donde un navegador no puede.',
+    'La versión web es la que puedes usar hoy. La aplicación para iPhone está en desarrollo, para llegar a donde un navegador no puede; la de Android vendrá después.',
   'web nombre': 'Versión web',
   'web etiqueta': 'Lite · Disponible',
   'web texto': 'Funciona en el navegador, sin instalar nada.',
@@ -96,12 +100,19 @@ export const es = {
   'aplicación punto 2': 'Emparejar sin internet: los dispositivos se encuentran en tu wifi, sin servidores de terceros.',
   'aplicación punto 3': 'El sonido sigue con el espectador bloqueado o con la aplicación en segundo plano.',
   'aplicación punto 4': 'Un aviso en la pantalla de bloqueo si salta la alarma.',
-  'aplicación punto 5': 'Después, Android: un espectador en un sistema verá a una cámara en el otro.',
   // Solo mientras no esté publicada; la segunda frase ('aplicación aparte'), siempre.
   'aplicación nota': 'Todavía no está disponible, y estas funciones pueden cambiar.',
   'aplicación aparte': 'La aplicación y la versión web no se emparejan entre sí.',
   'aplicación seguir': 'Seguir el desarrollo en GitHub',
   'aplicación descargar': 'Descargar en el App Store',
+  // Android: decidido en el mismo diseño (fases 2 y 3, después de iPhone), sin empezar y sin fecha.
+  'android nombre': 'Aplicación para Android',
+  'android etiqueta': 'Desarrollo futuro',
+  'android texto': 'Vendrá después de la de iPhone, y las dos se entenderán entre sí.',
+  'android punto 1': 'Primero, el espectador; después, también la cámara.',
+  'android punto 2': 'Un espectador en Android verá a una cámara en iPhone, y al revés.',
+  'android punto 3': 'Como en iPhone: sin internet para emparejar y sin servidores de terceros.',
+  'android nota': 'Su desarrollo aún no ha empezado y no tiene fecha.',
 
   'requisitos título': 'Lo que necesitas',
   'requisito 1': 'Todos los dispositivos en la misma wifi. Las redes de invitados y las que aíslan a los dispositivos entre sí no sirven.',
@@ -127,6 +138,9 @@ export const es = {
   'pregunta fecha': '¿Cuándo sale la aplicación para iPhone?',
   'respuesta fecha': 'No hay fecha. Está en desarrollo; cuando esté disponible, el enlace estará en esta página.',
   'respuesta fecha disponible': 'Ya está disponible en el App Store.',
+  'pregunta android': '¿Habrá aplicación para Android?',
+  'respuesta android':
+    'Está prevista como desarrollo futuro, después de la de iPhone, y todavía sin fecha. Primero llegará el espectador y después la cámara.',
   'pregunta supervisión': '¿Sustituye a vigilar al bebé?',
   'respuesta supervisión':
     'No. Es un apoyo, no un producto sanitario ni un dispositivo de seguridad certificado: no sustituye la supervisión de un adulto.',
