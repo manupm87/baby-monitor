@@ -108,6 +108,41 @@ test('con el navegador en inglés: la raíz ofrece la página inglesa, y la vers
   }
 })
 
+test('las animaciones corren solo a la vista, y la del emparejamiento vuelve a empezar al entrar', async ({ page }) => {
+  await page.goto('/')
+  const flow = page.locator('.flow')
+  const running = () => flow.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length)
+  // Arriba del todo, la animación del emparejamiento queda fuera de la vista: parada.
+  await expect(flow).toHaveClass(/\boff\b/)
+  expect(await running()).toBe(0)
+  await flow.scrollIntoViewIfNeeded()
+  await expect(flow).not.toHaveClass(/\boff\b/)
+  expect(await running()).toBeGreaterThan(10)
+  // Acaba de entrar: va por el primer tiempo (el paso 1 encendido), no por donde se quedó.
+  const time = await flow.locator('.step-1').evaluate((el) => Number(el.getAnimations()[0].currentTime))
+  expect(time).toBeLessThan(3000)
+  // La escena cabe en su caja, y se anuncia como una imagen con su descripción.
+  await expect(page.getByRole('img', { name: L['flujo imagen'] })).toBeVisible()
+  // La tarjeta de Android: desarrollo futuro.
+  await expect(page.getByRole('article', { name: L['android nombre'] })).toContainText(L['android etiqueta'])
+})
+
+test('con «reducir movimiento», nada se anima y la escena queda con los dos en directo', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    await page.goto('/')
+    await page.locator('.flow').scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    const opacity = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).opacity)
+    expect(await opacity('.a-live')).toBe('1')
+    expect(await opacity('.b-live')).toBe('1')
+    for (const hidden of ['.a-home', '.b-idle', '.b-scan', '.b-search', '.packet-1']) expect(await opacity(hidden)).toBe('0')
+  } finally {
+    await context.close()
+  }
+})
+
 test('en un móvil estrecho (320×568) la página de presentación no se desplaza de lado, en ningún idioma', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 })
   try {

@@ -57,6 +57,11 @@ export const REDIRECT_SCRIPT = `(function(){try{var c='[${CODE_ALPHABET}]{${CODE
 // de la lista que sea español o inglés; si no hay, inglés). No redirige: el idioma lo elige quien lee.
 export const LANGUAGE_HINT_SCRIPT = `(function(){var n=navigator,l=n.languages&&n.languages.length?n.languages:[n.language||''],p='en',i,m;for(i=0;i<l.length;i++){m=/^(es|en)(-|$)/i.exec(String(l[i]).trim());if(m){p=m[1].toLowerCase();break}}if(p!==document.documentElement.lang)document.getElementById('lang-hint').hidden=false})()`
 
+// Las animaciones (.anim) solo corren a la vista: fuera de ella se paran (clase `off`), para no gastar
+// batería. La del emparejamiento (data-restart) vuelve a empezar desde el primer paso cada vez que entra.
+// Sin este script (o sin IntersectionObserver) corren siempre, que también vale.
+export const MOTION_SCRIPT = `(function(){if(!('IntersectionObserver' in window))return;var o=new IntersectionObserver(function(es){es.forEach(function(e){var t=e.target,c=t.classList;if(!e.isIntersecting)return c.add('off');if(c.contains('off')&&t.hasAttribute('data-restart')){c.add('reset');void t.offsetWidth;c.remove('reset')}c.remove('off')})},{threshold:0.15});[].forEach.call(document.querySelectorAll('.anim'),function(el){o.observe(el)})})()`
+
 export type LandingOptions = {
   // La ficha del App Store; por defecto, la de site.ts. `null`: la aplicación aún no está publicada.
   storeUrl?: string | null
@@ -80,6 +85,76 @@ const BARS = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 44, 8, 8, 8, 62, 96, 88, 70
 
 function pill(text: string, extra = '', glyph?: LandingIcon): string {
   return `<span class="pill ${extra}">${glyph ? icon(glyph) : '<span class="dot"></span>'}${escapeHtml(text)}</span>`
+}
+
+// Barras de sonido que se mueven: cada una con su altura, su ritmo y su desfase, siempre los mismos.
+function liveBars(n: number): string {
+  const bar = (i: number) =>
+    `<i style="height:${30 + ((i * 29) % 70)}%;--t:${(0.6 + ((i * 37) % 7) / 10).toFixed(1)}s;--d:-${(((i * 53) % 10) / 10).toFixed(1)}s"></i>`
+  return `<span class="bars bars-live">${Array.from({ length: n }, (_, i) => bar(i)).join('')}</span>`
+}
+
+// Un dibujo con aspecto de código QR (tres esquinas y módulos sueltos, siempre los mismos). Es decoración:
+// no codifica nada.
+function qrArt(): string {
+  const N = 21
+  const corner = (x: number, y: number) => (x < 7 && y < 7) || (x >= N - 7 && y < 7) || (x < 7 && y >= N - 7)
+  let d = ''
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      if (corner(x, y) || (x < 8 && y < 8) || (x >= N - 8 && y < 8) || (x < 8 && y >= N - 8)) continue
+      if ((x * 7 + y * 13 + ((x * y) % 5) * 3) % 3 === 0) d += `M${x} ${y}h1v1h-1z`
+    }
+  const eye = (x: number, y: number) => `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`
+  return `<svg class="qr" viewBox="-1 -1 ${N + 2} ${N + 2}" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="${eye(0, 0)}${eye(N - 7, 0)}${eye(0, N - 7)}${d}"/></svg>`
+}
+
+// La animación del emparejamiento: dos dispositivos y lo que pasa entre ellos, en cuatro tiempos que se
+// repiten (src/landing/style.css, "El emparejamiento, animado"). Los tres pasos de al lado se encienden a
+// la vez que su tiempo. Sin movimiento (prefers-reduced-motion), queda el último: los dos en directo.
+function flowStage(lang: Lang, label: string, internet: string): string {
+  const A = DICTIONARIES[lang]
+  const device = (side: 'a' | 'b', glyph: LandingIcon, name: string, layers: string) =>
+    `<div class="device device-${side}"><div class="screen">${layers}</div><span class="device-name">${icon(glyph)}${escapeHtml(name)}</span></div>`
+  const camera = device(
+    'a',
+    'camera',
+    A['botón cámara'],
+    `<div class="layer a-live"><div class="shot">${scene('flow-a')}<div class="over">${pill(A['cámara emitiendo'], 'pill-rec')}</div></div><div class="mini-actions">${icon('flip')}${icon('moon')}${icon('qr')}</div></div>
+<div class="layer a-home"><span class="mini-mode">${icon('eye')}</span><span class="mini-mode mini-mode-accent">${icon('camera')}<i class="tap"></i></span></div>
+<div class="layer a-qr">${qrArt()}</div>`,
+  )
+  const viewer = device(
+    'b',
+    'eye',
+    A['botón ver'],
+    `<div class="layer b-live"><div class="shot shot-glow">${scene('flow-b')}<div class="over">${pill(A['ver directo'], 'pill-live')}</div></div>${liveBars(12)}</div>
+<div class="layer b-idle"><span class="mark"></span></div>
+<div class="layer b-scan"><span class="finder">${qrArt()}<i class="scanline"></i></span><span class="linked">${icon('check')}</span></div>
+<div class="layer b-search"><span class="ring">${icon('eye')}</span><span class="search-text">${escapeHtml(A['ver buscando'])}</span></div>`,
+  )
+  const net = `<div class="lane-net"><span class="node">${icon('globe')}</span><span class="lane-label">${escapeHtml(internet)}</span></div><i class="packet packet-1">${icon('key')}</i><i class="packet packet-2">${icon('key')}</i>`
+  const wifi = `<div class="lane-wifi"><span class="wire"><i></i><i></i><i></i></span><span class="lane-label lane-ok">${icon('shield')}${escapeHtml(A['red local'])}</span></div>`
+  return `<div class="stage-box"><div class="stage" role="img" aria-label="${escapeHtml(label)}">${camera}${net}${wifi}${viewer}</div></div>`
+}
+
+// La demostración animada de cada función, en la cabecera de su tarjeta. Decoración: lo cuenta el texto.
+type Demo = 'alarm' | 'sound' | 'night' | 'lan' | 'viewers' | 'dim'
+function demo(kind: Demo, lang: Lang): string {
+  const A = DICTIONARIES[lang]
+  const live = pill(A['ver directo'], 'pill-live')
+  const art: Record<Demo, () => string> = {
+    alarm: () =>
+      `${scene('demo-alarm')}<div class="over">${live}</div><div class="alarm">${icon('no-signal')}<b>${escapeHtml(A['ver sin señal'])}</b></div>`,
+    sound: () => `<span class="halo"></span>${liveBars(20)}`,
+    night: () => `<span class="night-scene">${scene('demo-night')}</span><div class="over"><span class="pill chip-night">${icon('moon')}${escapeHtml(A['botón noche'])}</span></div>`,
+    lan: () =>
+      `<span class="lan-out">${icon('globe')}<i class="lan-cross"></i></span><span class="lan-link"><span class="lan-dev">${icon('camera')}</span><span class="wire"><i></i><i></i></span><span class="lan-dev">${icon('eye')}</span></span><span class="pill pill-ok">${icon('shield')}${escapeHtml(A['red local'])}</span>`,
+    viewers: () =>
+      `<span class="lan-dev lan-dev-accent">${icon('camera')}</span><span class="wire"><i></i><i></i></span><span class="crowd"><span class="lan-dev">${icon('eye')}</span><span class="lan-dev">${icon('eye')}</span><span class="lan-dev">${icon('eye')}</span></span>`,
+    dim: () => `${scene('demo-dim')}<span class="dimmer"></span><div class="over">${pill(A['cámara emitiendo'], 'pill-rec')}</div><i class="tap"></i>`,
+  }
+  return `<div class="demo demo-${kind}" aria-hidden="true">${art[kind]()}</div>`
 }
 
 // Las dos pantallas de la portada, dibujadas con los rótulos de verdad de la aplicación (src/texts).
@@ -149,10 +224,14 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
     <link rel="stylesheet" href="/src/landing/style.css" />`
 
   const step = (n: number, title: LandingKey, text: LandingKey) =>
-    `<li class="step"><span class="step-n" aria-hidden="true">${n}</span><h3>${t(title)}</h3><p>${t(text)}</p></li>`
+    `<li class="step step-${n}"><span class="step-n" aria-hidden="true">${n}</span><div><h3>${t(title)}</h3><p>${t(text)}</p></div></li>`
 
   const feature = (glyph: LandingIcon, title: LandingKey, text: LandingKey, link = '') =>
     `<li class="feature"><span class="feature-icon">${icon(glyph)}</span><h3>${t(title)}</h3><p>${t(text)}</p>${link}</li>`
+
+  // Una función de la aplicación: arriba, su demostración animada; debajo, el icono, el título y el texto.
+  const animated = (kind: Demo, glyph: LandingIcon, title: LandingKey, text: LandingKey) =>
+    `<li class="feature feature-demo anim">${demo(kind, lang)}<h3>${icon(glyph)}<span>${t(title)}</span></h3><p>${t(text)}</p></li>`
 
   const points = (glyph: LandingIcon, keys: LandingKey[]) =>
     `<ul class="points" role="list">${keys.map((key) => `<li>${icon(glyph)}<span>${t(key)}</span></li>`).join('')}</ul>`
@@ -200,11 +279,14 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
           <h2 id="${ids.how}-title">${t('pasos título')}</h2>
           <p>${t('pasos texto')}</p>
         </header>
-        <ol class="steps" role="list">
-          ${step(1, 'paso 1 título', 'paso 1 texto')}
-          ${step(2, 'paso 2 título', 'paso 2 texto')}
-          ${step(3, 'paso 3 título', 'paso 3 texto')}
-        </ol>
+        <div class="flow anim" data-restart>
+          ${flowStage(lang, L['flujo imagen'], L['flujo internet'])}
+          <ol class="steps" role="list">
+            ${step(1, 'paso 1 título', 'paso 1 texto')}
+            ${step(2, 'paso 2 título', 'paso 2 texto')}
+            ${step(3, 'paso 3 título', 'paso 3 texto')}
+          </ol>
+        </div>
       </section>
 
       <section class="band" aria-labelledby="features-title">
@@ -213,12 +295,12 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
           <p>${t('funciones texto')}</p>
         </header>
         <ul class="features" role="list">
-          ${feature('no-signal', 'función alarma título', 'función alarma texto')}
-          ${feature('bars', 'función sonido título', 'función sonido texto')}
-          ${feature('moon', 'función noche título', 'función noche texto')}
-          ${feature('shield', 'función red título', 'función red texto')}
-          ${feature('eye', 'función espectadores título', 'función espectadores texto')}
-          ${feature('camera', 'función cámara título', 'función cámara texto')}
+          ${animated('alarm', 'no-signal', 'función alarma título', 'función alarma texto')}
+          ${animated('sound', 'bars', 'función sonido título', 'función sonido texto')}
+          ${animated('night', 'moon', 'función noche título', 'función noche texto')}
+          ${animated('lan', 'shield', 'función red título', 'función red texto')}
+          ${animated('viewers', 'eye', 'función espectadores título', 'función espectadores texto')}
+          ${animated('dim', 'camera', 'función cámara título', 'función cámara texto')}
         </ul>
       </section>
 
@@ -252,9 +334,16 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
             <p class="tag${available ? ' tag-ok' : ''}">${t(available ? 'aplicación etiqueta disponible' : 'aplicación etiqueta')}</p>
             <h3 id="native-title">${t('aplicación nombre')}</h3>
             <p>${t('aplicación texto')}</p>
-            ${points('dot', ['aplicación punto 1', 'aplicación punto 2', 'aplicación punto 3', 'aplicación punto 4', 'aplicación punto 5'])}
+            ${points('dot', ['aplicación punto 1', 'aplicación punto 2', 'aplicación punto 3', 'aplicación punto 4'])}
             <p class="version-note">${available ? '' : `${t('aplicación nota')} `}${t('aplicación aparte')}</p>
             ${available ? external(storeUrl, t('aplicación descargar'), 'btn btn-accent') : external(REPO_URL, `${t('aplicación seguir')}${icon('chevron')}`, 'btn')}
+          </article>
+          <article class="version version-later" aria-labelledby="android-title">
+            <p class="tag tag-later">${t('android etiqueta')}</p>
+            <h3 id="android-title">${t('android nombre')}</h3>
+            <p>${t('android texto')}</p>
+            ${points('dot', ['android punto 1', 'android punto 2', 'android punto 3'])}
+            <p class="version-note">${t('android nota')}</p>
           </article>
         </div>
       </section>
@@ -273,6 +362,7 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
             ${question('pregunta corte', 'respuesta corte')}
             ${question('pregunta precio', 'respuesta precio')}
             ${question('pregunta fecha', available ? 'respuesta fecha disponible' : 'respuesta fecha')}
+            ${question('pregunta android', 'respuesta android')}
             ${question('pregunta supervisión', 'respuesta supervisión')}
           </div>
         </div>
@@ -293,7 +383,8 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
         ${external(`${REPO_URL}/blob/main/LICENSE.md`, t('pie licencia'))}
         <a href="${otherHref}" lang="${other}" hreflang="${other}">${t('otro idioma')}</a>
       </p>
-    </footer>`
+    </footer>
+    <script>${MOTION_SCRIPT}</script>`
 
   return { head, body }
 }

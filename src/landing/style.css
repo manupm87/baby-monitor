@@ -160,10 +160,16 @@ main {
   color: var(--ok);
 }
 
+.tag-later {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  color: var(--muted);
+}
+
 /* La media luna ámbar de la aplicación (src/style.css, .mark), a escala con --mark. */
 .mark {
   --mark: 28px;
   position: relative;
+  display: block;
   flex: none;
   width: var(--mark);
   height: var(--mark);
@@ -621,6 +627,18 @@ main {
   font-size: var(--title-sm);
 }
 
+/* Los pasos: el número a la izquierda y el texto a su lado. */
+.step {
+  display: flex;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid transparent;
+}
+
+.step h3 {
+  margin-top: 8px;
+}
+
 .step p,
 .feature p,
 .version > p:not(.tag) {
@@ -630,6 +648,7 @@ main {
 }
 
 .step-n {
+  flex: none;
   display: grid;
   place-items: center;
   width: 44px;
@@ -694,12 +713,894 @@ main > .band-surface {
   border-top: 0;
 }
 
+/* ——— El emparejamiento, animado ———
+   Dos dispositivos y lo que pasa entre ellos, en un ciclo de 16 s con cuatro tiempos:
+     1 (0–22 %)   en la cámara se pulsa «Cámara» y empieza a emitir;
+     2 (22–47 %)  la cámara enseña el QR y el otro dispositivo lo escanea;
+     3 (47–66 %)  se encuentran por internet: dos mensajes cifrados, de ida y de vuelta;
+     4 (66–100 %) el vídeo y el sonido van directos por la wifi; internet se apaga.
+   Cada pieza tiene su animación con esos porcentajes; todas duran lo mismo y empiezan a la vez, así que van
+   acompasadas (también los tres pasos de al lado). El estado sin animación de cada pieza es el del tiempo 4:
+   es lo que se ve con prefers-reduced-motion. Todo va en em: la escena se escala con su `font-size`. */
+
+.flow {
+  --cycle: 16s;
+  display: grid;
+  align-items: center;
+  gap: 32px;
+}
+
+@media (min-width: 900px) {
+  .flow {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 48px;
+  }
+}
+
+.flow .steps {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.flow .step-1 {
+  animation: step-1 var(--cycle) infinite;
+}
+
+.flow .step-2 {
+  animation: step-2 var(--cycle) infinite;
+}
+
+.flow .step-3 {
+  animation: step-3 var(--cycle) infinite;
+}
+
+/* El ancho de la escena es el de su caja: 30em = 100cqw. */
+.stage-box {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 520px;
+  justify-self: center;
+}
+
+.stage {
+  position: relative;
+  width: 30em;
+  height: 17.6em;
+  font-size: 3.3333cqw;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.device {
+  position: absolute;
+  top: 1.2em;
+  width: 9.5em;
+}
+
+.device-a {
+  left: 0;
+}
+
+.device-b {
+  right: 0;
+}
+
+.screen {
+  position: relative;
+  height: 13.6em;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.7em;
+  background: var(--bg);
+  box-shadow: 0 0 0 0.3em color-mix(in srgb, var(--surface-2) 75%, transparent), 0 1em 2.4em rgb(0 0 0 / 0.4);
+}
+
+.device-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  margin-top: 0.9em;
+  color: var(--muted);
+  font-size: max(0.8em, 11px);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+}
+
+.device-name .icon {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.5em;
+  padding: 0.5em;
+  background: var(--bg);
+}
+
+.stage .shot {
+  border-radius: 1.2em;
+}
+
+.stage .over {
+  inset: 0.4em 0.4em auto;
+}
+
+.stage .pill {
+  padding: 0.45em 0.6em;
+  font-size: 0.62em;
+}
+
+/* Cámara: el inicio (se pulsa «Cámara»), la emisión y la hoja del QR. */
+.a-home {
+  align-content: center;
+  gap: 0.6em;
+  opacity: 0;
+  animation: flow-a-home var(--cycle) infinite;
+}
+
+.mini-mode {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 3.2em;
+  border-radius: 1.1em;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.mini-mode-accent {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.mini-mode .icon {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+/* El toque: un círculo que se abre y se va. */
+.tap {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.4em;
+  height: 2.4em;
+  margin: -1.2em 0 0 -1.2em;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  opacity: 0;
+  animation: flow-tap var(--cycle) infinite;
+}
+
+.a-live {
+  animation: flow-a-live var(--cycle) infinite;
+}
+
+.mini-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35em;
+  padding: 0.4em;
+  border-radius: 1.2em;
+  background: var(--surface);
+}
+
+.mini-actions .icon {
+  width: 100%;
+  height: 2.2em;
+  padding: 0.55em;
+  border-radius: 0.8em;
+  background: var(--surface-2);
+}
+
+.a-qr {
+  inset: auto 0 0;
+  place-items: center;
+  padding: 1em 0.9em 1.3em;
+  border-radius: 1.4em 1.4em 0 0;
+  background: var(--surface-2);
+  box-shadow: 0 -0.6em 1.6em rgb(0 0 0 / 0.5);
+  transform: translateY(105%);
+  animation: flow-a-qr var(--cycle) infinite;
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  border-radius: 0.5em;
+  background: #fff;
+  fill: #16131d;
+}
+
+/* Espectador: en reposo, escaneando, buscando y en directo. */
+.b-idle {
+  place-content: center;
+  opacity: 0;
+  animation: flow-b-idle var(--cycle) infinite;
+}
+
+.b-idle .mark {
+  --mark: 2.6em;
+  opacity: 0.6;
+}
+
+.b-scan {
+  place-content: center;
+  background: #0d0b12;
+  opacity: 0;
+  animation: flow-b-scan var(--cycle) infinite;
+}
+
+.finder {
+  position: relative;
+  display: block;
+  width: 6.4em;
+  padding: 0.5em;
+  border: 0.16em solid var(--accent);
+  border-radius: 0.9em;
+}
+
+.finder .qr {
+  opacity: 0.85;
+}
+
+.scanline {
+  position: absolute;
+  inset: 0.5em 0.3em auto;
+  height: 0.18em;
+  border-radius: 1em;
+  background: var(--accent);
+  box-shadow: 0 0 0.8em var(--accent);
+  animation: flow-scanline 1.5s ease-in-out infinite alternate;
+}
+
+.linked {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 3.4em;
+  height: 3.4em;
+  margin: -1.7em 0 0 -1.7em;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #0f2a19;
+  opacity: 0;
+  animation: flow-linked var(--cycle) infinite;
+}
+
+.linked .icon {
+  width: 1.9em;
+  height: 1.9em;
+  stroke-width: 2.6;
+}
+
+.b-search {
+  place-content: center;
+  justify-items: center;
+  gap: 0.9em;
+  opacity: 0;
+  animation: flow-b-search var(--cycle) infinite;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.2em;
+  height: 3.2em;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 0.14em solid var(--accent);
+  border-radius: 50%;
+  animation: ripple 1.4s ease-out infinite;
+}
+
+.ring .icon {
+  width: 1.6em;
+  height: 1.6em;
+}
+
+.search-text {
+  max-width: 11em;
+  color: var(--muted);
+  font-size: 0.62em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.b-live {
+  animation: flow-b-live var(--cycle) infinite;
+}
+
+.b-live .bars {
+  flex: none;
+  height: 3.4em;
+  padding: 0.7em;
+  border-radius: 1.2em;
+  background: var(--surface);
+}
+
+/* Las barras que se mueven (aquí y en la demostración del sonido). */
+.bars-live i {
+  transform-origin: center;
+  animation: bar var(--t, 1s) ease-in-out var(--d, 0s) infinite;
+}
+
+/* Entre los dos: arriba, internet (solo en el tiempo 3); abajo, la wifi (siempre, y con vídeo en el 4). */
+.lane-net,
+.lane-wifi {
+  position: absolute;
+  left: 9.5em;
+  width: 11em;
+  display: grid;
+  justify-items: center;
+  gap: 0.5em;
+}
+
+.lane-net {
+  top: 0.4em;
+  opacity: 0.3;
+  animation: flow-net var(--cycle) infinite;
+}
+
+.node {
+  display: grid;
+  place-items: center;
+  width: 3em;
+  height: 3em;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.node .icon {
+  width: 1.6em;
+  height: 1.6em;
+}
+
+.lane-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  max-width: 10em;
+  color: var(--muted);
+  font-size: max(0.7em, 10.5px);
+  font-weight: var(--weight-strong);
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.lane-label .icon {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.lane-ok {
+  color: var(--ok);
+}
+
+/* Los mensajes cifrados: de la cámara a internet y al espectador, y de vuelta. */
+.packet {
+  position: absolute;
+  top: 7.6em;
+  left: 9.9em;
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  opacity: 0;
+}
+
+.packet .icon {
+  width: 1.1em;
+  height: 1.1em;
+  stroke-width: 2.2;
+}
+
+.packet-1 {
+  animation: flow-packet-1 var(--cycle) linear infinite;
+}
+
+.packet-2 {
+  animation: flow-packet-2 var(--cycle) linear infinite;
+}
+
+.lane-wifi {
+  top: 10.6em;
+  gap: 0.8em;
+  animation: flow-wifi var(--cycle) infinite;
+}
+
+/* Un cable de puntos por el que corren otros más vivos, de la cámara al espectador. */
+.wire {
+  position: relative;
+  display: block;
+  width: 9.4em;
+  height: 0.5em;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ok) 50%, transparent) 0.09em, transparent 0.11em) 0 50% / 0.55em 0.5em
+    repeat-x;
+}
+
+.wire i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0.6em var(--ok);
+  transform: translateX(var(--at, 4.4em));
+  animation: wire-dot 1.5s linear infinite;
+}
+
+.wire i:nth-child(1) {
+  --at: 1.2em;
+}
+
+.wire i:nth-child(2) {
+  --at: 4.4em;
+  animation-delay: -0.5s;
+}
+
+.wire i:nth-child(3) {
+  --at: 7.6em;
+  animation-delay: -1s;
+}
+
+.stage .wire i {
+  animation:
+    wire-dot 1.5s linear infinite,
+    flow-stream var(--cycle) infinite;
+}
+
+.stage .wire i:nth-child(2) {
+  animation-delay: -0.5s, 0s;
+}
+
+.stage .wire i:nth-child(3) {
+  animation-delay: -1s, 0s;
+}
+
+@keyframes step-1 {
+  0%, 20% { border-color: var(--accent); background-color: var(--surface-2); }
+  24%, 100% { border-color: transparent; background-color: var(--surface); }
+}
+
+@keyframes step-2 {
+  0%, 20% { border-color: transparent; background-color: var(--surface); }
+  24%, 64% { border-color: var(--accent); background-color: var(--surface-2); }
+  68%, 100% { border-color: transparent; background-color: var(--surface); }
+}
+
+@keyframes step-3 {
+  0%, 64% { border-color: transparent; background-color: var(--surface); }
+  68%, 97% { border-color: var(--accent); background-color: var(--surface-2); }
+  100% { border-color: transparent; background-color: var(--surface); }
+}
+
+@keyframes flow-a-home {
+  0%, 10% { opacity: 1; }
+  13%, 100% { opacity: 0; }
+}
+
+@keyframes flow-tap {
+  0%, 4% { opacity: 0; transform: scale(0.4); }
+  6% { opacity: 0.9; transform: scale(1); }
+  10%, 100% { opacity: 0; transform: scale(1.9); }
+}
+
+@keyframes flow-a-live {
+  0%, 10% { opacity: 0; }
+  13%, 97% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes flow-a-qr {
+  0%, 22% { transform: translateY(105%); }
+  26%, 46% { transform: translateY(0); }
+  50%, 100% { transform: translateY(105%); }
+}
+
+@keyframes flow-b-idle {
+  0%, 23% { opacity: 1; }
+  26%, 100% { opacity: 0; }
+}
+
+@keyframes flow-b-scan {
+  0%, 24% { opacity: 0; }
+  27%, 45% { opacity: 1; }
+  48%, 100% { opacity: 0; }
+}
+
+@keyframes flow-scanline {
+  to { transform: translateY(5.6em); }
+}
+
+@keyframes flow-linked {
+  0%, 38% { opacity: 0; transform: scale(0.3); }
+  41%, 45% { opacity: 1; transform: scale(1); }
+  48%, 100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes flow-b-search {
+  0%, 47% { opacity: 0; }
+  50%, 64% { opacity: 1; }
+  67%, 100% { opacity: 0; }
+}
+
+@keyframes flow-b-live {
+  0%, 65% { opacity: 0; }
+  69%, 97% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes flow-net {
+  0%, 46% { opacity: 0.3; }
+  49%, 64% { opacity: 1; }
+  68%, 100% { opacity: 0.3; }
+}
+
+@keyframes flow-packet-1 {
+  0%, 48.9% { opacity: 0; transform: translate(0, 0); }
+  49% { opacity: 1; transform: translate(0, 0); }
+  53% { opacity: 1; transform: translate(4.45em, -4.6em); }
+  57% { opacity: 1; transform: translate(8.9em, 0); }
+  57.1%, 100% { opacity: 0; transform: translate(8.9em, 0); }
+}
+
+@keyframes flow-packet-2 {
+  0%, 56.9% { opacity: 0; transform: translate(8.9em, 0); }
+  57% { opacity: 1; transform: translate(8.9em, 0); }
+  61% { opacity: 1; transform: translate(4.45em, -4.6em); }
+  65% { opacity: 1; transform: translate(0, 0); }
+  65.1%, 100% { opacity: 0; transform: translate(0, 0); }
+}
+
+@keyframes flow-wifi {
+  0%, 65% { opacity: 0.35; }
+  69%, 97% { opacity: 1; }
+  100% { opacity: 0.35; }
+}
+
+@keyframes flow-stream {
+  0%, 65% { opacity: 0; }
+  69%, 97% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes wire-dot {
+  from { transform: translateX(0); }
+  to { transform: translateX(8.9em); }
+}
+
+@keyframes bar {
+  0%, 100% { transform: scaleY(0.18); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes ripple {
+  from { opacity: 0.9; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.9); }
+}
+
+/* ——— Las funciones, cada una con su demostración ———
+   Una pantalla pequeña en la cabecera de la tarjeta, con un ciclo propio. Sin animación queda un estado
+   que también se entiende. */
+
+.feature-demo {
+  padding: 14px 14px 24px;
+}
+
+.feature-demo h3,
+.feature-demo p {
+  padding-inline: 12px;
+}
+
+.feature-demo h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.feature-demo h3 .icon {
+  color: var(--accent);
+}
+
+.demo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  height: 9.5em;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1c1826;
+  font-size: 14px;
+}
+
+.demo .over {
+  inset: 0.7em 0.7em auto;
+}
+
+.demo .pill {
+  font-size: 0.78em;
+}
+
+/* Alarma: de «En directo» a la capa roja de «Sin señal», y vuelta. */
+.alarm {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.4em;
+  background: var(--alert);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.25em;
+  opacity: 0;
+  animation: demo-alarm 7s infinite;
+}
+
+.alarm .icon {
+  width: 1.6em;
+  height: 1.6em;
+  animation: demo-shake 0.5s ease-in-out infinite alternate;
+}
+
+/* Sonido: las barras y el halo ámbar que se enciende con ellas. */
+.demo-sound {
+  padding: 0 1.4em;
+}
+
+.demo-sound .bars {
+  height: 5em;
+  gap: 0.3em;
+}
+
+.halo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent),
+    inset 0 0 2.2em color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: demo-halo 2.4s ease-in-out infinite;
+}
+
+/* Modo noche: la misma habitación, a oscuras y aclarada. */
+.night-scene {
+  position: absolute;
+  inset: 0;
+  animation: demo-night 7s infinite;
+}
+
+.chip-night {
+  animation: demo-night-chip 7s infinite;
+}
+
+/* Red local: el vídeo va de un dispositivo al otro; la ruta hacia fuera aparece y se corta. */
+.demo-lan {
+  flex-direction: column;
+  gap: 0.7em;
+}
+
+.lan-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.lan-dev {
+  display: grid;
+  place-items: center;
+  width: 2.6em;
+  height: 2.6em;
+  border-radius: 0.8em;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.lan-dev-accent {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.lan-dev .icon {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.demo .wire {
+  width: 6em;
+}
+
+.demo .wire i {
+  animation-name: wire-dot-short;
+}
+
+.lan-out {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  color: var(--alert-text);
+  opacity: 0.25;
+  animation: demo-lan-out 6s infinite;
+}
+
+.lan-out .icon {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.lan-cross {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%);
+  animation: demo-lan-cross 6s infinite;
+}
+
+/* Más espectadores: van llegando de uno en uno. */
+.crowd {
+  display: flex;
+  gap: 0.4em;
+}
+
+.crowd .lan-dev {
+  animation: demo-join 6s infinite;
+}
+
+.crowd .lan-dev:nth-child(2) {
+  animation-name: demo-join-2;
+}
+
+.crowd .lan-dev:nth-child(3) {
+  animation-name: demo-join-3;
+}
+
+/* La cámara: la pantalla se atenúa y sigue emitiendo; un toque la despierta. */
+.dimmer {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  animation: demo-dim 7s infinite;
+}
+
+.demo-dim .pill-rec .dot {
+  animation: demo-blink 1.2s steps(2, jump-none) infinite;
+}
+
+.demo-dim .tap {
+  animation: demo-dim-tap 7s infinite;
+}
+
+@keyframes demo-alarm {
+  0%, 42% { opacity: 0; }
+  46%, 88% { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+
+@keyframes demo-shake {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(9deg); }
+}
+
+@keyframes demo-halo {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@keyframes demo-night {
+  0%, 38% { filter: brightness(0.4) saturate(0.6); }
+  46%, 92% { filter: brightness(1.45) contrast(1.15); }
+  100% { filter: brightness(0.4) saturate(0.6); }
+}
+
+@keyframes demo-night-chip {
+  0%, 38% { background-color: var(--over-video); color: #fff; }
+  46%, 92% { background-color: var(--accent); color: var(--accent-fg); }
+  100% { background-color: var(--over-video); color: #fff; }
+}
+
+@keyframes demo-lan-out {
+  0%, 35% { opacity: 0.25; }
+  42%, 70% { opacity: 1; }
+  80%, 100% { opacity: 0.25; }
+}
+
+@keyframes demo-lan-cross {
+  0%, 48% { opacity: 0; transform: scale(0.4); }
+  54%, 70% { opacity: 1; transform: scale(1); }
+  80%, 100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes wire-dot-short {
+  from { transform: translateX(0); }
+  to { transform: translateX(5.5em); }
+}
+
+@keyframes demo-join {
+  0%, 8% { opacity: 0; transform: scale(0.3); }
+  14%, 92% { opacity: 1; transform: scale(1); }
+  98%, 100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes demo-join-2 {
+  0%, 30% { opacity: 0; transform: scale(0.3); }
+  36%, 92% { opacity: 1; transform: scale(1); }
+  98%, 100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes demo-join-3 {
+  0%, 54% { opacity: 0; transform: scale(0.3); }
+  60%, 92% { opacity: 1; transform: scale(1); }
+  98%, 100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes demo-dim {
+  0%, 25% { opacity: 0; }
+  35%, 78% { opacity: 0.86; }
+  84%, 100% { opacity: 0; }
+}
+
+@keyframes demo-blink {
+  from { opacity: 1; }
+  to { opacity: 0.25; }
+}
+
+@keyframes demo-dim-tap {
+  0%, 74% { opacity: 0; transform: scale(0.4); }
+  78% { opacity: 0.9; transform: scale(1); }
+  84%, 100% { opacity: 0; transform: scale(1.9); }
+}
+
+/* Fuera de la vista, paradas (lo pone el script del final de la página); al volver a empezar, un instante
+   sin animación para que arranquen todas de cero. */
+.anim.off,
+.anim.off *,
+.anim.off *::after {
+  animation-play-state: paused !important;
+}
+
+.anim.reset,
+.anim.reset *,
+.anim.reset *::after {
+  animation: none !important;
+}
+
 /* ——— Las dos versiones ——— */
 
 .versions {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 }
 
 .version {
@@ -708,6 +1609,11 @@ main > .band-surface {
   align-items: flex-start;
   padding: clamp(24px, 3.5vw, 36px);
   border: 1px solid var(--line);
+}
+
+.version-later {
+  background: none;
+  border-style: dashed;
 }
 
 .version-accent {
@@ -879,5 +1785,12 @@ main > .band-surface {
   .btn,
   .question summary .icon {
     transition: none;
+  }
+
+  /* Sin movimiento: cada pieza se queda en su estado de reposo (la escena, con los dos en directo). */
+  .anim,
+  .anim *,
+  .anim *::after {
+    animation: none !important;
   }
 }

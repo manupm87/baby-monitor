@@ -20,8 +20,9 @@ No sustituye a vigilar al bebé.
 
 La web tiene tres páginas:
 
-- La raíz es la **página de presentación**, en español: qué es, cómo funciona, la privacidad, las dos versiones (la versión web y la aplicación para iPhone), los requisitos y las preguntas frecuentes. La misma página en inglés está en `en/`.
+- La raíz es la **página de presentación**, en español: qué es, cómo funciona (con una animación del emparejamiento), las funciones (cada una con su demostración animada), la privacidad, las versiones (la versión web, la aplicación para iPhone y la de Android), los requisitos y las preguntas frecuentes. La misma página en inglés está en `en/`.
   Es HTML estático, sin scripts que pinten nada: se genera al construir desde `src/landing/` (los textos, en `src/landing/texts/es.ts` y `en.ts`).
+  Las animaciones son solo CSS, sin librerías: corren mientras están a la vista y se quedan quietas con «reducir movimiento» activado en el sistema.
 - `app/` es la **versión web** («lite»): la aplicación de siempre, la que emite y la que mira. Todo lo que sigue en este documento habla de ella.
 
 La versión web vivía antes en la raíz, y lo que ya estaba repartido sigue funcionando:
@@ -34,6 +35,7 @@ La página de presentación no redirige por idioma: si el navegador prefiere el 
 La aplicación para iPhone está en desarrollo (rama `construccion`) y la página la presenta así, sin fecha y sin enlace de descarga.
 El día que tenga ficha en el App Store, basta con poner su dirección en `APP_STORE_URL` (`src/landing/site.ts`): la página cambia «En desarrollo» por el botón de descarga. Los textos de esa tarjeta hablan de intenciones («esto es lo que buscamos»); ese día hay que repasarlos.
 La aplicación y la versión web no se emparejan entre sí.
+La aplicación para Android sale como «Desarrollo futuro»: vendrá después de la de iPhone, y aún no ha empezado ni tiene fecha.
 
 ## Estado
 
