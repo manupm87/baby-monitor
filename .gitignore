@@ -8,3 +8,9 @@ ios/**/.build/
 ios/**/DerivedData/
 ios/**/*.xcodeproj
 ios/**/Local.xcconfig
+
+# App de Android: compilaciones y datos locales de Gradle y del SDK
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/local.properties
