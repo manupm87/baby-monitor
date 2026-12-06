@@ -16,13 +16,13 @@ const base: CaptureDiag = {
   visible: true,
 }
 
-test('captura sana con el audio silenciado', () => {
+test('healthy capture with the audio muted', () => {
   expect(describeCapture({ ...base, tracks: [video(), audio({ muted: true })] })).toBe(
     'Captura: t=12.3 s · vista previa reproduciendo (4) · vídeo live · audio live, silenciada · vigilante OK · reinicios 0',
   )
 })
 
-test('tras varios reinicios', () => {
+test('after several restarts', () => {
   expect(
     describeCapture({
       ...base,
@@ -31,61 +31,61 @@ test('tras varios reinicios', () => {
       videoReady: 2,
       watchdogOk: false,
       restarts: 3,
-      lastReason: 'sin avance de imagen',
+      lastReason: 'no new frames',
     }),
   ).toBe('Captura: t=0.4 s · vista previa en pausa (2) · vídeo live · audio live · vigilante PARADO · reinicios 3 (último: sin avance de imagen)')
 })
 
-test('sin pista de audio', () => {
+test('no audio track', () => {
   expect(describeCapture({ ...base, tracks: [video()] })).toBe(
     'Captura: t=12.3 s · vista previa reproduciendo (4) · vídeo live · sin audio · vigilante OK · reinicios 0',
   )
 })
 
-test('sin pista de vídeo', () => {
+test('no video track', () => {
   expect(describeCapture({ ...base, tracks: [audio()] })).toContain(' · sin vídeo · audio live · ')
 })
 
-test('pista de vídeo terminada', () => {
+test('video track ended', () => {
   expect(describeCapture({ ...base, tracks: [video({ readyState: 'ended' }), audio()] })).toContain(' · vídeo ended · audio live · ')
 })
 
-test('pista desactivada', () => {
+test('track disabled', () => {
   expect(describeCapture({ ...base, tracks: [video({ enabled: false }), audio({ muted: true, enabled: false })] })).toContain(
     ' · vídeo live, desactivada · audio live, silenciada, desactivada · ',
   )
 })
 
-test('error del último reinicio', () => {
+test('error from the last restart', () => {
   expect(
-    describeCapture({ ...base, watchdogOk: false, restarts: 1, lastReason: 'pista terminada', lastError: 'NotReadableError' }),
+    describeCapture({ ...base, watchdogOk: false, restarts: 1, lastReason: 'track ended', lastError: 'NotReadableError' }),
   ).toMatch(/ · vigilante PARADO · reinicios 1 \(último: pista terminada, error NotReadableError\)$/)
 })
 
-test('en segundo plano', () => {
+test('in the background', () => {
   expect(describeCapture({ ...base, visible: false })).toMatch(/ · reinicios 0 · en segundo plano$/)
 })
 
-test('restartReason: falta una pista', () => {
-  expect(restartReason([video()])).toBe('falta una pista')
-  expect(restartReason([audio()])).toBe('falta una pista')
-  expect(restartReason([])).toBe('falta una pista')
+test('restartReason: missing track', () => {
+  expect(restartReason([video()])).toBe('missing track')
+  expect(restartReason([audio()])).toBe('missing track')
+  expect(restartReason([])).toBe('missing track')
 })
 
-test('restartReason: pista terminada', () => {
-  expect(restartReason([video({ readyState: 'ended' }), audio()])).toBe('pista terminada')
+test('restartReason: track ended', () => {
+  expect(restartReason([video({ readyState: 'ended' }), audio()])).toBe('track ended')
 })
 
-test('restartReason: pista silenciada', () => {
-  expect(restartReason([video(), audio({ muted: true })])).toBe('pista silenciada')
+test('restartReason: track muted', () => {
+  expect(restartReason([video(), audio({ muted: true })])).toBe('track muted')
 })
 
-test('restartReason: sin avance de imagen', () => {
-  expect(restartReason([video(), audio()])).toBe('sin avance de imagen')
+test('restartReason: no new frames', () => {
+  expect(restartReason([video(), audio()])).toBe('no new frames')
 })
 
-test('restartReason: precedencia falta > terminada > silenciada > sin avance', () => {
-  expect(restartReason([video({ readyState: 'ended', muted: true })])).toBe('falta una pista')
-  expect(restartReason([video({ readyState: 'ended' }), audio({ muted: true })])).toBe('pista terminada')
-  expect(restartReason([video({ muted: true }), audio({ muted: true })])).toBe('pista silenciada')
+test('restartReason: precedence missing > ended > muted > no new frames', () => {
+  expect(restartReason([video({ readyState: 'ended', muted: true })])).toBe('missing track')
+  expect(restartReason([video({ readyState: 'ended' }), audio({ muted: true })])).toBe('track ended')
+  expect(restartReason([video({ muted: true }), audio({ muted: true })])).toBe('track muted')
 })

@@ -18,13 +18,13 @@ function fakeLock() {
   return { request, sentinels }
 }
 
-test('sin soporte: supported es false y acquire devuelve false', async () => {
+test('unsupported: supported is false and acquire returns false', async () => {
   const keeper = new WakeKeeper({ request: null, isVisible: () => true })
   expect(keeper.supported).toBe(false)
   expect(await keeper.acquire()).toBe(false)
 })
 
-test('acquire pide el bloqueo una vez', async () => {
+test('acquire requests the lock once', async () => {
   const lock = fakeLock()
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   expect(keeper.supported).toBe(true)
@@ -32,7 +32,7 @@ test('acquire pide el bloqueo una vez', async () => {
   expect(lock.sentinels).toHaveLength(1)
 })
 
-test('al volver a primer plano lo pide de nuevo', async () => {
+test('on returning to the foreground it requests it again', async () => {
   const lock = fakeLock()
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   await keeper.acquire()
@@ -40,7 +40,7 @@ test('al volver a primer plano lo pide de nuevo', async () => {
   expect(lock.sentinels).toHaveLength(2)
 })
 
-test('en segundo plano no lo pide', async () => {
+test('in the background it does not request it', async () => {
   const lock = fakeLock()
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => false })
   await keeper.acquire()
@@ -48,12 +48,12 @@ test('en segundo plano no lo pide', async () => {
   expect(lock.sentinels).toHaveLength(1)
 })
 
-test('si request rechaza, acquire devuelve false y no lanza', async () => {
+test('if request rejects, acquire returns false and does not throw', async () => {
   const keeper = new WakeKeeper({ request: () => Promise.reject(new Error('NotAllowedError')), isVisible: () => true })
   expect(await keeper.acquire()).toBe(false)
 })
 
-test('tras release no vuelve a pedirlo al volver a primer plano, y suelta el que tenía', async () => {
+test('after release it does not request it again on returning to the foreground, and releases the one it had', async () => {
   const lock = fakeLock()
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   await keeper.acquire()
@@ -63,7 +63,7 @@ test('tras release no vuelve a pedirlo al volver a primer plano, y suelta el que
   expect(lock.sentinels[0].released).toBe(true)
 })
 
-test('si release llega antes de que request responda, suelta el bloqueo que llega tarde', async () => {
+test('if release comes before request answers, it releases the lock that arrives late', async () => {
   const lock = fakeLock()
   let resolve!: () => void
   const gate = new Promise<void>((r) => (resolve = r))
@@ -81,7 +81,7 @@ test('si release llega antes de que request responda, suelta el bloqueo que lleg
   expect(lock.sentinels[0].released).toBe(true)
 })
 
-// Un bloqueo que el navegador puede soltar por su cuenta (evento 'release').
+// A lock the browser can release on its own ('release' event).
 function releasableLock(results: boolean[]) {
   const sentinels: { fire(): void }[] = []
   const request = async () => {
@@ -98,7 +98,7 @@ function releasableLock(results: boolean[]) {
   return { request, sentinels }
 }
 
-test('held: sí tras un acquire que funciona', async () => {
+test('held: yes after a successful acquire', async () => {
   const lock = releasableLock([true])
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   expect(keeper.held).toBe(false)
@@ -106,7 +106,7 @@ test('held: sí tras un acquire que funciona', async () => {
   expect(keeper.held).toBe(true)
 })
 
-test('held: no cuando el navegador suelta el bloqueo', async () => {
+test('held: no when the browser releases the lock', async () => {
   const lock = releasableLock([true])
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   await keeper.acquire()
@@ -114,7 +114,7 @@ test('held: no cuando el navegador suelta el bloqueo', async () => {
   expect(keeper.held).toBe(false)
 })
 
-test('held: no cuando falla la nueva petición al volver a primer plano', async () => {
+test('held: no when the new request fails on returning to the foreground', async () => {
   const lock = releasableLock([true, false])
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   await keeper.acquire()
@@ -122,7 +122,7 @@ test('held: no cuando falla la nueva petición al volver a primer plano', async 
   expect(keeper.held).toBe(false)
 })
 
-test('held: otra vez sí tras un acquire posterior que funciona', async () => {
+test('held: yes again after a later successful acquire', async () => {
   const lock = releasableLock([true, false, true])
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   await keeper.acquire()
@@ -131,7 +131,7 @@ test('held: otra vez sí tras un acquire posterior que funciona', async () => {
   expect(keeper.held).toBe(true)
 })
 
-test('held: soltar el bloqueo anterior al renovarlo no deja held en falso', async () => {
+test('held: releasing the previous lock when renewing it does not leave held false', async () => {
   const lock = releasableLock([true, true])
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   await keeper.acquire()
@@ -139,7 +139,7 @@ test('held: soltar el bloqueo anterior al renovarlo no deja held en falso', asyn
   expect(keeper.held).toBe(true)
 })
 
-test('held: no tras release()', async () => {
+test('held: no after release()', async () => {
   const lock = releasableLock([true])
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   await keeper.acquire()
@@ -147,7 +147,7 @@ test('held: no tras release()', async () => {
   expect(keeper.held).toBe(false)
 })
 
-// Dos acquire() a la vez (al montar y en un toque, o al volver a primer plano): uno falla tarde.
+// Two acquire() at once (on mount and on a tap, or on returning to the foreground): one fails late.
 function gatedLock() {
   const sentinels: { released: boolean }[] = []
   const gates: { ok: boolean; open: () => void }[] = []
@@ -167,21 +167,21 @@ function gatedLock() {
   return { request, sentinels, gates }
 }
 
-test('acquire() solapados: el que falla tarde no suelta el bloqueo que consiguió el otro', async () => {
+test('overlapping acquire(): the one failing late does not release the lock the other got', async () => {
   const lock = gatedLock()
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   const first = keeper.acquire()
   const second = keeper.acquire()
   lock.gates[0].ok = false
-  lock.gates[1].open() // el segundo llega antes y funciona
+  lock.gates[1].open() // the second arrives first and succeeds
   expect(await second).toBe(true)
-  lock.gates[0].open() // el primero falla después
+  lock.gates[0].open() // the first fails afterwards
   expect(await first).toBe(false)
   expect(keeper.held).toBe(true)
   expect(lock.sentinels[0].released).toBe(false)
 })
 
-test('acquire() solapados: el que llega tarde y funciona sustituye al anterior y lo suelta', async () => {
+test('overlapping acquire(): the one arriving late and succeeding replaces the previous one and releases it', async () => {
   const lock = gatedLock()
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   const first = keeper.acquire()
@@ -194,13 +194,13 @@ test('acquire() solapados: el que llega tarde y funciona sustituye al anterior y
   expect(lock.sentinels.filter((s) => s.released)).toHaveLength(1)
 })
 
-test('un fallo sí suelta el bloqueo que había al empezar ese intento', async () => {
+test('a failure does release the lock there was when that attempt started', async () => {
   const lock = gatedLock()
   const keeper = new WakeKeeper({ request: lock.request, isVisible: () => true })
   const first = keeper.acquire()
   lock.gates[0].open()
   await first
-  const again = keeper.acquire() // al volver a primer plano: el navegador soltó el anterior
+  const again = keeper.acquire() // on returning to the foreground: the browser released the previous one
   lock.gates[1].ok = false
   lock.gates[1].open()
   expect(await again).toBe(false)

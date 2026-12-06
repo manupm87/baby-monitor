@@ -1,31 +1,35 @@
 import { h } from '../screen'
 
-// Hoja que sube desde abajo sobre un fondo oscurecido (QR, confirmar, vincular). `el` es la capa entera:
-// el que la usa la añade a su pantalla. Abierta, todo lo que está al lado de la capa queda `inert`: nada
-// de detrás se puede pulsar, enfocar ni encontrar dos veces.
-// El estado es `isOpen`, y cambia al momento con open()/close(): close() suelta a la vez los hermanos
-// inertes, la escucha de Escape y el foco, y llama a `onClose`. Lo único que espera es la pintura: al
-// cerrarse, la capa lleva `closing` (el fondo se desvanece y la hoja baja, ~220 ms, sin tomar toques) y
-// `hidden` se pone al acabar esa animación (o, por si no acaba, a CLOSE_FALLBACK_MS; sin movimiento, al
-// momento). Quien la usa lee `isOpen`, nunca `el.hidden`. open() durante la salida la cancela.
-// Se cierra también arrastrando la hoja hacia abajo (desde arriba del todo de su contenido): sigue al dedo
-// y, al soltar pasados DRAG_CLOSE_PX o con un gesto rápido, se cierra desde donde esté; si no, vuelve.
-// Ese arrastre es de la hoja: el navegador no lo ve (ni "tirar para recargar") y no cuenta como toque.
-// La capa va al lado de la `.screen`, no dentro (la entrada de la pantalla usa `transform`, que haría de
-// la pantalla el bloque contenedor de la capa fija). Hay que cerrarla con close() antes de quitar `el`
-// del documento: si no, sus hermanos que se queden seguirían `inert`, y la escucha de Escape seguiría en
-// el documento hasta la siguiente tecla. Por eso cada pantalla, al desmontarse, cierra sus hojas.
+// A sheet that slides up from the bottom over a dimmed backdrop (QR, confirm, pair). `el` is the whole
+// layer: whoever uses it adds it to their screen. While open, everything next to the layer is `inert`:
+// nothing behind it can be pressed, focused or found twice.
+// The state is `isOpen`, and it changes immediately with open()/close(): close() releases the inert
+// siblings, the Escape listener and the focus all at once, and calls `onClose`. The only thing that waits
+// is the painting: on closing, the layer gets `closing` (the backdrop fades and the sheet slides down,
+// ~220 ms, without taking taps) and `hidden` is set when that animation ends (or, in case it doesn't, at
+// CLOSE_FALLBACK_MS; with reduced motion, immediately). Users read `isOpen`, never `el.hidden`. open()
+// during the exit cancels it.
+// It also closes by dragging the sheet down (from the very top of its content): it follows the finger and,
+// when released past DRAG_CLOSE_PX or with a quick flick, it closes from wherever it is; otherwise it
+// goes back.
+// That drag belongs to the sheet: the browser doesn't see it (no "pull to refresh" either) and it doesn't
+// count as a tap.
+// The layer sits next to the `.screen`, not inside it (the screen's entrance uses `transform`, which would
+// make the screen the containing block of the fixed layer). It must be closed with close() before `el` is
+// removed from the document: otherwise its remaining siblings would stay `inert`, and the Escape listener
+// would stay on the document until the next key press. That is why every screen closes its sheets when
+// it unmounts.
 
 export type Sheet = { readonly el: HTMLElement; open(): void; close(): void; readonly isOpen: boolean }
 
 export type SheetOptions = { title: string; content: (Node | string)[]; onClose?: () => void }
 
-const CLOSE_FALLBACK_MS = 400 // la salida del CSS dura 220 ms
+const CLOSE_FALLBACK_MS = 400 // the CSS exit takes 220 ms
 export const DRAG_CLOSE_PX = 90
-const FLICK_PX_PER_MS = 0.5 // soltar bajando a esta velocidad o más cierra aunque no llegue a DRAG_CLOSE_PX
-const FLICK_STALE_MS = 100 // si el dedo se paró antes de soltar, no es un gesto rápido
-const SLOP_PX = 8 // hasta aquí no se sabe si el dedo arrastra la hoja, desplaza su contenido o toca
-const CLICK_AFTER_DRAG_MS = 400 // el clic que algunos navegadores mandan tras un arrastre se descarta
+const FLICK_PX_PER_MS = 0.5 // releasing while moving down at this speed or more closes even short of DRAG_CLOSE_PX
+const FLICK_STALE_MS = 100 // if the finger stopped before releasing, it isn't a flick
+const SLOP_PX = 8 // up to here it's unknown whether the finger drags the sheet, scrolls its content or taps
+const CLICK_AFTER_DRAG_MS = 400 // the click some browsers send after a drag is discarded
 
 let sheets = 0
 
@@ -47,19 +51,19 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
   const el = h('div', { className: 'sheet-layer', hidden: true }, scrim, panel)
 
   let opened = false
-  let closing: ReturnType<typeof setTimeout> | undefined // la salida en curso (su plan B)
-  let made: Element[] = [] // los hermanos que esta hoja volvió inertes (los que ya lo eran se quedan igual)
+  let closing: ReturnType<typeof setTimeout> | undefined // the exit in progress (its fallback)
+  let made: Element[] = [] // the siblings this sheet made inert (those that already were stay as they were)
   let returnFocus: HTMLElement | null = null
-  // El arrastre en curso. `ours`: null mientras no se sabe; true, el arrastre es de la hoja; false, es del
-  // navegador (desplazar el contenido de la hoja hacia arriba, o de lado).
+  // The drag in progress. `ours`: null while unknown; true, the drag belongs to the sheet; false, to the
+  // browser (scrolling the sheet's content up, or sideways).
   let drag: { id: number; x0: number; y0: number; y: number; at: number; speed: number; dy: number; ours: boolean | null } | null = null
   let noClickUntil = 0
 
-  // Escape se escucha en todo el documento mientras está abierta: el foco puede haber caído en `body`
-  // (un botón de la hoja que se oculta, un toque en un hueco) y entonces la tecla no pasa por la hoja.
+  // Escape is listened for on the whole document while open: focus may have fallen to `body` (a sheet
+  // button that gets hidden, a tap on empty space) and then the key doesn't go through the sheet.
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
-    // Quitada del documento sin cerrar: solo se suelta lo que quede (ver arriba).
+    // Removed from the document without closing: just release whatever is left (see above).
     if (!el.isConnected) return release()
     close()
   }
@@ -70,7 +74,7 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
     made = []
   }
 
-  // Lo que dejó el arrastre (la hoja movida, el fondo aclarado), fuera.
+  // Clear what the drag left behind (the sheet moved, the backdrop lightened).
   const unmove = () => {
     panel.classList.remove('dragging')
     panel.style.transform = ''
@@ -85,7 +89,7 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
     el.inert = false
   }
 
-  // Fin de la salida: ahora sí, oculta.
+  // End of the exit: now it is hidden.
   const hide = () => {
     stopClosing()
     el.hidden = true
@@ -101,13 +105,13 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
     opened = false
     drag = null
     release()
-    // Solo si el foco sigue en la hoja o se perdió: no se le quita a nada que lo haya tomado después.
+    // Only if focus is still in the sheet or was lost: it isn't taken from anything that took it since.
     if (returnFocus?.isConnected && (!document.activeElement || document.activeElement === document.body || el.contains(document.activeElement)))
       returnFocus.focus({ preventScroll: true })
     returnFocus = null
     if (reducedMotion() || !el.isConnected) hide()
     else {
-      // Saliendo, no se puede pulsar ni enfocar nada de ella; los toques pasan a lo de debajo (CSS).
+      // While exiting, nothing in it can be pressed or focused; taps go through to what is below (CSS).
       el.inert = true
       el.classList.add('closing')
       panel.addEventListener('animationend', onExitEnd)
@@ -131,7 +135,7 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
 
   scrim.addEventListener('click', close)
 
-  // ——— Arrastrar hacia abajo para cerrar ———
+  // ——— Drag down to close ———
 
   const touchOf = (event: TouchEvent) => (drag ? [...event.changedTouches].find((t) => t.identifier === drag!.id) : undefined)
 
@@ -140,7 +144,8 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
     (event) => {
       const touch = event.touches[0]
       if (!opened || event.touches.length !== 1) return void (drag = null)
-      // Solo con el contenido arriba del todo: si no, bajar el dedo desplaza el contenido, como siempre.
+      // Only with the content scrolled to the very top: otherwise moving the finger down scrolls the
+      // content, as usual.
       drag = { id: touch.identifier, x0: touch.clientX, y0: touch.clientY, y: touch.clientY, at: event.timeStamp, speed: 0, dy: 0, ours: panel.scrollTop <= 0 ? null : false }
     },
     { passive: true },
@@ -159,7 +164,7 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
         if (!drag.ours) return
         panel.classList.add('dragging')
       }
-      event.preventDefault() // ni desplazamiento ni "tirar para recargar"
+      event.preventDefault() // no scrolling and no "pull to refresh"
       const elapsed = event.timeStamp - drag.at
       if (elapsed > 0) drag.speed = (touch.clientY - drag.y) / elapsed
       drag.y = touch.clientY
@@ -178,13 +183,13 @@ export function createSheet({ title, content, onClose }: SheetOptions): Sheet {
     const speed = event.timeStamp - at > FLICK_STALE_MS ? 0 : drag.speed
     drag = null
     if (!ours) return
-    // El arrastre no es un toque: ni el botón donde acaba ni el fondo reciben el clic.
+    // The drag isn't a tap: neither the button where it ends nor the backdrop get the click.
     if (event.cancelable) event.preventDefault()
     noClickUntil = performance.now() + CLICK_AFTER_DRAG_MS
     panel.classList.remove('dragging')
     if (event.type === 'touchend' && (dy > DRAG_CLOSE_PX || (speed >= FLICK_PX_PER_MS && dy > SLOP_PX))) close()
     else {
-      // Vuelve a su sitio (con la transición del CSS).
+      // Back to its place (with the CSS transition).
       panel.style.transform = ''
       scrim.style.opacity = ''
     }

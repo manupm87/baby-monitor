@@ -1,7 +1,7 @@
 import { test, expect, afterEach } from 'vitest'
 import { installPolyfills } from '../src/polyfills'
 
-// Cada prueba quita la versión nativa, instala la nuestra y la compara con la definición.
+// Each test removes the native version, installs ours and checks it against the definition.
 type Anyish = Record<string, unknown>
 const saved: [Anyish, string, PropertyDescriptor | undefined][] = []
 const remove = (owner: object, name: string) => {
@@ -25,7 +25,7 @@ const P = Promise as unknown as { withResolvers: WithResolvers }
 const A = AbortSignal as unknown as { any: AnySignal }
 const S = Set.prototype as unknown as { difference: Difference }
 
-test('Promise.withResolvers: resolve y reject desde fuera', async () => {
+test('Promise.withResolvers: resolve and reject from outside', async () => {
   const native = P.withResolvers
   remove(Promise, 'withResolvers')
   installPolyfills()
@@ -37,11 +37,11 @@ test('Promise.withResolvers: resolve y reject desde fuera', async () => {
   const ko = P.withResolvers<number>()
   ko.reject(new Error('no'))
   await expect(ko.promise).rejects.toThrow('no')
-  // No es enumerable, como el nativo.
+  // Not enumerable, like the native one.
   expect(Object.keys(Promise)).not.toContain('withResolvers')
 })
 
-test('AbortSignal.any: se aborta con la razón de la primera señal abortada', () => {
+test('AbortSignal.any: aborts with the reason of the first aborted signal', () => {
   remove(AbortSignal, 'any')
   installPolyfills()
   const a = new AbortController()
@@ -58,18 +58,18 @@ test('AbortSignal.any: se aborta con la razón de la primera señal abortada', (
   expect(events).toBe(1)
 })
 
-test('AbortSignal.any: abortada ya desde el principio si alguna lo está', () => {
+test('AbortSignal.any: already aborted from the start if any one is', () => {
   remove(AbortSignal, 'any')
   installPolyfills()
   const a = new AbortController()
-  a.abort('ya')
+  a.abort('already')
   const any = A.any([new AbortController().signal, a.signal])
   expect(any.aborted).toBe(true)
-  expect(any.reason).toBe('ya')
+  expect(any.reason).toBe('already')
   expect(A.any([]).aborted).toBe(false)
 })
 
-test('Set.prototype.difference: los de este conjunto que no están en el otro, en orden', () => {
+test('Set.prototype.difference: the items of this set not in the other, in order', () => {
   remove(Set.prototype, 'difference')
   installPolyfills()
   const a = new Set([1, 2, 3, 4])
@@ -77,12 +77,12 @@ test('Set.prototype.difference: los de este conjunto que no están en el otro, e
   expect([...d]).toEqual([1, 3])
   expect(d).not.toBe(a)
   expect([...a]).toEqual([1, 2, 3, 4])
-  // Vale cualquier objeto "set-like" (size, has, keys), p. ej. un Map.
+  // Any "set-like" object (size, has, keys) works, e.g. a Map.
   expect([...S.difference.call(a, new Map([[1, 'x']]))]).toEqual([2, 3, 4])
   expect(Object.keys(Set.prototype)).not.toContain('difference')
 })
 
-test('no toca lo que ya existe', () => {
+test('does not touch what already exists', () => {
   const nativeWR = P.withResolvers
   const nativeAny = A.any
   const nativeDiff = S.difference

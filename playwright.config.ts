@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// E2E_PORT permite pasar las pruebas a la vez desde dos copias del repositorio sin que choquen.
-// (Sin los tipos de Node en el proyecto: se lee el entorno a través de globalThis.)
+// E2E_PORT lets the tests run at the same time from two copies of the repository without clashing.
+// (No Node types in the project: the environment is read through globalThis.)
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const PORT = Number(env.E2E_PORT ?? 4173)
 
@@ -12,7 +12,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
-    // La aplicación elige el idioma del navegador: las pruebas, en español salvo las que piden inglés.
+    // The app picks the browser's language: the tests run in Spanish except those that ask for English.
     locale: 'es-ES',
   },
   webServer: {
@@ -23,8 +23,8 @@ export default defineConfig({
   },
   projects: [
     {
-      // Chromium enseña sus direcciones IP de verdad (sin nombres mDNS ".local"): así los candidatos
-      // pasan por el filtro de la red local con direcciones reales, como los de un iPhone cámara.
+      // Chromium shows its real IP addresses (no mDNS ".local" names): that way the candidates go through
+      // the local network filter with real addresses, like those of an iPhone camera.
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
@@ -38,10 +38,10 @@ export default defineConfig({
       },
     },
     {
-      // Como viene Chromium: los dos lados se anuncian con nombres ".local" y las estadísticas ocultan
-      // las direcciones. Solo la prueba de conexión.
+      // Chromium as it ships: both sides announce themselves with ".local" names and the stats hide the
+      // addresses. Only the connection test.
       name: 'chromium-mdns',
-      grep: /un espectador ve a la cámara/,
+      grep: /a viewer watches the camera/,
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {

@@ -5,29 +5,29 @@ import { createSheet, type Sheet } from './sheet'
 
 export const COPIED_MS = 2500
 
-// La hoja para añadir otro dispositivo: el QR y, para enviarlo a un ordenador o por un mensaje, el mismo
-// enlace para copiar. `url` se pide al abrir y al copiar (siempre el enlace de ahora).
+// The sheet for adding another device: the QR code and, to send it to a computer or in a message, the same
+// link to copy. `url` is called on opening and on copying (always the current link).
 export function createQrSheet({ url, onClose }: { url: () => string; onClose?: () => void }): Sheet {
   const canvas = h('canvas', { className: 'qr-card' })
-  const copy = h('button', { type: 'button', className: 'btn', textContent: T['qr copiar'] })
-  const close = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
-  // Si el navegador no deja copiar, el enlace se enseña para copiarlo a mano.
+  const copy = h('button', { type: 'button', className: 'btn', textContent: T['qr copy'] })
+  const close = h('button', { type: 'button', className: 'btn', textContent: T['close'] })
+  // If the browser doesn't allow copying, the link is shown so it can be copied by hand.
   const link = h('input', { type: 'text', className: 'qr-link', readOnly: true, hidden: true })
-  link.setAttribute('aria-label', T['qr enlace'])
-  const manual = h('p', { className: 'sheet-text', textContent: T['qr copiar a mano'], hidden: true })
+  link.setAttribute('aria-label', T['qr link'])
+  const manual = h('p', { className: 'sheet-text', textContent: T['qr copy manually'], hidden: true })
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const reset = () => {
     clearTimeout(timer)
-    copy.textContent = T['qr copiar']
+    copy.textContent = T['qr copy']
     link.hidden = manual.hidden = true
   }
   const sheet = createSheet({
-    title: T['qr título'],
+    title: T['qr title'],
     content: [
       canvas,
-      h('p', { className: 'sheet-text', textContent: T['qr escanear'] }),
-      h('p', { className: 'sheet-text sheet-note', textContent: T['qr aviso'] }),
+      h('p', { className: 'sheet-text', textContent: T['qr scan'] }),
+      h('p', { className: 'sheet-text sheet-note', textContent: T['qr warning'] }),
       link,
       manual,
       h('div', { className: 'sheet-actions sheet-actions-row' }, copy, close),
@@ -43,7 +43,7 @@ export function createQrSheet({ url, onClose }: { url: () => string; onClose?: (
     link.hidden = manual.hidden = false
     link.select()
   }
-  // Dentro del toque: iOS solo deja escribir en el portapapeles así.
+  // Inside the tap: iOS only allows writing to the clipboard that way.
   copy.onclick = () => {
     const text = url()
     if (!navigator.clipboard?.writeText) return byHand(text)
@@ -51,9 +51,9 @@ export function createQrSheet({ url, onClose }: { url: () => string; onClose?: (
       () => {
         if (!sheet.isOpen) return
         link.hidden = manual.hidden = true
-        copy.textContent = T['qr copiado']
+        copy.textContent = T['qr copied']
         clearTimeout(timer)
-        timer = setTimeout(() => (copy.textContent = T['qr copiar']), COPIED_MS)
+        timer = setTimeout(() => (copy.textContent = T['qr copy']), COPIED_MS)
       },
       () => {
         if (sheet.isOpen) byHand(text)
@@ -65,7 +65,7 @@ export function createQrSheet({ url, onClose }: { url: () => string; onClose?: (
   return {
     el: sheet.el,
     open() {
-      // Limpia al abrir y no al cerrar: mientras baja, se ve como estaba.
+      // Clears on opening, not on closing: while it slides down, it looks as it was.
       if (!sheet.isOpen) reset()
       drawQr(canvas, url())
       sheet.open()

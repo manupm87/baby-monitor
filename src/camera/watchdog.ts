@@ -1,5 +1,5 @@
-// Decide si la captura sigue viva: el tiempo de la vista previa tiene que cambiar
-// al menos una vez cada STALL_MS, y ninguna pista puede haber terminado.
+// Decides whether the capture is still alive: the preview's time has to change
+// at least once every STALL_MS, and no track may have ended.
 export const STALL_MS = 5000
 
 export class CaptureWatchdog {
@@ -11,9 +11,9 @@ export class CaptureWatchdog {
     this.lastChangeAt = now()
   }
 
-  // Se llama cada segundo con video.currentTime de la vista previa.
-  // Cuenta como avance cualquier cambio, no solo una subida: tras un getUserMedia nuevo
-  // el tiempo vuelve a empezar cerca de cero.
+  // Called every second with the preview's video.currentTime.
+  // Any change counts as progress, not just an increase: after a new getUserMedia
+  // the time starts again near zero.
   frame(mediaTime: number): void {
     if (mediaTime !== this.lastTime) {
       this.lastTime = mediaTime
@@ -25,7 +25,7 @@ export class CaptureWatchdog {
     this.ended = true
   }
 
-  // Tras un getUserMedia nuevo: empieza a contar de cero con el stream nuevo.
+  // After a new getUserMedia: start counting from zero with the new stream.
   restarted(): void {
     this.ended = false
     this.lastTime = null
@@ -39,9 +39,10 @@ export class CaptureWatchdog {
 
 export type TrackState = { kind: string; readyState: string; muted: boolean }
 
-// La captura solo está viva con una pista de vídeo y otra de audio, ninguna terminada ni
-// silenciada. iOS silencia (mute) las pistas durante una llamada, Siri o la app Cámara, sin
-// terminarlas; y un monitor que envía imagen sin sonido también falla en silencio.
+// The capture is only alive with a video track and an audio track, neither ended nor muted.
+// iOS mutes the tracks during a call, Siri or the Camera app, without ending them; and a monitor
+// that sends picture without sound also fails silently.
+
 export function tracksAlive(tracks: readonly TrackState[]): boolean {
   const usable = (kind: string) => tracks.some((t) => t.kind === kind)
   return usable('video') && usable('audio') && tracks.every((t) => t.readyState === 'live' && !t.muted)

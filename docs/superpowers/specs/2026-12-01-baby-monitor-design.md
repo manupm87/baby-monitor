@@ -1,129 +1,129 @@
-# Baby monitor: diseño
+# Baby monitor: design
 
-Fecha: 2026-12-01. Aprobado por Manu en conversación.
+Date: 2026-12-01. Approved by Manu in conversation.
 
-## Para qué
+## Purpose
 
-Vigilar el sueño del bebé con los móviles que ya hay en casa. Un iPhone se
-deja en la cuna grabando con cámara y micro desde una página web; el resto de
-dispositivos de casa abren la misma web para verlo y oírlo.
+Watch over the baby's sleep with the phones already at home. One iPhone is
+left by the crib recording with camera and mic from a web page; the rest of
+the devices at home open the same web page to see and hear it.
 
-## Objetivos
+## Goals
 
-- Abrir la web y ver al niño, sin instalar nada.
-- El vídeo y el audio viajan solo por la wifi de casa, de dispositivo a
-  dispositivo.
-- Sin servidor propio: la web es estática.
-- Aguantar toda la noche sin que nadie toque el móvil cámara.
-- Que un corte de señal nunca se confunda con "el bebé duerme".
+- Open the web page and see the child, without installing anything.
+- Video and audio travel only over the home Wi-Fi, from device to
+  device.
+- No server of our own: the website is static.
+- Last the whole night without anyone touching the camera phone.
+- A signal loss must never be mistaken for "the baby is asleep".
 
-## Fuera de la primera versión
+## Out of the first version
 
-Grabar, detectar llanto con notificaciones, hablarle al bebé desde el otro
-móvil, visión nocturna.
+Recording, cry detection with notifications, talking to the baby from the other
+phone, night vision.
 
-## Lo que haría que fuera un fracaso
+## What would make it a failure
 
-- Que el stream salga de la red local.
-- Que la cámara se corte en silencio y los padres no se enteren.
+- The stream leaving the local network.
+- The camera cutting out silently without the parents noticing.
 
-## Restricciones
+## Constraints
 
-- Todos los dispositivos son iPhone al principio (Safari). Debe funcionar
-  también en navegadores de escritorio.
-- El PC de desarrollo es Windows: sin Mac, no hay app nativa de iOS.
-- Cámara y micro solo funcionan en páginas HTTPS.
-- Una página web no puede abrir puertos ni descubrir dispositivos en la red
-  local (comprobado en diciembre de 2026: Direct Sockets solo en ChromeOS,
-  Local Peer-to-Peer es borrador).
-- iOS corta la cámara si la página pasa a segundo plano o el móvil se
-  bloquea: el iPhone cámara debe estar con la pantalla encendida, la web en
-  primer plano y enchufado.
-- En iPhone el audio con el móvil bloqueado solo es fiable en Safari, no como
-  app instalada en la pantalla de inicio.
-- Redes de invitados o wifi con aislamiento de clientes no funcionan, sin
-  alternativa posible.
+- All devices are iPhones at first (Safari). It must also work in desktop
+  browsers.
+- The development PC runs Windows: without a Mac, there is no native iOS app.
+- Camera and mic only work on HTTPS pages.
+- A web page can't open ports or discover devices on the local network
+  (checked in December 2026: Direct Sockets only on ChromeOS, Local
+  Peer-to-Peer is a draft).
+- iOS cuts off the camera if the page goes to the background or the phone
+  locks: the camera iPhone must have its screen on, the web page in the
+  foreground, and be plugged in.
+- On iPhone, audio with the phone locked is only reliable in Safari, not as an
+  app installed on the Home Screen.
+- Guest networks or Wi-Fi with client isolation don't work, and there is no
+  possible alternative.
 
-## Enfoques considerados
+## Approaches considered
 
-1. **Web estática + saludo cifrado por relés públicos (elegido).** Los
-   dispositivos se encuentran a través de relés Nostr e intercambian unos
-   pocos KB cifrados con un código de casa. Vídeo y audio van directos por la
-   wifi. Hace falta internet en el momento de conectar, no después.
-2. **Emparejamiento manual por QR.** Ningún tercero, pero cada espectador
-   tendría que escanear un QR en cada sentido con los dos móviles delante.
-   Poco práctico con el móvil ya colocado en la cuna.
-3. **Mini programa en un PC de casa.** Funciona sin internet, pero deja de
-   ser web estática y exige el PC encendido.
-4. **App nativa en el móvil cámara.** Es lo que permitiría anunciarse en la
-   red local, pero con iPhones exige Mac y cuenta de desarrollador, y no
-   quita la limitación de la pantalla encendida.
+1. **Static website + encrypted handshake over public relays (chosen).** The
+   devices find each other through Nostr relays and exchange a few KB
+   encrypted with a house code. Video and audio go directly over the
+   Wi-Fi. Internet is needed at the moment of connecting, not afterwards.
+2. **Manual pairing by QR code.** No third parties, but each viewer would
+   have to scan a QR code in each direction with both phones at hand.
+   Impractical with the phone already placed by the crib.
+3. **Small program on a PC at home.** Works without internet, but it stops
+   being a static website and requires the PC to be on.
+4. **Native app on the camera phone.** It is what would allow advertising on
+   the local network, but with iPhones it requires a Mac and a developer
+   account, and it doesn't remove the screen-on limitation.
 
-Manu eligió la 1: quiere web estática y todos los móviles son iPhone.
+Manu chose 1: he wants a static website, and all the phones are iPhones.
 
-## Diseño
+## Design
 
-Una sola página con dos modos, "Cámara" y "Ver".
+A single page with two modes, "Camera" and "Viewer".
 
-**Código de casa.** El iPhone cámara lo genera la primera vez (aleatorio,
-largo) y lo muestra como QR con un enlace a la web. El código viaja en el
-fragmento de la URL (`#`), que no se envía al servidor. Los demás lo escanean
-una vez y queda guardado en el dispositivo. Después basta con abrir la web.
+**House code.** The camera iPhone generates it the first time (random,
+long) and shows it as a QR code with a link to the web page. The code travels in the
+URL fragment (`#`), which is not sent to the server. The others scan it
+once and it stays stored on the device. After that, just open the web page.
 
-**Modo Cámara.**
-- Cámara trasera y micro.
-- Impide el bloqueo automático (Wake Lock) y lo vuelve a pedir si la página
-  recupera el primer plano.
-- A los pocos segundos pasa a pantalla negra atenuada; un toque la despierta.
-- Vigila la captura: si una pista termina o deja de dar imagen, la reinicia.
-- Muestra cuántos dispositivos están viendo.
+**Camera mode.**
+- Back camera and mic.
+- Prevents auto-lock (Wake Lock) and requests it again if the page
+  returns to the foreground.
+- After a few seconds it switches to a dimmed black screen; a tap wakes it.
+- Watches the capture: if a track ends or stops producing frames, it restarts it.
+- Shows how many devices are watching.
 
-**Modo Ver.**
-- Un toque para empezar (iOS lo exige para reproducir audio).
-- Vídeo y sonido. El audio sale por un elemento de audio para que siga con el
-  móvil bloqueado.
-- Indicador de nivel de ruido.
-- Control de brillo por software para habitación oscura.
-- Aviso de desconexión: si se pierde la señal, suena una alarma y se muestra
-  en pantalla.
+**Viewer mode.**
+- One tap to start (iOS requires it to play audio).
+- Video and sound. The audio plays through an audio element so it keeps going with the
+  phone locked.
+- Noise level indicator.
+- Software brightness control for a dark room.
+- Disconnection warning: if the signal is lost, an alarm sounds and it is shown
+  on screen.
 
-**Red.**
-- Emparejamiento con Trystero sobre relés Nostr; el código de casa es a la vez
-  la sala y la contraseña que cifra el saludo.
-- `iceServers: []`: sin STUN ni TURN, así que solo existen rutas dentro de la
-  red local.
-  Corrección (revisión final): eso solo quita STUN y TURN; los candidatos
-  `host` pueden llevar direcciones públicas (IPv6 global), así que la web
-  además filtra los candidatos a direcciones privadas en los dos sentidos y
-  cierra una conexión cuya ruta visible no es local.
-- El modo Cámara envía; los modos Ver solo reciben.
+**Network.**
+- Pairing with Trystero over Nostr relays; the house code is both
+  the room and the password that encrypts the handshake.
+- `iceServers: []`: no STUN or TURN, so only routes within the local
+  network exist.
+  Correction (final review): that only removes STUN and TURN; `host`
+  candidates can carry public addresses (global IPv6), so the web page
+  also filters candidates to private addresses in both directions and
+  closes a connection whose visible route is not local.
+- Camera mode sends; Viewer modes only receive.
 
-## Decisiones de Claude (no de Manu)
+## Claude's decisions (not Manu's)
 
-- Vite + TypeScript sin framework; Trystero empaquetado en el bundle para no
-  depender de CDNs.
-- Publicación en GitHub Pages en la cuenta de Manu, con confirmación suya
-  antes de publicar.
-- La interfaz en español.
-- Orden de construcción: primero una prueba mínima de conexión entre dos
-  iPhones, porque hay un punto sin confirmar del que depende todo lo demás.
+- Vite + TypeScript with no framework; Trystero packed into the bundle so as not to
+  depend on CDNs.
+- Publishing on GitHub Pages under Manu's account, with his confirmation
+  before publishing.
+- The interface in Spanish.
+- Build order: first a minimal connection test between two
+  iPhones, because there is an unconfirmed point that everything else depends on.
 
-## Riesgos, de más a menos probable
+## Risks, from most to least likely
 
-1. El iPhone cámara se bloquea, pasa a segundo plano o alguien baja el Centro
-   de Control, y la captura muere. Mitigación: Wake Lock, vigilancia de la
-   captura y aviso de desconexión en los espectadores.
-2. El audio del espectador se corta en iPhone tras una llamada o en app
-   instalada. Mitigación: usar Safari; reconexión automática.
-3. Un iPhone espectador, que no da permiso de cámara, no consigue conectar
-   sin STUN. La teoría dice que conecta; sin fuente actual que lo confirme.
-   Se comprueba en la prueba mínima. Plan B: pedir permiso de micro al
-   espectador solo para que exponga su IP local, sin enviar nada.
-4. Los relés públicos no responden cuando un dispositivo reconecta de
-   madrugada. Mitigación: varios relés a la vez.
-5. Calor y batería del móvil cámara toda la noche.
-6. Imagen pobre a oscuras: hace falta una luz tenue en la habitación.
+1. The camera iPhone locks, goes to the background or someone pulls down Control
+   Center, and the capture dies. Mitigation: Wake Lock, capture
+   watchdog and a disconnection warning on the viewers.
+2. The viewer's audio cuts out on iPhone after a call or in an installed
+   app. Mitigation: use Safari; automatic reconnection.
+3. A viewer iPhone, which doesn't grant camera permission, fails to connect
+   without STUN. Theory says it connects; there is no current source confirming it.
+   It is checked in the minimal test. Plan B: ask the viewer for mic permission
+   only so that it exposes its local IP, without sending anything.
+4. The public relays don't respond when a device reconnects in the
+   middle of the night. Mitigation: several relays at once.
+5. Heat and battery of the camera phone all night.
+6. Poor image in the dark: a dim light in the room is needed.
 
-## Aviso
+## Disclaimer
 
-Es una ayuda casera, no un dispositivo de seguridad certificado.
+It is a home-made aid, not a certified safety device.

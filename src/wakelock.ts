@@ -1,16 +1,16 @@
-// Mantiene la pantalla encendida con Screen Wake Lock. El navegador suelta el bloqueo
-// cuando la página pasa a segundo plano, así que hay que pedirlo otra vez al volver.
-// Lo usan la cámara y el espectador.
+// Keeps the screen on with Screen Wake Lock. The browser releases the lock when the page goes
+// to the background, so it has to be requested again on return.
+// Used by the camera and the viewer.
 
-// addEventListener('release') existe en WakeLockSentinel: avisa cuando el navegador lo suelta.
+// addEventListener('release') exists on WakeLockSentinel: it fires when the browser releases it.
 type Sentinel = { release(): Promise<void>; addEventListener?(type: 'release', listener: () => void): void }
 export type WakeDeps = { request: (() => Promise<Sentinel>) | null; isVisible: () => boolean }
 
 export class WakeKeeper {
   private sentinel: Sentinel | null = null
   private wanted = false
-  // Sube cada vez que cambia `sentinel`. Un intento que falla solo suelta el bloqueo si sigue siendo el
-  // que había cuando empezó: si mientras tanto otro acquire() consiguió uno, ese se queda.
+  // Goes up every time `sentinel` changes. A failed attempt only drops the lock if it is still the one
+  // there was when it started: if another acquire() got one in the meantime, that one stays.
   private generation = 0
 
   constructor(private readonly deps: WakeDeps) {}
@@ -19,12 +19,12 @@ export class WakeKeeper {
     return this.deps.request !== null
   }
 
-  // Si ahora mismo tenemos el bloqueo (el navegador no lo ha soltado).
+  // Whether we hold the lock right now (the browser hasn't released it).
   get held(): boolean {
     return this.sentinel !== null
   }
 
-  // false si no hay soporte o el navegador lo niega; nunca lanza.
+  // false if unsupported or the browser refuses it; never throws.
   async acquire(): Promise<boolean> {
     const request = this.deps.request
     if (!request) return false
@@ -34,8 +34,8 @@ export class WakeKeeper {
     try {
       fresh = await request()
     } catch {
-      // Sin bloqueo: el anterior, si lo había, ya no cuenta (al volver a primer plano el
-      // navegador lo soltó). Salvo que otro intento haya conseguido uno nuevo mientras tanto.
+      // No lock: the previous one, if any, no longer counts (on returning to the foreground the
+      // browser released it). Unless another attempt got a new one in the meantime.
       if (this.generation !== startedAt) return false
       const previous = this.sentinel
       this.setSentinel(null)
@@ -43,7 +43,7 @@ export class WakeKeeper {
       return false
     }
     if (!this.wanted) {
-      // release() llegó mientras esperábamos: no nos quedamos con este bloqueo.
+      // release() came while we were waiting: we don't keep this lock.
       await quietRelease(fresh)
       return false
     }
@@ -77,6 +77,7 @@ async function quietRelease(sentinel: Sentinel): Promise<void> {
   try {
     await sentinel.release()
   } catch {
-    /* ya estaba suelto */
+    /* already released */
+
   }
 }

@@ -1,12 +1,13 @@
-// Una RTCPeerConnection que solo usa la red local. Trystero la crea (`rtcPolyfill`) y la maneja como
-// una normal; esta clase se pone en medio de lo que entra y lo que sale:
-// - sin servidores ICE (ni STUN ni TURN), los pida quien los pida;
-// - fuera solo salen candidatos `host` con dirección privada: el SDP local se lee filtrado y los
-//   eventos `icecandidate` de otros candidatos no llegan a nadie (el de fin, `candidate: null`, sí);
-// - dentro solo entran esos mismos: addIceCandidate ignora los demás y setRemoteDescription filtra;
-// - ya conectada, si el par elegido enseña al otro lado una dirección que no es local (ni privada,
-//   ni ".local", ni de la misma /64 que la local), se cierra. La dirección local sola nunca cierra.
-// Es una fábrica para poder probarla con una clase base falsa.
+// An RTCPeerConnection that only uses the local network. Trystero creates it (`rtcPolyfill`) and handles
+// it like a normal one; this class sits in the middle of what comes in and what goes out:
+// - no ICE servers (neither STUN nor TURN), whoever asks for them;
+// - only `host` candidates with a private address go out: the local SDP reads filtered and
+//   `icecandidate` events for other candidates reach no one (the end one, `candidate: null`, does);
+// - only those same ones come in: addIceCandidate ignores the rest and setRemoteDescription filters;
+// - once connected, if the selected pair shows an address on the other side that isn't local (not
+//   private, not ".local", not in the same /64 as the local one), it closes. The local address alone
+//   never closes it.
+// It is a factory so it can be tested with a fake base class.
 
 import { describePair } from './diag'
 import { filterSdp, isLanCandidate, remoteVerdict } from './lan'
@@ -15,7 +16,7 @@ type IceEvent = Event & { candidate?: { candidate?: string } | null }
 type Listener = EventListenerOrEventListenerObject
 type IceHandler = ((this: RTCPeerConnection, ev: RTCPeerConnectionIceEvent) => unknown) | null
 
-// El fin de candidatos (null, o un candidato vacío) no lleva dirección: pasa.
+// The end of candidates (null, or an empty candidate) carries no address: it passes.
 const allowed = (e: Event): boolean => {
   const c = (e as IceEvent).candidate
   return !c || !c.candidate || isLanCandidate(c.candidate)
@@ -28,13 +29,13 @@ function filtered(desc: RTCSessionDescription | null): RTCSessionDescription | n
   return { type, sdp, toJSON: () => ({ type, sdp }) } as RTCSessionDescription
 }
 
-// El accesor `name` tal como lo define el navegador (en el prototipo o más arriba).
+// The `name` accessor as the browser defines it (on the prototype or further up).
 function accessor(proto: object, name: string): PropertyDescriptor {
   for (let p: object | null = proto; p; p = Object.getPrototypeOf(p)) {
     const d = Object.getOwnPropertyDescriptor(p, name)
     if (d) return d
   }
-  throw new TypeError(`RTCPeerConnection sin ${name}`)
+  throw new TypeError(`RTCPeerConnection without ${name}`)
 }
 
 export function lanPeerConnection(Base: typeof RTCPeerConnection): typeof RTCPeerConnection {
@@ -59,9 +60,9 @@ export function lanPeerConnection(Base: typeof RTCPeerConnection): typeof RTCPee
       super.addEventListener('iceconnectionstatechange', check)
     }
 
-    // Ya conectada: si la dirección del otro lado se ve y no es local, se cierra. Lo que el navegador
-    // oculta no se juzga, y la dirección local sola no cuenta (puede ser la IPv6 global propia,
-    // emparejada con un ".local" de la misma casa).
+    // Once connected: if the other side's address is visible and not local, it closes. What the browser
+    // hides isn't judged, and the local address alone doesn't count (it may be our own global IPv6,
+    // paired with a ".local" in the same home).
     async #checkRoute(): Promise<void> {
       const connected =
         this.connectionState === 'connected' || this.iceConnectionState === 'connected' || this.iceConnectionState === 'completed'
@@ -70,9 +71,10 @@ export function lanPeerConnection(Base: typeof RTCPeerConnection): typeof RTCPee
       try {
         const pair = await describePair(this)
         if (pair && remoteVerdict(pair.localAddress, pair.remoteAddress) === 'outside' && this.connectionState !== 'closed') {
-          console.warn('Conexión cerrada: la ruta no es solo de la red local', pair)
+          console.warn('Connection closed: the route is not local network only', pair)
           this.close()
-          // close() no avisa con eventos: así quien la usa (Trystero) ve que está cerrada.
+          // close() fires no events: this way its user (Trystero) sees it is closed.
+
           this.dispatchEvent(new Event('connectionstatechange'))
         }
       } finally {

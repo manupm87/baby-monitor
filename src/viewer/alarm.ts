@@ -1,26 +1,26 @@
-// Alarma de "sin señal": un timbre amable de dos notas (660 Hz y luego 880 Hz) cada 4 s, en bucle hasta
-// stop(). El primero suena al momento.
-// Todo va con el reloj del AudioContext, no con temporizadores (Safari los frena con la pantalla bloqueada):
-// un solo oscilador senoidal, que suena justo mientras la alarma está puesta, pasa por una ganancia que
-// abre y cierra una envolvente en bucle; otro búfer en bucle, arrancado en el mismo instante, le sube el
-// tono para la segunda nota por su `frequency`. Así ganancia y tono siguen a la par. El oscilador ya va
-// a NOTE1_HZ por sí mismo: si un navegador no aplicara ese segundo búfer, la alarma sonaría igual, con
-// las dos notas en el mismo tono (nunca en silencio).
+// "No signal" alarm: a gentle two-note chime (660 Hz then 880 Hz) every 4 s, looping until stop(). The
+// first one sounds immediately.
+// Everything runs on the AudioContext clock, not on timers (Safari throttles them with the screen locked):
+// a single sine oscillator, sounding exactly while the alarm is on, goes through a gain that a looping
+// envelope opens and closes; another looping buffer, started at the same instant, raises its pitch for
+// the second note through its `frequency`. That way gain and pitch stay in step. The oscillator is already
+// at NOTE1_HZ on its own: if a browser didn't apply that second buffer, the alarm would still sound, with
+// both notes at the same pitch (never silent).
 
 export const CYCLE_S = 4
 export const NOTE1_HZ = 660
 export const NOTE1_S = 0.18
-export const GAP_S = 0.06 // silencio entre las dos notas
+export const GAP_S = 0.06 // silence between the two notes
 export const NOTE2_HZ = 880
 export const NOTE2_S = 0.3
 export const PEAK_GAIN = 0.35
-export const ATTACK_S = 0.02 // subida suave al principio de cada nota; luego baja suave hasta 0
+export const ATTACK_S = 0.02 // gentle rise at the start of each note; then a gentle fall to 0
 
 export type Alarm = { start(): void; stop(): void; readonly sounding: boolean }
 
 const samples = (seconds: number, rate: number) => Math.round(seconds * rate)
 
-// Las dos notas dentro de un ciclo: [primera muestra, muestra siguiente a la última].
+// The two notes within a cycle: [first sample, sample after the last].
 function notes(rate: number): [number, number][] {
   const end1 = samples(NOTE1_S, rate)
   const start2 = samples(NOTE1_S + GAP_S, rate)
@@ -30,23 +30,23 @@ function notes(rate: number): [number, number][] {
   ]
 }
 
-// Un ciclo de la ganancia: cada nota sube de 0 a PEAK_GAIN en ATTACK_S y baja hasta 0 en lo que le queda
-// (en curva, sin borde); fuera de las notas, 0.
+// One cycle of the gain: each note rises from 0 to PEAK_GAIN in ATTACK_S and falls to 0 over the rest
+// (curved, no edge); outside the notes, 0.
 export function gateSamples(rate: number): Float32Array {
   const data = new Float32Array(samples(CYCLE_S, rate))
   const attack = Math.max(1, samples(ATTACK_S, rate))
   for (const [start, end] of notes(rate)) {
-    const last = end - 1 - start // la última muestra de la nota vale 0
+    const last = end - 1 - start // the note's last sample is 0
     for (let i = 0; i <= last; i++) {
-      const fall = Math.max(0, (i - attack) / (last - attack)) // de 0 a 1 tras la subida
+      const fall = Math.max(0, (i - attack) / (last - attack)) // from 0 to 1 after the rise
       data[start + i] = i < attack ? (PEAK_GAIN * i) / attack : PEAK_GAIN * (1 - fall) ** 2
     }
   }
   return data
 }
 
-// Un ciclo del tono, en Hz: NOTE1_HZ hasta el final de la primera nota y NOTE2_HZ desde ahí (el cambio cae
-// en el silencio entre notas, y la vuelta a NOTE1_HZ, en el del final del ciclo).
+// One cycle of the pitch, in Hz: NOTE1_HZ until the end of the first note and NOTE2_HZ from there (the
+// change falls in the silence between notes, and the return to NOTE1_HZ in the one at the end of the cycle).
 export function pitchSamples(rate: number): Float32Array {
   const data = new Float32Array(samples(CYCLE_S, rate)).fill(NOTE2_HZ)
   data.fill(NOTE1_HZ, 0, notes(rate)[0][1])
@@ -73,19 +73,19 @@ export function createAlarm(ctx: AudioContext): Alarm {
   return {
     start() {
       if (nodes) return
-      // Sin toque reciente el contexto puede estar suspendido; se intenta, y si no se puede, el aviso
-      // en pantalla sigue (lo pone quien llama, no depende de esto).
-      if (ctx.state !== 'running') ctx.resume().catch((err: unknown) => console.warn('No se pudo reanudar el audio', err))
-      // El búfer del tono lleva lo que hay que sumar a NOTE1_HZ en cada momento (0 o la diferencia).
+      // Without a recent tap the context may be suspended; it is tried, and if it can't be, the on-screen
+      // alert stays (the caller sets it; it doesn't depend on this).
+      if (ctx.state !== 'running') ctx.resume().catch((err: unknown) => console.warn('Could not resume audio', err))
+      // The pitch buffer holds what to add to NOTE1_HZ at each moment (0 or the difference).
       buffers ??= {
         gate: buffer(ctx, gateSamples(ctx.sampleRate)),
         pitch: buffer(ctx, pitchSamples(ctx.sampleRate).map((hz) => hz - NOTE1_HZ)),
       }
       const osc = ctx.createOscillator()
       osc.type = 'sine'
-      osc.frequency.value = NOTE1_HZ // el búfer del tono se suma a este valor
+      osc.frequency.value = NOTE1_HZ // the pitch buffer is added to this value
       const gain = ctx.createGain()
-      gain.gain.value = 0 // la envolvente se suma a este valor
+      gain.gain.value = 0 // the envelope is added to this value
       const gate = loop(buffers.gate)
       const pitch = loop(buffers.pitch)
       osc.connect(gain)
@@ -106,7 +106,7 @@ export function createAlarm(ctx: AudioContext): Alarm {
         try {
           source.stop()
         } catch {
-          // ya parado
+          // already stopped
         }
         source.disconnect()
       }

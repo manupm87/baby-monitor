@@ -1,5 +1,5 @@
-/* "Lamparilla": noche cálida con una luz ámbar. Un solo tema oscuro, a propósito.
-   Fichas (tokens) en tokens.css; aquí la base, las piezas comunes y cada pantalla. */
+/* "Lamparilla": a warm night with an amber light. A single dark theme, on purpose.
+   Tokens in tokens.css; here the base, the shared pieces and each screen. */
 
 @import './tokens.css';
 
@@ -11,7 +11,7 @@
   box-sizing: border-box;
 }
 
-/* `hidden` manda siempre, aunque la clase ponga otro `display`. */
+/* `hidden` always wins, even if the class sets another `display`. */
 [hidden] {
   display: none !important;
 }
@@ -22,8 +22,8 @@ html {
   text-size-adjust: 100%;
 }
 
-/* Una aplicación, no una página: el documento no se desplaza (ni rebota, ni "tira para recargar"); lo que
-   se desplaza, si no cabe, es #app. */
+/* An app, not a page: the document doesn't scroll (nor bounce, nor "pull to refresh"); what scrolls, if it
+   doesn't fit, is #app. */
 html,
 body {
   height: 100%;
@@ -43,13 +43,13 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-  /* Ni seleccionar texto ni el menú de mantener pulsado en la interfaz (salvo lo que es para copiar). */
+  /* No text selection and no long-press menu in the interface (except what is meant to be copied). */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-/* Lo que sí se copia: campos, el enlace del QR, las líneas "Ruta:" y "Captura:", los avisos de error. */
+/* What can be copied: fields, the QR link, the "Route:" and "Capture:" lines, the error notices. */
 input,
 textarea,
 .diag,
@@ -60,14 +60,14 @@ textarea,
   -webkit-touch-callout: default;
 }
 
-/* Un doble toque no amplía (sin especificidad: lo que necesite otro valor lo pone con su clase). */
+/* A double tap doesn't zoom (no specificity: whatever needs another value sets it with its class). */
 :where(*) {
   touch-action: manipulation;
 }
 
-/* El contenedor que se desplaza, a toda la altura visible; su desplazamiento no pasa al documento. Las
-   capas fijas (atenuado, capa roja, hojas) van dentro pero cubren la pantalla: el desplazamiento no las
-   recorta. */
+/* The scrolling container, at the full visible height; its scrolling doesn't reach the document. The
+   fixed layers (dimmed screen, red overlay, sheets) are inside it but cover the screen: scrolling doesn't
+   clip them. */
 #app {
   height: 100vh;
   height: 100dvh;
@@ -113,7 +113,7 @@ svg.icon {
   stroke-linejoin: round;
 }
 
-/* Base de todo botón (sin especificidad): cada clase de componente cambia lo que necesita. */
+/* Base for every button (no specificity): each component class changes what it needs. */
 :where(button) {
   min-height: 52px;
   padding: 12px 18px;
@@ -132,7 +132,7 @@ svg.icon {
     color 0.25s var(--ease);
 }
 
-/* Se hunde al pulsarlo. Sin especificidad: una clase que mueva el botón con `transform` manda. */
+/* Sinks when pressed. No specificity: a class that moves the button with `transform` wins. */
 :where(button:active:not(:disabled)) {
   transform: scale(0.97);
 }
@@ -151,9 +151,9 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
-/* ——— Piezas comunes ——— */
+/* ——— Shared pieces ——— */
 
-/* Cada pantalla se monta en un `.screen`: entra subiendo y apareciendo; la que sale se quita al momento. */
+/* Each screen is mounted in a `.screen`: it enters rising and fading in; the one leaving is removed at once. */
 .screen {
   flex: 1;
   display: flex;
@@ -186,7 +186,7 @@ input[type='range'] {
   color: #fff;
 }
 
-/* Acción secundaria en texto, sin caja (el pie del inicio). */
+/* Secondary text action, without a box (the home footer). */
 .link {
   display: inline-flex;
   align-items: center;
@@ -212,7 +212,7 @@ input[type='range'] {
   color: var(--fg);
 }
 
-/* Estado en una píldora; sobre el vídeo lleva el negro al 55 %. */
+/* State in a pill; over the video it uses the 55 % black. */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -247,7 +247,7 @@ input[type='range'] {
   color: #fff;
 }
 
-/* Punto de estado que late; su color es el del texto o el de su variante. */
+/* Pulsing status dot; its colour is the text's or its variant's. */
 .dot {
   width: 8px;
   height: 8px;
@@ -267,14 +267,14 @@ input[type='range'] {
 
 .dot-warn {
   background: var(--warn);
-  animation: none; /* lo que no va bien no late: se queda quieto */
+  animation: none; /* what isn't going well doesn't pulse: it stays still */
 }
 
 .dot-alert {
   background: #ff4d4f;
 }
 
-/* Botón redondo de icono (volver) sobre el vídeo. */
+/* Round icon button (back) over the video. */
 .round {
   display: grid;
   place-items: center;
@@ -289,7 +289,7 @@ input[type='range'] {
   color: #fff;
 }
 
-/* Aviso como tarjeta: lo que hay que leer, sin que grite. */
+/* Notice as a card: something to read, without shouting. */
 .notice {
   display: flex;
   gap: 12px;
@@ -331,7 +331,7 @@ input[type='range'] {
   background: var(--alert);
 }
 
-/* Bandeja de controles bajo el vídeo. */
+/* Controls tray under the video. */
 .tray {
   display: grid;
   gap: 14px;
@@ -340,7 +340,7 @@ input[type='range'] {
   background: var(--surface);
 }
 
-/* Interruptor en píldora (modo noche): el botón del interruptor gira con muelle al encenderse. */
+/* Pill switch (night mode): the switch knob turns with a spring when switched on. */
 .switch {
   display: inline-flex;
   align-items: center;
@@ -384,8 +384,8 @@ input[type='range'] {
   background: color-mix(in srgb, var(--accent-fg) 16%, transparent);
 }
 
-/* Tarjeta del vídeo: toma la proporción del vídeo que llega (`--ar`, "ancho / alto") y nunca lo recorta.
-   No lleva `overflow: hidden`, para que el halo salga por fuera; las esquinas las redondea el vídeo. */
+/* Video card: takes the aspect ratio of the incoming video (`--ar`, "width / height") and never crops it.
+   No `overflow: hidden`, so the halo can spill outside; the video rounds the corners. */
 .feed {
   --ar: 3 / 4;
   --lvl: 0;
@@ -408,12 +408,12 @@ input[type='range'] {
   background: #0c0d11;
 }
 
-/* La cámara parada sin haber tenido imagen: una tarjeta baja, que no empuja el aviso fuera de la pantalla. */
+/* The camera stopped without ever having had a picture: a short card, which doesn't push the notice off screen. */
 .feed.feed-short {
   --ar: 16 / 9;
 }
 
-/* Halo ámbar: la sombra ya está difuminada; con el sonido solo cambia la opacidad. */
+/* Amber halo: the shadow is already blurred; with the sound only the opacity changes. */
 .feed::before {
   content: '';
   position: absolute;
@@ -426,7 +426,7 @@ input[type='range'] {
   pointer-events: none;
 }
 
-/* ——— Hoja que sube desde abajo (src/ui/sheet.ts) ——— */
+/* ——— Sheet that slides up from the bottom (src/ui/sheet.ts) ——— */
 
 .sheet-layer {
   position: fixed;
@@ -442,7 +442,7 @@ input[type='range'] {
   position: absolute;
   inset: 0;
   background: rgb(8 6 12 / 0.66);
-  touch-action: none; /* el fondo no desplaza nada: un toque lo cierra y ya */
+  touch-action: none; /* the backdrop doesn't scroll anything: a tap closes it, and that's it */
   animation: fade-in 0.3s var(--ease) backwards;
 }
 
@@ -462,17 +462,17 @@ input[type='range'] {
   box-shadow: 0 -18px 48px -20px rgb(0 0 0 / 0.7);
   overscroll-behavior: contain;
   animation: sheet-in 0.6s var(--spring) backwards;
-  /* Al soltar un arrastre corto, vuelve a su sitio. */
+  /* After letting go of a short drag, it goes back into place. */
   transition: transform 0.3s var(--spring);
 }
 
-/* Arrastrándola, sigue al dedo sin retraso. */
+/* While dragged, it follows the finger without delay. */
 .sheet.dragging {
   transition: none;
 }
 
-/* Saliendo (sheet.ts pone `hidden` al acabar): el fondo se desvanece y la hoja baja, desde donde esté si
-   se arrastró. Los toques ya pasan a lo de debajo. */
+/* Leaving (sheet.ts sets `hidden` when done): the backdrop fades out and the sheet slides down, from wherever
+   it is if it was dragged. Taps already go through to what is underneath. */
 .sheet-layer.closing {
   pointer-events: none;
 }
@@ -518,7 +518,7 @@ input[type='range'] {
   width: 100%;
 }
 
-/* Dos acciones del mismo peso, lado a lado (ahorra altura en la hoja del QR). */
+/* Two actions of equal weight, side by side (saves height in the QR sheet). */
 .sheet-actions-row {
   grid-template-columns: 1fr 1fr;
 }
@@ -527,7 +527,7 @@ input[type='range'] {
   font-size: var(--text-sm);
 }
 
-/* El enlace, para copiarlo a mano cuando el navegador no deja copiar. */
+/* The link, to copy it by hand when the browser doesn't allow copying. */
 .qr-link {
   box-sizing: border-box;
   width: 100%;
@@ -546,7 +546,7 @@ input[type='range'] {
   color: var(--accent-fg);
 }
 
-/* Vincular pegando el enlace (hoja de "Espectador" sin vincular). */
+/* Pair by pasting the link ("Viewer" sheet when unpaired). */
 .link-form {
   display: grid;
   gap: 8px;
@@ -561,7 +561,7 @@ input[type='range'] {
   font-weight: var(--weight-strong);
 }
 
-/* 16 px como mínimo: con menos, iOS amplía la página al enfocarlo. */
+/* 16 px at least: with less, iOS zooms the page when it is focused. */
 .link-input {
   width: 100%;
   min-height: 48px;
@@ -583,20 +583,20 @@ input[type='range'] {
   font-size: var(--text-sm);
 }
 
-/* El QR sobre una tarjeta blanca grande: el lector necesita contraste. */
+/* The QR on a large white card: the reader needs contrast. */
 .qr-card {
   display: block;
   width: min(70vw, 260px);
   height: auto;
   aspect-ratio: 1;
   margin-block: 6px;
-  padding: 4px; /* el dibujo ya lleva su margen blanco */
+  padding: 4px; /* the drawing already has its white margin */
   border-radius: var(--r-tray);
   background: #fff;
   image-rendering: pixelated;
 }
 
-/* ——— Inicio ——— */
+/* ——— Home ——— */
 
 .setup {
   justify-content: center;
@@ -606,13 +606,13 @@ input[type='range'] {
   padding-block: 12px;
 }
 
-/* Si el inicio no cabe y se desplaza, lo que se trae a la vista (con el foco o al desplazar hasta ello)
-   queda entero y con aire, no a ras del borde. */
+/* If the home screen doesn't fit and scrolls, whatever is brought into view (by focus or by scrolling to it)
+   stays whole and with some room, not flush against the edge. */
 .setup > * {
   scroll-margin-block: 12px;
 }
 
-/* Marca, tarjetas y pie entran escalonados. */
+/* Brand, cards and footer enter staggered. */
 .setup > * {
   animation: rise 0.6s var(--spring) both;
   animation-delay: calc(var(--i, 0) * 70ms + 80ms);
@@ -633,9 +633,9 @@ input[type='range'] {
   color: var(--muted);
 }
 
-/* La media luna ámbar con su resplandor, la misma figura que el favicon: el disco se recorta con una
-   máscara (no se tapa con otro disco del color del fondo, que sobre el resplandor parecía un eclipse) y
-   el resplandor sigue la forma de la luna. */
+/* The amber crescent moon with its glow, the same shape as the favicon: the disc is cut out with a mask
+   (not covered with another disc in the background colour, which looked like an eclipse over the glow) and
+   the glow follows the moon's shape. */
 .mark {
   position: relative;
   width: 54px;
@@ -713,7 +713,7 @@ input[type='range'] {
   background: color-mix(in srgb, var(--accent-fg) 14%, transparent);
 }
 
-/* Móvil estrecho: algo menos de aire para que la descripción quepa en menos líneas. */
+/* Narrow phone: a little less room so that the description fits in fewer lines. */
 @media (max-width: 360px) {
   .mode {
     gap: 12px;
@@ -727,7 +727,7 @@ input[type='range'] {
   }
 }
 
-/* Los tres pasos sin vincular: un pie de las tarjetas, en texto tenue, sin caja. */
+/* The three steps when unpaired: a footer to the cards, in faint text, without a box. */
 .steps {
   display: grid;
   gap: 10px;
@@ -758,8 +758,8 @@ input[type='range'] {
   line-height: 1;
 }
 
-/* El pie, en filas centradas: con código, las acciones de este dispositivo; debajo, siempre, las de
-   información. Una fila que no cabe se parte, centrada, sin salirse. */
+/* The footer, in centred rows: with a code, this device's actions; below, always, the information ones.
+   A row that doesn't fit wraps, centred, without overflowing. */
 .setup-foot {
   display: grid;
   justify-items: center;
@@ -774,7 +774,7 @@ input[type='range'] {
   gap: 0 20px;
 }
 
-/* El aviso de que es un apoyo: la última línea, discreta. */
+/* The notice that this is an aid: the last line, discreet. */
 .setup-note {
   max-width: 34ch;
   align-self: center;
@@ -784,7 +784,7 @@ input[type='range'] {
   text-wrap: balance;
 }
 
-/* "¿Cómo funciona?": filas de icono y texto, alineadas a la izquierda dentro de la hoja. */
+/* "How it works": icon and text rows, left-aligned inside the sheet. */
 .help-list {
   display: grid;
   gap: 16px;
@@ -807,7 +807,7 @@ input[type='range'] {
   color: var(--accent);
 }
 
-/* Líneas de diagnóstico ("Ruta: …", "Captura: …", "Controles de cámara: …"). */
+/* Diagnostic lines ("Route: …", "Capture: …", "Camera controls: …"). */
 .diag {
   color: var(--muted);
   font-size: var(--text-xs);
@@ -818,13 +818,13 @@ input[type='range'] {
   font-weight: var(--weight-strong);
 }
 
-/* La línea del modo noche, igual en la cámara y en el espectador. */
+/* The night mode line, the same on the camera and on the viewer. */
 .night-label {
   color: var(--muted);
   font-size: var(--text-sm);
 }
 
-/* ——— Ver ——— */
+/* ——— Viewer ——— */
 
 .viewer {
   gap: 14px;
@@ -837,7 +837,7 @@ input[type='range'] {
   min-width: 0;
 }
 
-/* Encima del vídeo: volver, estado y red. La fila se parte en dos si no cabe (móvil estrecho). */
+/* Above the video: back, status and network. The row wraps in two if it doesn't fit (narrow phone). */
 .feed-top {
   position: absolute;
   top: 12px;
@@ -864,7 +864,7 @@ input[type='range'] {
   padding-block: 6px;
 }
 
-/* Píldora de red: un botón que enseña u oculta la línea "Ruta: …". */
+/* Network pill: a button that shows or hides the "Route: …" line. */
 .net {
   margin-left: auto;
   border: 0;
@@ -878,7 +878,7 @@ input[type='range'] {
   background: var(--alert);
 }
 
-/* Sin imagen todavía: anillos que respiran en el hueco del vídeo. */
+/* No picture yet: rings that breathe in the video's slot. */
 .feed-wait {
   position: absolute;
   inset: 0;
@@ -921,7 +921,7 @@ input[type='range'] {
   opacity: 0.7;
 }
 
-/* "Toca para ver": botón redondo con resplandor, en el hueco del vídeo o encima de él. */
+/* "Tap to view": round button with a glow, in the video's slot or on top of it. */
 .tap-box {
   position: absolute;
   inset: 56px 12px 12px;
@@ -965,7 +965,7 @@ input[type='range'] {
   height: 30px;
 }
 
-/* El resplandor ya está difuminado; solo cambia su opacidad. */
+/* The glow is already blurred; only its opacity changes. */
 .tap::before {
   content: '';
   position: absolute;
@@ -981,10 +981,10 @@ input[type='range'] {
   color: #fff;
   font-size: var(--text-sm);
   opacity: 0.85;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.9); /* se lee también sobre la imagen */
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.9); /* readable over the picture too */
 }
 
-/* Antes del primer toque: qué activa el toque y, debajo, más tenue, el aviso de que es un apoyo. */
+/* Before the first tap: what the tap turns on and, below, fainter, the notice that this is an aid. */
 .tap-notes {
   display: grid;
   justify-items: center;
@@ -1000,7 +1000,7 @@ input[type='range'] {
   opacity: 0.7;
 }
 
-/* Vídeo corto (apaisado en un móvil estrecho): el botón se encoge y el texto de ayuda se va. */
+/* Short video (landscape on a narrow phone): the button shrinks and the help text goes away. */
 @media (max-width: 420px) {
   .feed {
     container-type: size;
@@ -1023,13 +1023,13 @@ input[type='range'] {
   }
 }
 
-/* La imagen cambia con fundido al encender o apagar el modo noche. El filtro cambia al momento (es lo
-   que se aplica); lo que se anima es la opacidad del vídeo, que sale de casi negro. */
+/* The picture cross-fades when night mode is turned on or off. The filter changes at once (it is what is
+   applied); what is animated is the video's opacity, which comes up from almost black. */
 .feed > video.night-fade {
   animation: night-fade 0.6s var(--ease);
 }
 
-/* Bandeja: sonido, modo noche y brillo, y la ruta. */
+/* Tray: sound, night mode and brightness, and the route. */
 .sound {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1043,7 +1043,7 @@ input[type='range'] {
   font-weight: var(--weight-medium);
 }
 
-/* Historial del sonido: cada barra solo cambia de escala. */
+/* Sound history: each bar only changes its scale. */
 .bars {
   display: flex;
   align-items: center;
@@ -1096,9 +1096,9 @@ input[type='range'] {
   animation: fade-in 0.3s var(--ease) both;
 }
 
-/* Pantalla completa (src/viewer/screen.ts): la misma tarjeta del vídeo, fija sobre toda la pantalla en
-   negro. La imagen, tan grande como cabe y con su proporción (con bandas, nunca recortada); los controles,
-   dentro de las zonas seguras. Por debajo de la capa roja (z-index 25), que siempre gana. */
+/* Full screen (src/viewer/screen.ts): the same video card, fixed over the whole screen on black. The
+   picture as large as fits and with its aspect ratio (letterboxed, never cropped); the controls, inside the
+   safe areas. Below the red overlay (z-index 25), which always wins. */
 .feed-expand {
   position: absolute;
   right: 12px;
@@ -1110,7 +1110,7 @@ input[type='range'] {
   display: none;
 }
 
-/* La tarjeta fija no puede estar dentro de algo con `transform`: la entrada de la pantalla se quita. */
+/* The fixed card can't be inside something with `transform`: the screen's entrance is removed. */
 #app.full-view .screen,
 .screen.settled {
   animation: none;
@@ -1124,7 +1124,7 @@ input[type='range'] {
   position: fixed;
   inset: 0;
   z-index: 20;
-  container-type: normal; /* la contención de tamaño de los móviles estrechos la dejaría sin altura */
+  container-type: normal; /* the size containment of narrow phones would leave it with no height */
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
@@ -1157,7 +1157,7 @@ input[type='range'] {
     visibility 0s;
 }
 
-/* Sin un toque en 3 s, los controles se desvanecen (y luego no se pueden pulsar ni encontrar). */
+/* With no tap for 3 s, the controls fade out (and then can't be pressed or found). */
 .feed-full.controls-off .feed-top {
   opacity: 0;
   visibility: hidden;
@@ -1166,7 +1166,7 @@ input[type='range'] {
     visibility 0s linear 0.4s;
 }
 
-/* El sonido, como un resplandor ámbar al pie: ya difuminado (degradado), solo cambia su opacidad. */
+/* The sound, as an amber glow at the bottom: already blurred (gradient), only its opacity changes. */
 .feed-full .feed-glow {
   display: block;
   position: absolute;
@@ -1181,9 +1181,9 @@ input[type='range'] {
   pointer-events: none;
 }
 
-/* Sin señal. Abierta, la capa roja ocupa la pantalla (va al lado de la `.screen`): el fondo rojo se abre
-   desde el centro en 350 ms, pero el texto y el botón están ahí desde el primer fotograma y la capa
-   toma los toques desde el principio. */
+/* No signal. When open, the red overlay fills the screen (it sits next to the `.screen`): the red
+   background opens from the centre in 350 ms, but the text and the button are there from the first frame
+   and the overlay takes taps from the start. */
 #app.no-signal {
   background: color-mix(in srgb, var(--alert) 16%, var(--bg));
 }
@@ -1207,9 +1207,9 @@ input[type='range'] {
   text-align: center;
 }
 
-/* Centrada con márgenes automáticos (no con justify-content): si no cabe, se desplaza desde arriba y
-   nada queda cortado. El primer hijo es siempre el icono; el último visible varía, así que el de abajo
-   lo pone un hueco vacío al final. */
+/* Centred with automatic margins (not with justify-content): if it doesn't fit, it scrolls from the top and
+   nothing gets cut off. The first child is always the icon; the last visible one varies, so the bottom
+   margin is set by an empty spacer at the end. */
 .alarm-full > :first-child {
   margin-top: auto;
 }
@@ -1263,7 +1263,7 @@ input[type='range'] {
   height: 42px;
 }
 
-/* Ondas alrededor del icono. */
+/* Waves around the icon. */
 .alarm-full .alarm-icon::before,
 .alarm-full .alarm-icon::after {
   content: '';
@@ -1295,13 +1295,13 @@ input[type='range'] {
   box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.5);
 }
 
-/* Si la capa roja no cabe y se desplaza, un botón que se trae a la vista (con el foco o al desplazar hasta
-   él) queda entero y con aire debajo, no a ras del borde. */
+/* If the red overlay doesn't fit and scrolls, a button brought into view (by focus or by scrolling to it)
+   stays whole with some room below, not flush against the edge. */
 .alarm-full button {
   scroll-margin-block: 16px;
 }
 
-/* El botón "Toca para ver" dentro de la capa roja: el mismo, en blanco. */
+/* The "Tap to view" button inside the red overlay: the same, in white. */
 .alarm .tap-box {
   position: static;
   margin-top: 8px;
@@ -1334,8 +1334,8 @@ input[type='range'] {
   text-shadow: none;
 }
 
-/* Con la franja puesta, "Toca para ver" va justo debajo de la tarjeta, como una píldora: dentro, en un
-   vídeo corto, la franja lo taparía. */
+/* With the banner showing, "Tap to view" sits just below the card, as a pill: inside, on a short video,
+   the banner would cover it. */
 .viewer-stage > .tap-box {
   position: static;
   flex-direction: row;
@@ -1370,7 +1370,7 @@ input[type='range'] {
   opacity: 1;
 }
 
-/* Silenciada: una franja roja sobre el vídeo, que deja verlo. */
+/* Silenced: a red banner over the video, which still lets it be seen. */
 .alarm-banner {
   position: absolute;
   left: 10px;
@@ -1427,7 +1427,7 @@ input[type='range'] {
   height: 15px;
 }
 
-/* ——— Cámara ——— */
+/* ——— Camera ——— */
 
 .camera-stage {
   display: flex;
@@ -1436,7 +1436,7 @@ input[type='range'] {
   min-width: 0;
 }
 
-/* "Emitiendo": el punto rojo que late, como el de una cámara. */
+/* "Streaming": the pulsing red dot, like a camera's. */
 .pill-rec {
   color: #fff;
 }
@@ -1445,7 +1445,7 @@ input[type='range'] {
   gap: 12px;
 }
 
-/* Tres acciones de icono con rótulo corto; "Noche" se ve encendida cuando el modo noche está aplicado. */
+/* Three icon actions with a short label; "Night" looks switched on when night mode is applied. */
 .acts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1500,10 +1500,10 @@ input[type='range'] {
   text-wrap: balance;
 }
 
-/* "Detalles técnicos": plegado, para cuando algo falla. */
+/* "Technical details": collapsed, for when something goes wrong. */
 .tech {
   margin-top: -4px;
-  text-align: center; /* el rótulo, centrado como las líneas de encima; las líneas técnicas, a la izquierda */
+  text-align: center; /* the label, centred like the lines above; the technical lines, left-aligned */
 }
 
 .tech > summary {
@@ -1541,8 +1541,8 @@ input[type='range'] {
   overflow-wrap: anywhere;
 }
 
-/* Atenuado: negro, con el estado casi invisible (cambia de sitio); la vista previa sigue debajo. Entra con
-   un fundido de un segundo al aparecer y toma los toques desde el primer fotograma. */
+/* Dimmed: black, with the status almost invisible (it moves around); the preview carries on underneath.
+   It fades in over one second when it appears and takes taps from the first frame. */
 .dim {
   position: fixed;
   inset: 0;
@@ -1557,10 +1557,10 @@ input[type='range'] {
   color: #888;
   font-size: var(--text-sm);
   opacity: 0.15;
-  white-space: pre-line; /* el estado y, en otra línea, el diagnóstico de la captura */
+  white-space: pre-line; /* the status and, on another line, the capture diagnostics */
 }
 
-/* Con la pantalla atenuada no se mueve nada debajo: ni el punto que late ni ninguna transición. */
+/* With the screen dimmed nothing moves underneath: neither the pulsing dot nor any transition. */
 .screen.dimmed,
 .screen.dimmed *,
 .screen.dimmed *::before,
@@ -1569,7 +1569,7 @@ input[type='range'] {
   transition: none !important;
 }
 
-/* Pantalla ancha o móvil apaisado: el vídeo a la izquierda y la bandeja a la derecha. */
+/* Wide screen or landscape phone: the video on the left and the tray on the right. */
 @media (min-width: 820px), (orientation: landscape) and (max-height: 540px) {
   .viewer,
   .camera {
@@ -1583,7 +1583,7 @@ input[type='range'] {
   }
 }
 
-/* ——— Movimiento ——— */
+/* ——— Motion ——— */
 
 @keyframes screen-in {
   from {
@@ -1654,7 +1654,7 @@ input[type='range'] {
   }
 }
 
-/* Desde un círculo que ya cubre el texto hasta toda la pantalla. */
+/* From a circle that already covers the text to the whole screen. */
 @keyframes alarm-open {
   from {
     clip-path: circle(30% at 50% 50%);
@@ -1684,7 +1684,7 @@ input[type='range'] {
   }
 }
 
-/* Sin movimiento: todo cambia al momento. */
+/* No motion: everything changes at once. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

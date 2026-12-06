@@ -1,7 +1,7 @@
-// Lo que Trystero 0.27 usa sin comprobar y que Safari no trae hasta después de iOS 16.4:
-// Promise.withResolvers (Safari 17.4), AbortSignal.any (17.4) y Set.prototype.difference (17.0).
-// Versiones pequeñas, escritas a mano; solo se ponen si faltan. Se importa lo primero en main.ts.
-// (Lo demás que usa su código empaquetado o ya está en Safari 16.4 o lo comprueba antes de usarlo:
+// What Trystero 0.27 uses without checking and Safari only ships after iOS 16.4:
+// Promise.withResolvers (Safari 17.4), AbortSignal.any (17.4) and Set.prototype.difference (17.0).
+// Small hand-written versions; only installed if missing. Imported first thing in main.ts.
+// (Everything else its bundled code uses is either already in Safari 16.4 or checked before use:
 // Uint8Array toBase64/fromBase64/toHex.)
 
 const define = (owner: object, name: string, value: unknown) => {
@@ -27,7 +27,8 @@ function any(signals: Iterable<AbortSignal>): AbortSignal {
     controller.abort(aborted.reason)
     return controller.signal
   }
-  const stop = new AbortController() // suelta los listeners de las demás al abortar
+  const stop = new AbortController() // drops the listeners on the others when aborting
+
   for (const s of list)
     s.addEventListener(
       'abort',

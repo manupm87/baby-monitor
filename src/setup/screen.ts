@@ -6,18 +6,18 @@ import { icon, type IconName } from '../ui/icons'
 import { createQrSheet } from '../ui/qrsheet'
 import { createSheet, type Sheet } from '../ui/sheet'
 
-// localStorage puede lanzar (Safari privado, almacenamiento bloqueado): entonces el código
-// solo vive en memoria durante esta sesión.
+// localStorage can throw (Safari private mode, storage blocked): then the code only lives in memory for
+// this session.
 function persist(action: (store: CodeStore) => void): void {
   try {
     action(localStorage)
   } catch {
-    /* sin almacenamiento: seguimos con el código en memoria */
+    /* no storage: carry on with the code in memory */
   }
 }
 
-// Tarjeta grande de modo: un solo botón cuyo nombre accesible es solo el rótulo corto; la descripción
-// va aparte, como descripción accesible.
+// Large mode card: a single button whose accessible name is just the short label; the description goes
+// separately, as the accessible description.
 function modeCard(id: string, label: string, description: string, glyph: IconName, accent: boolean): HTMLButtonElement {
   const titleId = `${id}-title`
   const descId = `${id}-desc`
@@ -38,25 +38,25 @@ function modeCard(id: string, label: string, description: string, glyph: IconNam
   return card
 }
 
-// La hoja de "Espectador" en un dispositivo sin vincular: explica cómo vincularlo y deja pegar el enlace del QR
-// (por si se lo han enviado). Con un enlace válido llama a `link` con su código; si no, avisa y se queda.
+// The "Viewer" sheet on an unpaired device: explains how to pair it and lets the QR link be pasted (in case
+// it was sent over). With a valid link it calls `link` with its code; otherwise it warns and stays open.
 function createLinkSheet(link: (code: string) => void): Sheet {
   const field = h('input', { type: 'text', className: 'link-input', id: 'link-input', autocomplete: 'off', spellcheck: false })
   field.setAttribute('inputmode', 'url')
   field.setAttribute('autocapitalize', 'off')
   field.setAttribute('autocorrect', 'off')
-  const label = h('label', { className: 'link-label', htmlFor: field.id, textContent: T['vincular pegar'] })
-  const error = h('p', { className: 'link-error', textContent: T['vincular no vale'], hidden: true })
+  const label = h('label', { className: 'link-label', htmlFor: field.id, textContent: T['pair paste'] })
+  const error = h('p', { className: 'link-error', textContent: T['pair invalid'], hidden: true })
   error.id = 'link-error'
   error.setAttribute('role', 'alert')
   field.setAttribute('aria-describedby', error.id)
-  const submit = h('button', { type: 'submit', className: 'btn btn-accent', textContent: T['vincular botón'] })
-  const close = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
+  const submit = h('button', { type: 'submit', className: 'btn btn-accent', textContent: T['pair button'] })
+  const close = h('button', { type: 'button', className: 'btn', textContent: T['close'] })
   const form = h('form', { className: 'link-form', noValidate: true }, label, field, error, h('div', { className: 'sheet-actions' }, submit, close))
 
   const sheet = createSheet({
-    title: T['vincular título'],
-    content: [h('p', { className: 'sheet-text', textContent: T['inicio sin vincular'] }), form],
+    title: T['pair title'],
+    content: [h('p', { className: 'sheet-text', textContent: T['home unpaired'] }), form],
   })
   field.addEventListener('input', () => {
     error.hidden = true
@@ -76,7 +76,7 @@ function createLinkSheet(link: (code: string) => void): Sheet {
   close.onclick = () => sheet.close()
   return {
     el: sheet.el,
-    // Cada vez, limpia (al abrir y no al cerrar: mientras baja, se ve como estaba).
+    // Cleared every time (on opening, not on closing: while it slides down, it looks as it was).
     open() {
       if (!sheet.isOpen) {
         field.value = ''
@@ -92,22 +92,22 @@ function createLinkSheet(link: (code: string) => void): Sheet {
   }
 }
 
-// Los tres pasos para empezar, en un dispositivo sin vincular: un pie de las tarjetas, no otra tarjeta.
-// El número redondo es decoración (la lista ya va numerada para un lector de pantalla). `role="list"`
-// porque Safari quita la semántica de lista a una lista sin viñetas.
+// The three getting-started steps, on an unpaired device: a footer to the cards, not another card.
+// The round number is decoration (the list is already numbered for a screen reader). `role="list"`
+// because Safari drops list semantics from a list without bullets.
 function stepsList(): HTMLElement {
-  const items = (['paso 1', 'paso 2', 'paso 3'] as const).map((key, i) => {
+  const items = (['step 1', 'step 2', 'step 3'] as const).map((key, i) => {
     const n = h('span', { className: 'step-n', textContent: String(i + 1) })
     n.setAttribute('aria-hidden', 'true')
     return h('li', { className: 'step' }, n, h('span', { textContent: T[key] }))
   })
   const list = h('ol', { className: 'steps' }, ...items)
   list.setAttribute('role', 'list')
-  list.setAttribute('aria-label', T['pasos nombre'])
+  list.setAttribute('aria-label', T['steps name'])
   return list
 }
 
-// Hoja de información: filas de icono (decoración) y texto, una nota opcional al pie y "Cerrar".
+// Information sheet: rows of icon (decoration) and text, an optional note at the bottom and "Close".
 function createInfoSheet(title: string, rows: [IconName, keyof typeof T][], note?: string): Sheet {
   const list = h(
     'ul',
@@ -115,7 +115,7 @@ function createInfoSheet(title: string, rows: [IconName, keyof typeof T][], note
     ...rows.map(([glyph, key]) => h('li', { className: 'help-row' }, icon(glyph), h('p', { textContent: T[key] }))),
   )
   list.setAttribute('role', 'list')
-  const close = h('button', { type: 'button', className: 'btn', textContent: T['cerrar'] })
+  const close = h('button', { type: 'button', className: 'btn', textContent: T['close'] })
   const sheet = createSheet({
     title,
     content: [list, ...(note ? [h('p', { className: 'sheet-text sheet-note', textContent: note })] : []), h('div', { className: 'sheet-actions' }, close)],
@@ -124,35 +124,36 @@ function createInfoSheet(title: string, rows: [IconName, keyof typeof T][], note
   return sheet
 }
 
-// "¿Cómo funciona?": cada pieza con su icono y, al pie, el aviso de que es un apoyo.
+// "How it works": each part with its icon and, at the bottom, the notice that it is an aid.
 const createHelpSheet = (): Sheet =>
   createInfoSheet(
-    T['ayuda título'],
+    T['help title'],
     [
-      ['camera', 'ayuda cámara'],
-      ['eye', 'ayuda ver'],
-      ['no-signal', 'ayuda alarma'],
-      ['shield', 'ayuda red'],
+      ['camera', 'help camera'],
+      ['eye', 'help viewer'],
+      ['no-signal', 'help alarm'],
+      ['shield', 'help network'],
     ],
-    T['aviso apoyo'],
+    T['aid notice'],
   )
 
-// "Privacidad": qué se graba (nada), qué guarda este dispositivo, por dónde va el vídeo y qué pasa por fuera.
+// "Privacy": what is recorded (nothing), what this device stores, where the video goes and what goes
+// outside.
 const createPrivacySheet = (): Sheet =>
-  createInfoSheet(T['privacidad título'], [
-    ['no-record', 'privacidad nada'],
-    ['key', 'privacidad dispositivo'],
-    ['wifi', 'privacidad red'],
-    ['globe', 'privacidad servidores'],
+  createInfoSheet(T['privacy title'], [
+    ['no-record', 'privacy nothing'],
+    ['key', 'privacy device'],
+    ['wifi', 'privacy network'],
+    ['globe', 'privacy servers'],
   ])
 
-// Inicio: "Espectador" y "Cámara" siempre, en ese orden. Sin código, "Cámara" crea uno sin preguntar y "Espectador"
-// abre una hoja que explica cómo vincular este dispositivo y deja pegar el enlace, y encima de las tarjetas
-// van los tres pasos. El pie va en dos filas: con código, arriba las acciones de este dispositivo ("Añadir
-// espectador" y "Desvincular"); siempre, debajo, las de información ("¿Cómo funciona?", "Privacidad" y el
-// enlace "Acerca de", que lleva a la página de presentación). Lo
-// último de la pantalla es el aviso de que es un apoyo, para que se lea antes de usarla.
-// La tarjeta de acento es la que toca usar: "Espectador" si el dispositivo está vinculado, "Cámara" si no.
+// Home: "Viewer" and "Camera" always, in that order. Without a code, "Camera" creates one without asking
+// and "Viewer" opens a sheet that explains how to pair this device and lets the link be pasted, and the
+// three steps go above the cards. The footer has two rows: with a code, on top, this device's actions
+// ("Add viewer" and "Unpair"); always, below, the information ones ("How it works", "Privacy" and the
+// "About" link, which goes to the landing page). The last thing on the screen is the notice that it is an
+// aid, so that it is read before using it.
+// The accent card is the one to use next: "Viewer" if the device is paired, "Camera" if not.
 export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstViewer, forget }: SetupDeps): () => void {
   const mark = h('div', { className: 'mark' })
   mark.setAttribute('aria-hidden', 'true')
@@ -160,11 +161,11 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
     'header',
     { className: 'brand' },
     mark,
-    h('h1', { className: 'brand-title', textContent: T['título'] }),
-    h('p', { className: 'brand-tagline', textContent: T['inicio lema'] }),
+    h('h1', { className: 'brand-title', textContent: T['title'] }),
+    h('p', { className: 'brand-tagline', textContent: T['home tagline'] }),
   )
-  const viewer = modeCard('setup-viewer', T['botón ver'], T[code ? 'ver descripción' : 'ver descripción sin vincular'], 'eye', !!code)
-  const camera = modeCard('setup-camera', T['botón cámara'], T['cámara descripción'], 'camera', !code)
+  const viewer = modeCard('setup-viewer', T['viewer button'], T[code ? 'viewer description' : 'viewer description unpaired'], 'eye', !!code)
+  const camera = modeCard('setup-camera', T['camera button'], T['camera description'], 'camera', !code)
 
   camera.onclick = () => {
     if (code) return go('camera')
@@ -173,19 +174,19 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
     firstCamera(fresh)
   }
 
-  // Sin código, los tres pasos entre la marca y las tarjetas.
+  // Without a code, the three steps between the brand and the cards.
   const screen = h('div', { className: 'screen setup' }, brand, ...(code ? [] : [stepsList()]), viewer, camera)
-  // Las hojas van al lado de la pantalla, no dentro: abiertas, la pantalla entera queda inerte.
+  // The sheets sit next to the screen, not inside it: while open, the whole screen is inert.
   const helpSheet = createHelpSheet()
-  const help = h('button', { type: 'button', className: 'link', textContent: T['ayuda enlace'] })
+  const help = h('button', { type: 'button', className: 'link', textContent: T['help link'] })
   help.onclick = () => helpSheet.open()
   const privacySheet = createPrivacySheet()
-  const privacy = h('button', { type: 'button', className: 'link', textContent: T['privacidad enlace'] })
+  const privacy = h('button', { type: 'button', className: 'link', textContent: T['privacy link'] })
   privacy.onclick = () => privacySheet.open()
-  // "Acerca de" sale de la aplicación: a la página de presentación, en el idioma de esta.
-  const about = h('a', { className: 'link', href: landingFromApp(LANG), textContent: T['acerca enlace'] })
+  // "About" leaves the app: to the landing page, in the app's language.
+  const about = h('a', { className: 'link', href: landingFromApp(LANG), textContent: T['about link'] })
   const info = h('div', { className: 'foot-row' }, help, privacy, about)
-  const note = h('p', { className: 'setup-note', textContent: T['aviso apoyo'] })
+  const note = h('p', { className: 'setup-note', textContent: T['aid notice'] })
   const sheets: Sheet[] = [helpSheet, privacySheet]
 
   if (code) viewer.onclick = () => go('viewer')
@@ -201,14 +202,14 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
   if (code) {
     const qrSheet = createQrSheet({ url: () => shareUrl(location.href, code) })
 
-    const confirmUnlink = h('button', { type: 'button', className: 'btn btn-danger', textContent: T['desvincular botón'] })
-    const cancelUnlink = h('button', { type: 'button', className: 'btn', textContent: T['cancelar'] })
-    // Qué pasa al desvincular: solo este dispositivo olvida el código; los demás siguen con el suyo.
+    const confirmUnlink = h('button', { type: 'button', className: 'btn btn-danger', textContent: T['unpair confirm button'] })
+    const cancelUnlink = h('button', { type: 'button', className: 'btn', textContent: T['cancel'] })
+    // What unpairing does: only this device forgets the code; the others keep theirs.
     const unlinkSheet = createSheet({
-      title: T['desvincular título'],
+      title: T['unpair title'],
       content: [
-        h('p', { className: 'sheet-text', textContent: T['desvincular confirmar'] }),
-        h('p', { className: 'sheet-text sheet-note', textContent: T['desvincular nota'] }),
+        h('p', { className: 'sheet-text', textContent: T['unpair confirm'] }),
+        h('p', { className: 'sheet-text sheet-note', textContent: T['unpair note'] }),
         h('div', { className: 'sheet-actions' }, confirmUnlink, cancelUnlink),
       ],
     })
@@ -219,20 +220,20 @@ export function mountSetup(root: HTMLElement, { code, go, firstCamera, firstView
       forget()
     }
 
-    const share = h('button', { type: 'button', className: 'link' }, icon('plus'), T['botón qr'])
-    const unlink = h('button', { type: 'button', className: 'link', textContent: T['botón desvincular'] })
+    const share = h('button', { type: 'button', className: 'link' }, icon('plus'), T['qr button'])
+    const unlink = h('button', { type: 'button', className: 'link', textContent: T['unpair button'] })
     share.onclick = () => qrSheet.open()
     unlink.onclick = () => unlinkSheet.open()
     screen.append(h('footer', { className: 'setup-foot' }, h('div', { className: 'foot-row' }, share, unlink), info), note)
     sheets.push(qrSheet, unlinkSheet)
   } else screen.append(h('footer', { className: 'setup-foot' }, info), note)
 
-  // Orden de entrada escalonada.
+  // Staggered entrance order.
   ;[...screen.children].forEach((child, i) => (child as HTMLElement).style.setProperty('--i', String(i)))
   root.append(screen, ...sheets.map((sheet) => sheet.el))
 
   return () => {
-    // Antes de quitarlas: cerradas, sueltan su escucha de Escape en el documento.
+    // Before removing them: once closed, they release their Escape listener on the document.
     for (const sheet of sheets) sheet.close()
     root.replaceChildren()
   }

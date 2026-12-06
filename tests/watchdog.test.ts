@@ -7,7 +7,7 @@ beforeEach(() => {
   t = 0
 })
 
-test('ok mientras el tiempo de vídeo avanza', () => {
+test('ok while the video time moves forward', () => {
   const w = new CaptureWatchdog(now)
   w.frame(0.0)
   t = 1000
@@ -17,7 +17,7 @@ test('ok mientras el tiempo de vídeo avanza', () => {
   expect(w.ok).toBe(true)
 })
 
-test('parada si el tiempo de vídeo no avanza en 5 s', () => {
+test('stopped if the video time does not move for 5 s', () => {
   const w = new CaptureWatchdog(now)
   w.frame(3.0)
   t = 4999
@@ -28,7 +28,7 @@ test('parada si el tiempo de vídeo no avanza en 5 s', () => {
   expect(w.ok).toBe(false)
 })
 
-test('se recupera cuando vuelve a avanzar', () => {
+test('recovers when it moves forward again', () => {
   const w = new CaptureWatchdog(now)
   w.frame(3.0)
   t = 6000
@@ -39,7 +39,7 @@ test('se recupera cuando vuelve a avanzar', () => {
   expect(w.ok).toBe(true)
 })
 
-test('una pista terminada es parada hasta restarted()', () => {
+test('an ended track means stopped until restarted()', () => {
   const w = new CaptureWatchdog(now)
   w.frame(1)
   w.trackEnded()
@@ -53,7 +53,7 @@ test('una pista terminada es parada hasta restarted()', () => {
   expect(w.ok).toBe(true)
 })
 
-test('recién creado, sin fotogramas, aún es ok durante 5 s', () => {
+test('freshly created, with no frames, is still ok for 5 s', () => {
   const w = new CaptureWatchdog(now)
   t = 4999
   expect(w.ok).toBe(true)
@@ -61,7 +61,7 @@ test('recién creado, sin fotogramas, aún es ok durante 5 s', () => {
   expect(w.ok).toBe(false)
 })
 
-test('tras restarted(), un tiempo menor que el anterior cuenta como avance', () => {
+test('after restarted(), a time lower than the previous one counts as progress', () => {
   const w = new CaptureWatchdog(now)
   w.frame(120)
   t = 1000
@@ -77,27 +77,27 @@ test('tras restarted(), un tiempo menor que el anterior cuenta como avance', () 
 const video = (readyState: 'live' | 'ended' = 'live', muted = false) => ({ kind: 'video', readyState, muted })
 const audio = (readyState: 'live' | 'ended' = 'live', muted = false) => ({ kind: 'audio', readyState, muted })
 
-test('tracksAlive: vídeo y audio en vivo y sin silenciar → viva', () => {
+test('tracksAlive: live, unmuted video and audio → alive', () => {
   expect(tracksAlive([video(), audio()])).toBe(true)
 })
 
-test('tracksAlive: vídeo silenciado → no viva', () => {
+test('tracksAlive: muted video → not alive', () => {
   expect(tracksAlive([video('live', true), audio()])).toBe(false)
 })
 
-test('tracksAlive: vídeo terminado → no viva', () => {
+test('tracksAlive: ended video → not alive', () => {
   expect(tracksAlive([video('ended'), audio()])).toBe(false)
 })
 
-test('tracksAlive: sin pista de vídeo → no viva', () => {
+test('tracksAlive: no video track → not alive', () => {
   expect(tracksAlive([audio()])).toBe(false)
 })
 
-test('tracksAlive: audio silenciado o terminado → no viva', () => {
+test('tracksAlive: muted or ended audio → not alive', () => {
   expect(tracksAlive([video(), audio('live', true)])).toBe(false)
   expect(tracksAlive([video(), audio('ended')])).toBe(false)
 })
 
-test('tracksAlive: sin pista de audio → no viva', () => {
+test('tracksAlive: no audio track → not alive', () => {
   expect(tracksAlive([video()])).toBe(false)
 })

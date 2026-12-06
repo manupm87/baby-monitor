@@ -1,5 +1,5 @@
-// Iconos de trazo en línea (24×24, trazo 1,8 px, extremos redondos; el tamaño y el trazo los pone el CSS).
-// Cada icono es decorativo: el nombre accesible lo lleva el botón o el texto que lo acompaña.
+// Inline line icons (24×24, 1.8 px stroke, round caps; the size and the stroke are set by the CSS).
+// Every icon is decorative: the accessible name is carried by the button or the text next to it.
 
 export type IconName =
   | 'eye'
@@ -51,11 +51,11 @@ export const SHAPES: Record<IconName, Shape[]> = {
     ['path', 'M3 9a14 14 0 0 1 5-2.8M21 9a14 14 0 0 0-7-3.4M6.5 12.5a9 9 0 0 1 3-1.8M17.5 12.5a9 9 0 0 0-2-1.3M4 4l16 16'],
     ['circle', 12, 17.5, 1],
   ],
-  // Cuatro esquinas hacia fuera; y hacia dentro.
+  // Four corners pointing out; and pointing in.
   expand: [['path', 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5']],
   collapse: [['path', 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5']],
-  // La hoja de privacidad: nada se graba (un círculo tachado), lo que guarda el dispositivo (una llave),
-  // la wifi y los servidores de fuera (un globo).
+  // The privacy sheet: nothing is recorded (a crossed-out circle), what the device stores (a key), the
+  // Wi-Fi, and the outside servers (a globe).
   'no-record': [
     ['circle', 12, 12, 8.5],
     ['path', 'M6 6l12 12'],

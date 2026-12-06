@@ -1,5 +1,5 @@
-// Modo noche (experimental): en una habitación oscura lo único que ayuda de verdad es exponer más
-// cada fotograma, y la cámara solo puede hacerlo con menos fotogramas por segundo. Puro.
+// Night mode (experimental): in a dark room the only thing that really helps is exposing each frame
+// for longer, and the camera can only do that with fewer frames per second. Pure.
 
 import { T, fill } from '../texts'
 
@@ -8,7 +8,7 @@ export const DAY_FPS = 15
 
 type Range = { min: number; max: number }
 
-// Capacidades que los tipos del DOM aún no conocen (Image Capture y similares). Solo en este módulo.
+// Capabilities the DOM types don't know yet (Image Capture and the like). Only in this module.
 type Caps = {
   frameRate?: unknown
   exposureCompensation?: unknown
@@ -43,14 +43,14 @@ export function nightConstraints(caps: MediaTrackCapabilities | undefined, on: b
     advanced.push({ exposureCompensation: clamp(0, compensation) })
   }
   const constraints: MediaTrackConstraints = { frameRate: clamp(on ? NIGHT_FPS : DAY_FPS, range(c.frameRate)) }
-  // Cada conjunto de `advanced` se aplica entero o se ignora: si uno no se admite, los demás siguen.
+  // Each `advanced` set is applied whole or ignored: if one isn't supported, the others still apply.
   if (advanced.length > 0) constraints.advanced = advanced as MediaTrackConstraintSet[]
   return constraints
 }
 
-// Que applyConstraints resuelva no basta: Chrome, p. ej., resuelve e ignora frameRate si en la misma
-// llamada van restricciones de exposición. Si la pista informa de sus fps, tienen que ser los pedidos
-// (con un margen para redondeos); si no informa, vale lo que resolvió.
+// applyConstraints resolving isn't enough: Chrome, for example, resolves and ignores frameRate if the
+// same call carries exposure constraints. If the track reports its fps, they must be the ones asked for
+// (with a margin for rounding); if it doesn't report them, the resolution is taken as is.
 export function frameRateReached(settings: MediaTrackSettings, constraints: MediaTrackConstraints): boolean {
   const target = constraints.frameRate
   const actual = settings.frameRate
@@ -58,12 +58,12 @@ export function frameRateReached(settings: MediaTrackSettings, constraints: Medi
   return Math.abs(actual - target) < 1
 }
 
-export type NightDisplay = { pressed: boolean; label: 'noche activado' | 'noche desactivado'; warn: boolean }
+export type NightDisplay = { pressed: boolean; label: 'night on' | 'night off'; warn: boolean }
 
-// Lo que enseña la pantalla de la cámara: el botón y la línea siguen a lo aplicado de verdad (lo mismo
-// que dicen los latidos). El aviso sale solo si se quiere, el último intento ya terminó y no se consiguió.
+// What the camera screen shows: the button and the line follow what is actually applied (the same as
+// the beats say). The warning shows only if it is wanted, the last attempt has finished and it failed.
 export function nightDisplay(s: { wanted: boolean; on: boolean; settled: boolean }): NightDisplay {
-  return { pressed: s.on, label: s.on ? 'noche activado' : 'noche desactivado', warn: s.wanted && !s.on && s.settled }
+  return { pressed: s.on, label: s.on ? 'night on' : 'night off', warn: s.wanted && !s.on && s.settled }
 }
 
 const CONTROLS = ['frameRate', 'exposureCompensation', 'exposureMode', 'exposureTime', 'iso', 'torch', 'zoom', 'focusMode', 'whiteBalanceMode'] as const
@@ -73,12 +73,13 @@ const round = (n: number) => String(Math.round(n * 10) / 10)
 const offered = (value: unknown): boolean =>
   Array.isArray(value) ? value.length > 0 : typeof value === 'boolean' ? value : isRecord(value)
 
-// Una línea para ver en el iPhone qué controles ofrece su cámara.
+// A line to see on the iPhone which controls its camera offers.
+
 export function describeControls(caps: MediaTrackCapabilities | undefined): string {
   const c: Caps = caps ?? {}
   const names = CONTROLS.filter((name) => offered(c[name])).map((name) => {
     const r = name === 'frameRate' ? range(c.frameRate) : null
     return r ? `${name} ${round(r.min)}–${round(r.max)}` : name
   })
-  return fill(T['controles cámara'], { lista: names.length > 0 ? names.join(', ') : T['controles ninguno'] })
+  return fill(T['camera controls'], { list: names.length > 0 ? names.join(', ') : T['controls none'] })
 }

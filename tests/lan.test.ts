@@ -16,7 +16,7 @@ test.each([
   ['169.254.3.4', true],
   ['169.253.3.4', false],
   ['127.0.0.1', true],
-  ['100.64.0.1', false], // CGNAT: no es la red de casa
+  ['100.64.0.1', false], // CGNAT: not the home network
   ['100.127.255.254', false],
   ['8.8.8.8', false],
   ['0.0.0.0', false],
@@ -26,7 +26,7 @@ test.each([
   ['fe80::1', true],
   ['FE80::abcd:1234', true],
   ['febf::1', true],
-  ['fec0::1', false], // fuera de fe80::/10
+  ['fec0::1', false], // outside fe80::/10
   ['fe80::1%en0', true],
   ['fc00::1', true],
   ['fd12:3456:789a::1', true],
@@ -35,10 +35,10 @@ test.each([
   ['0:0:0:0:0:0:0:1', true],
   ['::2', false],
   ['::', false],
-  ['2a02:1234:5678::1', false], // IPv6 global
+  ['2a02:1234:5678::1', false], // global IPv6
   ['2001:db8::1', false],
   ['[fe80::1]', true],
-  ['::ffff:192.168.1.1', false], // IPv4 dentro de IPv6: por prudencia, no
+  ['::ffff:192.168.1.1', false], // IPv4 inside IPv6: to be safe, no
   ['abc.local', true],
   ['0b6c8d3e-1234-4c3a-9d2e-1f2a3b4c5d6e.local', true],
   ['ABC.LOCAL', true],
@@ -56,7 +56,7 @@ test.each([
 const cand = (addr: string, typ: string, extra = '') =>
   `candidate:842163049 1 udp 1677729535 ${addr} 54321 typ ${typ}${extra} generation 0 ufrag abcd network-cost 999`
 
-test('candidato host con dirección privada: sí, con o sin prefijo', () => {
+test('host candidate with a private address: yes, with or without prefix', () => {
   expect(isLanCandidate(cand('192.168.1.20', 'host'))).toBe(true)
   expect(isLanCandidate(`a=${cand('192.168.1.20', 'host')}`)).toBe(true)
   expect(isLanCandidate(cand('192.168.1.20', 'host').slice('candidate:'.length))).toBe(true)
@@ -66,21 +66,21 @@ test('candidato host con dirección privada: sí, con o sin prefijo', () => {
   expect(isLanCandidate('candidate:1 1 tcp 1518280447 192.168.1.20 9 typ host tcptype active generation 0')).toBe(true)
 })
 
-test('candidato host con dirección pública: no', () => {
+test('host candidate with a public address: no', () => {
   expect(isLanCandidate(cand('2a02:1234::1', 'host'))).toBe(false)
   expect(isLanCandidate(cand('83.40.1.2', 'host'))).toBe(false)
   expect(isLanCandidate(cand('100.64.0.1', 'host'))).toBe(false)
 })
 
-test('srflx, relay y prflx se rechazan aunque la dirección sea privada', () => {
+test('srflx, relay and prflx are rejected even if the address is private', () => {
   for (const typ of ['srflx', 'relay', 'prflx'])
     expect(isLanCandidate(cand('192.168.1.20', typ, ' raddr 0.0.0.0 rport 0'))).toBe(false)
 })
 
-test('líneas que no son candidatos: no', () => {
+test('lines that are not candidates: no', () => {
   expect(isLanCandidate('')).toBe(false)
   expect(isLanCandidate('a=end-of-candidates')).toBe(false)
-  expect(isLanCandidate('candidate:1 1 udp 2 192.168.1.20 9 host')).toBe(false) // sin "typ"
+  expect(isLanCandidate('candidate:1 1 udp 2 192.168.1.20 9 host')).toBe(false) // no "typ"
   expect(isLanCandidate('candidate:1 1 udp 2 192.168.1.20')).toBe(false)
 })
 
@@ -109,7 +109,7 @@ const SDP = [
   '',
 ]
 
-test('filterSdp quita los candidatos que no son de la red local y las direcciones públicas', () => {
+test('filterSdp removes candidates not on the local network and public addresses', () => {
   const out = filterSdp(SDP.join('\r\n'))
   expect(out).toBe(
     [
@@ -136,7 +136,7 @@ test('filterSdp quita los candidatos que no son de la red local y las direccione
   )
 })
 
-test('filterSdp conserva los finales de línea \\n y no toca un SDP ya limpio', () => {
+test('filterSdp keeps \\n line endings and leaves an already clean SDP alone', () => {
   const clean = ['v=0', 'c=IN IP4 0.0.0.0', 'c=IN IP6 ::', `a=${cand('192.168.1.20', 'host')}`, 'a=mid:0'].join('\n')
   expect(filterSdp(clean)).toBe(clean)
   expect(filterSdp(clean + '\n')).toBe(clean + '\n')
@@ -147,12 +147,12 @@ test('filterSdp conserva los finales de línea \\n y no toca un SDP ya limpio', 
 
 test.each([
   ['2a02:1234:5678:9abc::1', '2a02:1234:5678:9abc:aaaa:bbbb:cccc:dddd', true],
-  ['2A02:1234:5678:9ABC::1', '[2a02:1234:5678:9abc::2]', true], // mayúsculas y corchetes
-  ['2a02:1234:5678:9abc::1%en0', '2a02:1234:5678:9abc:0:0:0:2', true], // zona
-  ['2a02:1234:5678:0::1', '2a02:1234:5678::2', true], // la misma /64 escrita comprimida
-  ['2a02:1234:5678:9abc::1', '2a02:1234:5678:9abd::1', false], // solo comparten 48 bits
+  ['2A02:1234:5678:9ABC::1', '[2a02:1234:5678:9abc::2]', true], // upper case and brackets
+  ['2a02:1234:5678:9abc::1%en0', '2a02:1234:5678:9abc:0:0:0:2', true], // zone
+  ['2a02:1234:5678:0::1', '2a02:1234:5678::2', true], // the same /64 written compressed
+  ['2a02:1234:5678:9abc::1', '2a02:1234:5678:9abd::1', false], // they only share 48 bits
   ['2a02:1234:5678:9abc::1', '2a03:1234:5678:9abc::1', false],
-  ['192.168.1.20', '192.168.1.30', false], // IPv4: no aplica
+  ['192.168.1.20', '192.168.1.30', false], // IPv4: doesn't apply
   ['2a02:1234:5678:9abc::1', '192.168.1.30', false],
   ['', '', false],
   ['2a02:1234:5678:9abc::1', '', false],
@@ -162,15 +162,15 @@ test.each([
   expect(sameLink(b, a)).toBe(expected)
 })
 
-test('remoteVerdict: se juzga por la dirección del otro lado', () => {
+test('remoteVerdict: judged by the other side\'s address', () => {
   const G1 = '2a02:1234:5678:9abc::1'
-  expect(remoteVerdict(G1, 'abc.local')).toBe('local') // la propia IPv6 global con un .local al otro lado
-  expect(remoteVerdict(G1, '2a02:1234:5678:9abc::2')).toBe('local') // misma /64
+  expect(remoteVerdict(G1, 'abc.local')).toBe('local') // our own global IPv6 with a .local on the other side
+  expect(remoteVerdict(G1, '2a02:1234:5678:9abc::2')).toBe('local') // same /64
   expect(remoteVerdict(G1, '2a02:1234:5678:ffff::2')).toBe('outside')
   expect(remoteVerdict(G1, '192.168.1.30')).toBe('local')
   expect(remoteVerdict('192.168.1.20', '83.40.1.2')).toBe('outside')
   expect(remoteVerdict(null, '83.40.1.2')).toBe('outside')
-  expect(remoteVerdict(null, '2a02:1234:5678:9abc::2')).toBe('outside') // sin la local no se puede ver el enlace
+  expect(remoteVerdict(null, '2a02:1234:5678:9abc::2')).toBe('outside') // without the local one the link can't be seen
   expect(remoteVerdict(G1, null)).toBe('unknown')
-  expect(remoteVerdict('83.40.1.2', null)).toBe('unknown') // la local sola nunca decide
+  expect(remoteVerdict('83.40.1.2', null)).toBe('unknown') // the local one alone never decides
 })

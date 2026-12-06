@@ -1,6 +1,6 @@
-// Dibuja las imágenes que acompañan a un enlace compartido (og:image): public/og-es.png y public/og-en.png,
-// 1200×630. Usa la propia página de presentación (su hoja de estilos, su ilustración y sus textos), así
-// que hay que repetirlo si cambian el título de la portada o la ilustración:
+// Draws the images that go with a shared link (og:image): public/og-es.png and public/og-en.png,
+// 1200×630. It uses the landing page itself (its stylesheet, its illustration and its texts), so it has to
+// be run again if the hero title or the illustration change:
 //
 //   npm run og
 import { createServer } from 'vite'
@@ -16,7 +16,7 @@ await server.listen()
 const base = server.resolvedUrls.local[0]
 const browser = await chromium.launch()
 
-// La tarjeta: a la izquierda, la marca, el título de la portada y el antetítulo; a la derecha, la ilustración.
+// The card: on the left, the brand, the hero title and the eyebrow; on the right, the illustration.
 const CARD_CSS = `
   body { width: 1200px; height: 630px; overflow: hidden; }
   .card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; height: 100%; padding: 0 72px; }
@@ -43,7 +43,7 @@ try {
         card.append(text, art)
         document.body.replaceChildren(card, Object.assign(document.createElement('style'), { textContent: css }))
       },
-      [CARD_CSS, DICTIONARIES[lang]['título'], LANDING_TEXTS[lang]['portada título'], LANDING_TEXTS[lang]['portada antetítulo']],
+      [CARD_CSS, DICTIONARIES[lang]['title'], LANDING_TEXTS[lang]['hero title'], LANDING_TEXTS[lang]['hero eyebrow']],
     )
     await page.evaluate(() => document.fonts.ready)
     const path = fileURLToPath(new URL(`../../public/og-${lang}.png`, import.meta.url))

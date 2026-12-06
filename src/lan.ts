@@ -1,7 +1,7 @@
-// Solo red local: qué direcciones y qué candidatos ICE se pueden ofrecer y aceptar. Puro.
-// Privadas: IPv4 10/8, 172.16/12, 192.168/16, 169.254/16 y 127/8; IPv6 fe80::/10, fc00::/7 y ::1;
-// y los nombres mDNS acabados en ".local" (los que usa el navegador para no enseñar la IP).
-// Todo lo demás no: IPv6 global, IPv4 pública, CGNAT (100.64/10) y la cadena vacía.
+// Local network only: which addresses and which ICE candidates may be offered and accepted. Pure.
+// Private: IPv4 10/8, 172.16/12, 192.168/16, 169.254/16 and 127/8; IPv6 fe80::/10, fc00::/7 and ::1;
+// and mDNS names ending in ".local" (the ones the browser uses to avoid revealing the IP).
+// Nothing else: global IPv6, public IPv4, CGNAT (100.64/10) and the empty string.
 
 function ipv4(addr: string): number[] | null {
   const parts = addr.split('.')
@@ -10,7 +10,7 @@ function ipv4(addr: string): number[] | null {
   return bytes.every((b) => b >= 0 && b <= 255) ? bytes : null
 }
 
-// Las 8 piezas de 16 bits de una IPv6, o null si no lo es. Sin la zona (%en0) ni corchetes.
+// The eight 16-bit groups of an IPv6 address, or null if it isn't one. Without the zone (%en0) or brackets.
 function ipv6(addr: string): number[] | null {
   const halves = addr.split('::')
   if (halves.length > 2) return null
@@ -27,17 +27,18 @@ function ipv6(addr: string): number[] | null {
 
 const v6Of = (addr: string) => ipv6(addr.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/%.*$/, ''))
 
-// Dos IPv6 en la misma /64 (los primeros 64 bits iguales): el mismo enlace, la misma red de casa.
+// Two IPv6 addresses in the same /64 (same first 64 bits): the same link, the same home network.
 export function sameLink(a: string, b: string): boolean {
   const x = v6Of(a)
   const y = v6Of(b)
   return !!x && !!y && x.slice(0, 4).every((g, i) => g === y[i])
 }
 
-// ¿La ruta va por la red local? Se juzga por la dirección del OTRO lado (`remote`), que es lo que el
-// navegador ha alcanzado: privada (o ".local"), o en la misma /64 que la local, es local. Sin
-// dirección remota visible no se sabe. La dirección local sola nunca decide: el navegador puede
-// emparejar su propia IPv6 global (sin enviarla) con un ".local" del otro lado, y eso no sale de casa.
+// Does the route stay on the local network? Judged by the address of the OTHER side (`remote`), which
+// is what the browser has reached: private (or ".local"), or in the same /64 as the local one, is
+// local. Without a visible remote address it is unknown. The local address alone never decides: the
+// browser may pair its own global IPv6 (without sending it) with a ".local" on the other side, and that
+// doesn't leave the home.
 export function remoteVerdict(local: string | null, remote: string | null): 'local' | 'outside' | 'unknown' {
   if (remote === null) return 'unknown'
   if (isPrivateAddress(remote)) return 'local'
@@ -62,22 +63,24 @@ export function isPrivateAddress(addr: string): boolean {
   return v6.slice(0, 7).every((g) => g === 0) && v6[7] === 1 // ::1
 }
 
-// "candidate:<fundación> <componente> <transporte> <prioridad> <dirección> <puerto> typ <tipo> …",
-// con o sin "a=" delante (o sin "candidate:"). Solo `host` con dirección privada.
+// "candidate:<foundation> <component> <transport> <priority> <address> <port> typ <type> …",
+// with or without a leading "a=" (or without "candidate:"). Only `host` with a private address.
 export function isLanCandidate(candidate: string): boolean {
   const line = candidate.trim().replace(/^a=/, '').replace(/^candidate:/, '')
   const f = line.split(/\s+/)
   return f.length >= 8 && f[6] === 'typ' && f[7] === 'host' && isPrivateAddress(f[4])
 }
 
-// Direcciones que son solo un marcador ("sin dirección"): se dejan como están.
+// Addresses that are only a placeholder ("no address"): left as they are.
 const PLACEHOLDER = new Set(['0.0.0.0', '::'])
 const keepAddress = (addr: string) => PLACEHOLDER.has(addr) || isPrivateAddress(addr)
 
-// Quita del SDP todo candidato que no sea de la red local, y cambia por 0.0.0.0 la dirección pública
-// de las líneas c= (y a=rtcp:, que también la lleva). Lo demás queda igual, byte a byte.
+// Removes from the SDP every candidate that isn't on the local network, and replaces with 0.0.0.0 the
+// public address in the c= lines (and a=rtcp:, which carries it too). Everything else stays the same,
+// byte for byte.
 export function filterSdp(sdp: string): string {
-  // Cada línea con su final (\r\n o \n); la última puede no tenerlo.
+  // Each line with its ending (\r\n or \n); the last one may not have one.
+
   return (sdp.match(/[^\n]*\n|[^\n]+$/g) ?? [])
     .flatMap((raw) => {
       const end = raw.match(/\r?\n$/)?.[0] ?? ''

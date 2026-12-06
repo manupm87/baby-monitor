@@ -1,4 +1,4 @@
-name: Publicar en GitHub Pages
+name: Publish to GitHub Pages
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   pages: write
   id-token: write
 
-# Un solo despliegue a la vez; el que está en marcha termina.
+# One deployment at a time; the one in progress finishes.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -25,7 +25,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # La prueba de humo (npm run test:e2e) no corre aquí: depende de relés públicos.
+      # The smoke test (npm run test:e2e) doesn't run here: it depends on public relays.
       - run: npm test
       - run: npm run build
       - uses: actions/configure-pages@v6

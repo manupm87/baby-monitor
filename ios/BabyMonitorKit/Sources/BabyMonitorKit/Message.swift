@@ -1,0 +1,186 @@
+import Foundation
+
+/// Version of the control channel protocol (`docs/protocol.md`).
+public let protocolVersion = 1
+
+public enum Role: String, Codable, Sendable {
+    case camera
+    case viewer
+}
+
+public struct Hello: Equatable, Sendable {
+    public var role: Role
+    /// Device identifier: the same on every connection.
+    public var id: String
+    public var version: Int
+
+    public init(role: Role, id: String, version: Int = protocolVersion) {
+        self.role = role
+        self.id = id
+        self.version = version
+    }
+}
+
+public struct Candidate: Equatable, Sendable {
+    public var sdp: String
+    public var sdpMid: String?
+    public var sdpMLineIndex: Int32
+
+    public init(sdp: String, sdpMid: String?, sdpMLineIndex: Int32) {
+        self.sdp = sdp
+        self.sdpMid = sdpMid
+        self.sdpMLineIndex = sdpMLineIndex
+    }
+}
+
+/// What the camera tells each viewer every 2 s.
+public struct Beat: Equatable, Sendable {
+    public var streaming: Bool
+    /// Sends video as well as sound. False while the camera app is in the background or the phone is
+    /// locked: iOS doesn't allow using the camera then, but the microphone keeps working.
+    public var video: Bool
+    public var viewers: Int
+    /// Night mode as actually applied, not as requested.
+    public var night: Bool
+    /// Why it isn't streaming, if it isn't.
+    public var reason: String?
+    /// The lullaby playing on the camera (`Lullaby.rawValue`), if any.
+    public var lullaby: String?
+
+    public init(streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil, lullaby: String? = nil) {
+        self.streaming = streaming
+        self.video = video
+        self.viewers = viewers
+        self.night = night
+        self.reason = reason
+        self.lullaby = lullaby
+    }
+}
+
+/// What can play on the camera. The raw value is the wire identifier.
+public enum Lullaby: String, CaseIterable, Sendable {
+    case brahms
+    case twinkle
+    case moonlight
+    case noise
+    // The names shown on screen live in the app (`Lullaby.localizedTitle`), where they are localized.
+}
+
+/// Control channel messages. On the wire: JSON with the type in `t`.
+public enum Message: Equatable, Sendable {
+    case hello(Hello)
+    case offer(sdp: String)
+    case answer(sdp: String)
+    case candidate(Candidate)
+    case beat(Beat)
+    case night(on: Bool)
+    /// Ask the camera to play a lullaby (its `rawValue`), or stop it with `nil`.
+    case lullaby(String?)
+    /// A small photo from the camera (JPEG), for the viewer's Live Activity. Without data, the viewer
+    /// is asking for one; the camera replies with one.
+    case snapshot(Data?)
+    case bye
+    /// A type this version doesn't know: ignored, so that a newer version can add messages.
+    case unknown(String)
+
+    public func encoded() throws -> Data {
+        var object: [String: Any] = [:]
+        switch self {
+        case let .hello(h):
+            object = ["t": "hello", "role": h.role.rawValue, "id": h.id, "v": h.version]
+        case let .offer(sdp):
+            object = ["t": "offer", "sdp": sdp]
+        case let .answer(sdp):
+            object = ["t": "answer", "sdp": sdp]
+        case let .candidate(c):
+            object = ["t": "candidate", "sdp": c.sdp, "line": Int(c.sdpMLineIndex)]
+            if let mid = c.sdpMid { object["mid"] = mid }
+        case let .beat(b):
+            object = ["t": "heartbeat", "streaming": b.streaming, "video": b.video, "viewers": b.viewers, "night": b.night]
+            if let reason = b.reason { object["reason"] = reason }
+            if let lullaby = b.lullaby { object["lullaby"] = lullaby }
+        case let .night(on):
+            object = ["t": "night", "on": on]
+        case let .lullaby(id):
+            object = ["t": "lullaby"]
+            if let id { object["id"] = id }
+        case let .snapshot(jpeg):
+            object = ["t": "photo"]
+            if let jpeg { object["jpg"] = jpeg.base64EncodedString() }
+        case .bye:
+            object = ["t": "bye"]
+        case let .unknown(type):
+            object = ["t": type]
+        }
+        return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    }
+
+    public static func decode(_ data: Data) throws -> Message {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let type = object["t"] as? String
+        else { throw MessageError.malformed }
+
+        func string(_ key: String) throws -> String {
+            guard let value = object[key] as? String else { throw MessageError.malformed }
+            return value
+        }
+        func int(_ key: String) throws -> Int {
+            // JSONSerialization yields NSNumber: a Bool would also pass as 0/1, so it's rejected.
+            guard let number = object[key] as? NSNumber, !number.isBool else { throw MessageError.malformed }
+            return number.intValue
+        }
+        /// A string that may be missing; if present, it must be a string.
+        func optionalString(_ key: String) throws -> String? {
+            guard let value = object[key] else { return nil }
+            guard let text = value as? String else { throw MessageError.malformed }
+            return text
+        }
+        func bool(_ key: String) throws -> Bool {
+            guard let number = object[key] as? NSNumber, number.isBool else { throw MessageError.malformed }
+            return number.boolValue
+        }
+
+        switch type {
+        case "hello":
+            guard let role = Role(rawValue: try string("role")) else { throw MessageError.malformed }
+            return .hello(Hello(role: role, id: try string("id"), version: try int("v")))
+        case "offer":
+            return .offer(sdp: try string("sdp"))
+        case "answer":
+            return .answer(sdp: try string("sdp"))
+        case "candidate":
+            let line = try int("line")
+            guard let index = Int32(exactly: line) else { throw MessageError.malformed }
+            return .candidate(Candidate(sdp: try string("sdp"), sdpMid: object["mid"] as? String, sdpMLineIndex: index))
+        case "heartbeat":
+            return .beat(Beat(
+                streaming: try bool("streaming"),
+                video: object["video"] == nil ? true : try bool("video"),
+                viewers: try int("viewers"),
+                night: try bool("night"),
+                reason: object["reason"] as? String,
+                lullaby: try optionalString("lullaby")
+            ))
+        case "night":
+            return .night(on: try bool("on"))
+        case "lullaby":
+            return .lullaby(try optionalString("id"))
+        case "photo":
+            guard let text = try optionalString("jpg") else { return .snapshot(nil) }
+            guard let jpeg = Data(base64Encoded: text) else { throw MessageError.malformed }
+            return .snapshot(jpeg)
+        case "bye":
+            return .bye
+        default:
+            return .unknown(type)
+        }
+    }
+}
+
+public enum MessageError: Error {
+    case malformed
+}
+
+private extension NSNumber {
+    var isBool: Bool { CFGetTypeID(self) == CFBooleanGetTypeID() }
+}

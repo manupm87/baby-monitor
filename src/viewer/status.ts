@@ -1,20 +1,20 @@
-// Qué enseña la pantalla del espectador y si suena la alarma. Pura: la pantalla le pasa lo que sabe
-// y la llama en cada render().
-// Una señal perdida nunca debe parecer "el bebé duerme": además de lo que dice el monitor, si el
-// sonido de este móvil lleva AUDIO_LOST_MS sin oírse mientras la cámara está en directo (llamada,
-// otra app, Siri), también es una pérdida: pantalla roja y alarma.
+// What the viewer screen shows and whether the alarm sounds. Pure: the screen passes in what it knows
+// and calls it on every render().
+// A lost signal must never look like "the baby is asleep": besides what the monitor says, if this
+// phone's sound has been inaudible for AUDIO_LOST_MS while the camera is live (a call, another app,
+// Siri), that is a loss too: red screen and alarm.
 
 import { T } from '../texts'
 import type { LostReason, SignalState } from './monitor'
 
 export const AUDIO_LOST_MS = 5000
-// El silencio solo se olvida tras este tiempo seguido oyéndose: un sonido que va y viene (play() que
-// se acepta y el sistema vuelve a pausar) no puede reiniciar la cuenta de AUDIO_LOST_MS.
+// Silence is only forgotten after being audible for this long without a break: sound that comes and goes
+// (play() accepted and then paused again by the system) can't reset the AUDIO_LOST_MS count.
 export const AUDIO_OK_MS = 2000
 
-// Cuánto lleva el stream actual sin oírse, con el reloj inyectado. La pantalla le dice cuándo
-// empieza y deja de oírse (play() resuelto o evento `playing`; evento `pause`), y reset() con
-// cada stream nuevo (que empieza sin oírse).
+// How long the current stream has been inaudible, with the clock injected. The screen tells it when it
+// starts and stops being audible (play() resolved or the `playing` event; the `pause` event), and calls
+// reset() with every new stream (which starts inaudible).
 export class AudioWatch {
   private silentSince: number | null
   private audibleSince: number | null = null
@@ -44,7 +44,7 @@ export class AudioWatch {
     return this.silentSince === null ? 0 : t - this.silentSince
   }
 
-  // Oyéndose AUDIO_OK_MS seguidos: el silencio anterior ya no cuenta.
+  // Audible for AUDIO_OK_MS without a break: the earlier silence no longer counts.
   private settle(t: number): void {
     if (this.audibleSince !== null && t - this.audibleSince >= AUDIO_OK_MS) this.silentSince = null
   }
@@ -53,54 +53,54 @@ export class AudioWatch {
 export type LiveInput = {
   state: SignalState
   reason: LostReason | null
-  hasStream: boolean // hay un stream de la cámara elegida en el <audio>
-  started: boolean // play() del <audio> resolvió alguna vez con ese stream
-  audible: boolean // se oye ahora (play() resuelto o `playing`, y sin `pause` después)
+  hasStream: boolean // there is a stream from the chosen camera in the <audio>
+  started: boolean // the <audio>'s play() resolved at some point with that stream
+  audible: boolean // audible now (play() resolved or `playing`, and no `pause` since)
   silentMs: number // AudioWatch.silentMs()
-  needsTap: boolean // play() fue rechazado: hace falta un toque
+  needsTap: boolean // play() was rejected: a tap is needed
   searchingTooLong: boolean
-  cameraStopped: boolean // buscando, y la cámara encontrada dice que no emite
+  cameraStopped: boolean // searching, and the camera found says it isn't streaming
 }
 
 export type LiveView = {
   status: string
-  lost: boolean // aviso rojo
-  reason: string | null // motivo del aviso rojo
-  tap: boolean // botón "Toca para ver"
+  lost: boolean // red alert
+  reason: string | null // reason for the red alert
+  tap: boolean // "Tap to view" button
   alarm: boolean
-  longSearch: boolean // consejo de wifi tras buscar mucho
-  info: string | null // aviso informativo mientras se busca (sin alarma)
+  longSearch: boolean // Wi-Fi advice after searching for a long time
+  info: string | null // informational notice while searching (no alarm)
 }
 
 export function liveStatus(i: LiveInput): LiveView {
   const audible = i.hasStream && i.audible
-  // Oyéndose, el botón no hace falta (un rechazo tardío de otro play() no cuenta).
+  // While audible, the button isn't needed (a late rejection of another play() doesn't count).
   const tap = i.hasStream && i.needsTap && !audible
   const base = { tap, longSearch: false, info: null }
-  if (i.state === 'sin-senal')
-    return { ...base, status: '', lost: true, reason: i.reason ? T[`motivo ${i.reason}`] : null, alarm: true }
-  if (i.state === 'buscando') {
-    // Si la cámara está y dice que no emite, el problema no es la wifi: se dice eso, sin alarma.
-    const info = i.cameraStopped ? T['motivo camara-parada'] : null
+  if (i.state === 'no-signal')
+    return { ...base, status: '', lost: true, reason: i.reason ? T[`reason ${i.reason}`] : null, alarm: true }
+  if (i.state === 'searching') {
+    // If the camera is there and says it isn't streaming, the problem isn't the Wi-Fi: say so, with no alarm.
+    const info = i.cameraStopped ? T['reason camera-stopped'] : null
     const longSearch = i.searchingTooLong && !i.cameraStopped
-    return { ...base, status: T['ver buscando'], lost: false, reason: null, alarm: false, longSearch, info }
+    return { ...base, status: T['viewer searching'], lost: false, reason: null, alarm: false, longSearch, info }
   }
   if (i.hasStream && i.silentMs >= AUDIO_LOST_MS)
-    return { ...base, status: '', lost: true, reason: T['motivo sonido-parado'], alarm: true }
-  if (audible) return { ...base, status: T['ver directo'], lost: false, reason: null, alarm: false }
-  // Aún no es pérdida: con el botón a la vista no hace falta texto; si el sistema lo paró, se dice
-  // (no "Buscando la cámara…": la cámara está); si aún no ha empezado a sonar, se sigue buscando.
-  const status = tap ? '' : i.started ? T['ver sin sonido'] : T['ver buscando']
+    return { ...base, status: '', lost: true, reason: T['reason sound-stopped'], alarm: true }
+  if (audible) return { ...base, status: T['viewer live'], lost: false, reason: null, alarm: false }
+  // Not a loss yet: with the button showing, no text is needed; if the system stopped it, say so
+  // (not "Looking for the camera…": the camera is there); if it hasn't started playing yet, keep searching.
+  const status = tap ? '' : i.started ? T['viewer no sound'] : T['viewer searching']
   return { ...base, status, lost: false, reason: null, alarm: false }
 }
 
-// La alarma de un episodio rojo. Cada motivo nuevo (también dentro del mismo episodio) vuelve a
-// sonar aunque se hubiera silenciado el anterior. "Silenciar alarma" calla solo el motivo actual.
+// The alarm for a red episode. Every new reason (also within the same episode) sounds again even if the
+// previous one was silenced. "Silence alarm" only silences the current reason.
 export class AlarmLatch {
   private key: string | null = null
   private quiet = false
 
-  // `key`: el motivo del aviso rojo, o null sin aviso. Devuelve si la alarma debe sonar.
+  // `key`: the reason for the red alert, or null with no alert. Returns whether the alarm should sound.
   update(key: string | null): boolean {
     if (key !== this.key) {
       this.key = key
