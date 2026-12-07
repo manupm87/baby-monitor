@@ -69,6 +69,33 @@ public enum class CameraIssue(public val code: String) {
     }
 }
 
+/**
+ * How hot the camera phone is. [code] is the wire value in the heartbeat's `thermal` (`docs/protocol.md`,
+ * "Camera telemetry").
+ */
+public enum class ThermalState(public val code: String) {
+    /** Normal. */
+    NOMINAL("nominal"),
+
+    /** Slightly warm: nothing to do. */
+    FAIR("fair"),
+
+    /** Hot: the phone is slowing down. */
+    SERIOUS("serious"),
+
+    /** Very hot: the camera may stop any moment. */
+    CRITICAL("critical"),
+    ;
+
+    /** Hot enough to warn the parent. */
+    public val isHot: Boolean get() = this == SERIOUS || this == CRITICAL
+
+    public companion object {
+        /** The state with this code, or null if this version doesn't know it. */
+        public fun of(code: String?): ThermalState? = entries.firstOrNull { it.code == code }
+    }
+}
+
 /** A text that is a message of a known type but is missing a field or has one of the wrong type. */
 public class MalformedMessageException : Exception("malformed message")
 
@@ -110,9 +137,47 @@ public sealed interface Message {
         val cause: String? = null,
         /** What's playing on the camera ([Lullaby.id]), if anything. */
         val lullaby: String? = null,
+        /** The camera's battery level, 0–100; null if unknown. */
+        val battery: Int? = null,
+        /** The camera is plugged in (charging or full); null if unknown. */
+        val charging: Boolean? = null,
+        /**
+         * How hot the camera is ([ThermalState.code]); null if unknown. It may be a code this version doesn't
+         * know: then it's unknown too ([thermalState] is null).
+         */
+        val thermal: String? = null,
     ) : Message {
+        init {
+            require(battery == null || battery in 0..100) { "battery out of range: $battery" }
+        }
+
         /** [cause] as a known issue, or null if missing or unknown to this version. */
         val issue: CameraIssue? get() = CameraIssue.of(cause)
+
+        /** [thermal] as a known state, or null if missing or unknown to this version. */
+        val thermalState: ThermalState? get() = ThermalState.of(thermal)
+
+        /** The camera's battery is low (≤ [LOW_BATTERY]) and it isn't plugged in. An unknown level never is. */
+        val batteryLow: Boolean get() = isDraining(LOW_BATTERY)
+
+        /** The camera's battery is about to run out (≤ [CRITICAL_BATTERY]) and it isn't plugged in. */
+        val batteryCritical: Boolean get() = isDraining(CRITICAL_BATTERY)
+
+        /** The camera is too hot ([ThermalState.SERIOUS] or [ThermalState.CRITICAL]). */
+        val overheating: Boolean get() = thermalState?.isHot ?: false
+
+        /** The camera phone needs the parent: low battery without a charger, or too hot. */
+        val needsAttention: Boolean get() = batteryLow || overheating
+
+        private fun isDraining(level: Int): Boolean = battery != null && battery <= level && charging != true
+
+        public companion object {
+            /** At or below this battery level, without a charger, the viewer warns. */
+            public const val LOW_BATTERY: Int = 20
+
+            /** At or below this one it also notifies, even in the background. */
+            public const val CRITICAL_BATTERY: Int = 10
+        }
     }
 
     /** The viewer asks for night mode on or off; the latest request wins. */
@@ -174,6 +239,9 @@ public sealed interface Message {
                 put("reason", reason)
                 put("cause", cause)
                 put("lullaby", lullaby)
+                put("battery", battery)
+                put("charging", charging)
+                put("thermal", thermal)
             }
             is Night -> {
                 put("t", "night")
@@ -218,6 +286,9 @@ public sealed interface Message {
                     reason = o.optionalString("reason"),
                     cause = o.optionalString("cause"),
                     lullaby = o.optionalString("lullaby"),
+                    battery = o.optionalInt("battery")?.also { if (it !in 0..100) malformed() },
+                    charging = o.optionalBool("charging"),
+                    thermal = o.optionalString("thermal"),
                 )
                 "night" -> Night(o.bool("on"))
                 "lullaby" -> SetLullaby(o.optionalString("id"))
@@ -256,6 +327,10 @@ private fun JsonObject.string(key: String): String =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: malformed()
 
 private fun JsonObject.optionalString(key: String): String? = if (isAbsent(key)) null else string(key)
+
+private fun JsonObject.optionalBool(key: String): Boolean? = if (isAbsent(key)) null else bool(key)
+
+private fun JsonObject.optionalInt(key: String): Int? = if (isAbsent(key)) null else int(key)
 
 private fun JsonObject.bool(key: String): Boolean {
     val value = this[key] as? JsonPrimitive ?: malformed()

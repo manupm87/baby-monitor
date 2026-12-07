@@ -124,6 +124,16 @@
         }
       }
     },
+    "Battery low: plug in this phone so it lasts the night." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería baja: conecta este teléfono al cargador para que aguante toda la noche."
+          }
+        }
+      }
+    },
     "Brahms" : {
       "comment" : "Lullaby name: Brahms' Lullaby",
       "localizations" : {
@@ -167,12 +177,52 @@
         }
       }
     },
+    "Camera battery %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería de la cámara: %@"
+          }
+        }
+      }
+    },
+    "Camera battery %@, charging" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería de la cámara: %@, cargando"
+          }
+        }
+      }
+    },
+    "Camera battery low" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería baja en la cámara"
+          }
+        }
+      }
+    },
     "Camera picture" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imagen de la cámara"
+          }
+        }
+      }
+    },
+    "Camera too hot" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cámara demasiado caliente"
           }
         }
       }
@@ -1115,6 +1165,16 @@
         }
       }
     },
+    "The camera is overheating and may stop. Move it out of the sun and away from heat, and take it out of its case." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara se está sobrecalentando y puede detenerse. Apártala del sol y de fuentes de calor, y quítale la funda."
+          }
+        }
+      }
+    },
     "The camera pauses in Split View or Slide Over." : {
       "comment" : "Why the camera sends no picture",
       "localizations" : {
@@ -1133,6 +1193,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se ha interrumpido la cámara."
+          }
+        }
+      }
+    },
+    "The camera’s battery is at %@. Plug it in." : {
+      "comment" : "The camera's battery is low and it isn't charging",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La batería de la cámara está al %@. Conéctala al cargador."
           }
         }
       }
@@ -1214,6 +1285,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este móvil tiene espectadores conectados. Si pasas a ver la otra cámara, se quedan sin imagen ni sonido."
+          }
+        }
+      }
+    },
+    "This phone is too hot and the camera may stop. Move it out of the sun and away from heat, and take it out of its case." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este teléfono está demasiado caliente y la cámara puede detenerse. Apártalo del sol y de fuentes de calor, y quítale la funda."
           }
         }
       }

@@ -44,6 +44,8 @@ import Testing
         .beat(Beat(streaming: false, viewers: 0, night: true, reason: "Camera interrupted")),
         .beat(Beat(streaming: true, video: false, viewers: 1, night: false, reason: "In the background", cause: "background")),
         .beat(Beat(streaming: true, video: false, viewers: 1, night: false)),
+        .beat(Beat(streaming: true, viewers: 1, night: false, battery: 45, charging: true, thermal: "nominal")),
+        .beat(Beat(streaming: true, viewers: 1, night: false, battery: 0, charging: false, thermal: "thermal-from-the-future")),
         .night(on: true),
         .beat(Beat(streaming: true, viewers: 1, night: false, lullaby: "brahms")),
         .lullaby("noise"),
@@ -230,5 +232,43 @@ import Testing
             "background", "camera-in-use", "split-view", "overheated", "camera-interrupted",
             "camera-denied", "no-camera", "camera-unavailable", "camera-failed", "microphone-interrupted",
         ])
+    }
+
+    @Test func thermalReadsAsAStateWhenKnown() {
+        #expect(Beat(streaming: true, viewers: 1, night: false, thermal: "serious").thermalState == .serious)
+        #expect(Beat(streaming: true, viewers: 1, night: false, thermal: "thermal-from-the-future").thermalState == nil)
+        #expect(Beat(streaming: true, viewers: 1, night: false).thermalState == nil)
+        #expect(ThermalState.allCases.map(\.rawValue) == ["nominal", "fair", "serious", "critical"])
+        #expect(ThermalState.allCases.filter(\.isHot) == [.serious, .critical])
+    }
+
+    @Test func theCameraNeedsAttentionWhenDrainingOrHot() {
+        func beat(_ battery: Int?, _ charging: Bool?, _ thermal: String? = nil) -> Beat {
+            Beat(streaming: true, viewers: 1, night: false, battery: battery, charging: charging, thermal: thermal)
+        }
+        // Unknown is never a warning.
+        #expect(!beat(nil, nil).needsAttention)
+        #expect(!beat(nil, false, "thermal-from-the-future").needsAttention)
+        // Low battery: 20 % or less, not plugged in (unknown charging counts as not plugged in).
+        #expect(beat(20, false).batteryLow && !beat(20, false).batteryCritical)
+        #expect(!beat(21, false).batteryLow)
+        #expect(beat(15, nil).batteryLow)
+        #expect(!beat(5, true).batteryLow && !beat(5, true).needsAttention)
+        #expect(beat(10, false).batteryCritical && beat(10, false).needsAttention)
+        #expect(!beat(11, false).batteryCritical)
+        // Too hot: serious or critical, plugged in or not.
+        #expect(!beat(80, true, "fair").needsAttention)
+        #expect(beat(80, true, "serious").overheating && beat(80, true, "serious").needsAttention)
+        #expect(beat(nil, nil, "critical").needsAttention)
+    }
+
+    @Test func batteryOutOfRangeIsMalformed() throws {
+        func read(_ json: String) throws -> Message { try Message.decode(Data(json.utf8)) }
+        let base = #"{"t":"heartbeat","streaming":true,"viewers":1,"night":false"#
+        #expect(try read(base + #","battery":0}"#) == .beat(Beat(streaming: true, viewers: 1, night: false, battery: 0)))
+        #expect(try read(base + #","battery":100.0}"#) == .beat(Beat(streaming: true, viewers: 1, night: false, battery: 100)))
+        for bad in [#""battery":101"#, #""battery":-1"#, #""battery":true"#, #""charging":0"#, #""thermal":1"#] {
+            #expect(throws: MessageError.self) { try read(base + "," + bad + "}") }
+        }
     }
 }

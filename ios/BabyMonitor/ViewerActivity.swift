@@ -16,7 +16,7 @@ final class ViewerActivity {
     private static let refreshEvery: TimeInterval = 20
 
     private var activity: Activity<MonitorActivityAttributes>?
-    private var state = State(signal: .searching, night: false, lullaby: nil, snapshot: 0)
+    private var state = State(signal: .searching, night: false, lullaby: nil, snapshot: 0, cameraBattery: nil)
     private var lastPush: Date?
     private var running = false
     /// Why the signal was lost, for the alert when it changes to lost.
@@ -38,13 +38,15 @@ final class ViewerActivity {
         Task { await activity?.end(nil, dismissalPolicy: .immediate) }
     }
 
-    /// On every viewer tick (once a second). `reason`: why the signal is lost, if it is.
-    func update(signal: State.Signal, night: Bool, lullaby: String?, reason: String? = nil) {
+    /// On every viewer tick (once a second). `cameraBattery`: the camera's battery level if it's low and
+    /// not charging. `reason`: why the signal is lost, if it is.
+    func update(signal: State.Signal, night: Bool, lullaby: String?, cameraBattery: Int?, reason: String? = nil) {
         self.reason = reason
         var next = state
         next.signal = signal
         next.night = night
         next.lullaby = lullaby
+        next.cameraBattery = cameraBattery
         push(next)
     }
 

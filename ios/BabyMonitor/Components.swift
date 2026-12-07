@@ -11,6 +11,8 @@ struct Problem: Equatable {
 struct ProblemView: View {
     let problem: Problem
     var background = Palette.surface
+    /// The text's color: dark on a light background (the amber warnings).
+    var foreground = Palette.foreground
     /// Which Settings page "Open Settings" goes to: this app's, unless said otherwise.
     var settingsURL = UIApplication.openSettingsURLString
 
@@ -18,12 +20,12 @@ struct ProblemView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(problem.text)
                 .font(.subheadline)
-                .foregroundStyle(Palette.foreground)
+                .foregroundStyle(foreground)
                 .fixedSize(horizontal: false, vertical: true)
             if problem.opensSettings {
                 Button("Open Settings") { AppSettings.open(settingsURL) }
                     .buttonStyle(.bordered)
-                    .tint(Palette.foreground)
+                    .tint(foreground)
                     .frame(minHeight: 44)
             }
         }

@@ -42,8 +42,15 @@ struct MonitorLiveActivity: Widget {
                     StatusLine(state: state, stale: context.isStale)
                 }
             } compactLeading: {
-                Image(systemName: state.night ? "moon.fill" : "video.fill")
-                    .foregroundStyle(signalColor(state.signal, stale: context.isStale))
+                // The camera's battery running low takes the place of the mode: it needs the parent.
+                if state.cameraBattery != nil, !context.isStale {
+                    Image(systemName: "battery.25")
+                        .foregroundStyle(Colors.accent)
+                        .accessibilityLabel(Text(lowBatteryText(state)))
+                } else {
+                    Image(systemName: state.night ? "moon.fill" : "video.fill")
+                        .foregroundStyle(signalColor(state.signal, stale: context.isStale))
+                }
             } compactTrailing: {
                 Text(shortText(state, stale: context.isStale))
                     .font(.caption2.weight(.semibold))
@@ -109,6 +116,11 @@ private struct StatusLine: View {
                 Circle().fill(signalColor(state.signal, stale: stale)).frame(width: 8, height: 8)
                 Text(longText(state, stale: stale)).font(.subheadline.weight(.semibold))
             }
+            if !stale, state.cameraBattery != nil {
+                Label(lowBatteryText(state), systemImage: "battery.25")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Colors.accent)
+            }
             if let lullaby = state.lullaby {
                 Label(lullaby, systemImage: "music.note")
                     .font(.caption)
@@ -162,6 +174,12 @@ private struct RoundStyle: ButtonStyle {
             .background(active ? Colors.accent : Color.white.opacity(0.15), in: Circle())
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
+}
+
+/// "Camera battery 15%", for the low-battery indicator.
+private func lowBatteryText(_ state: MonitorActivityAttributes.ContentState) -> String {
+    let level = (Double(state.cameraBattery ?? 0) / 100).formatted(.percent)
+    return String(localized: "Camera battery \(level)", comment: "The camera's battery is low and it isn't charging")
 }
 
 private func signalColor(_ signal: MonitorActivityAttributes.ContentState.Signal, stale: Bool) -> Color {

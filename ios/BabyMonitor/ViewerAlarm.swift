@@ -152,7 +152,8 @@ final class ViewerAudio {
 /// - When the signal is lost with the app in the background, one right away.
 /// - While there's a signal, another is scheduled 30 s ahead and keeps being postponed: if iOS
 ///   suspends or closes the app, nobody postpones it and it fires on its own.
-/// Both are Time Sensitive, to get through a Focus and Notification Summary. That only takes effect
+/// - The camera phone is about to run out of battery or is too hot (`CameraWarning`).
+/// All are Time Sensitive, to get through a Focus and Notification Summary. That only takes effect
 /// with the `com.apple.developer.usernotifications.time-sensitive` entitlement, which personal teams
 /// can't sign: add it with a paid team.
 @Observable @MainActor
@@ -217,12 +218,39 @@ final class SignalNotifier {
         post(id: Self.lostID, body: reason, after: nil)
     }
 
+    /// Something about the camera phone that needs the parent before it stops the monitoring.
+    enum CameraWarning: String, CaseIterable {
+        /// The battery is about to run out and it isn't plugged in.
+        case battery = "bm.camera-battery"
+        /// It's too hot: the camera may stop.
+        case heat = "bm.camera-heat"
+    }
+
+    /// A camera warning begins (the caller tells each episode once): a vibration on screen, where the
+    /// banner says it.
+    func began(_ warning: CameraWarning) {
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+    }
+
+    /// Notifies a camera warning if the app isn't on screen (on screen, the banner says it). Returns
+    /// whether it did, so the caller notifies each episode only once.
+    func notify(_ warning: CameraWarning, title: String, body: String) -> Bool {
+        guard UIApplication.shared.applicationState != .active else { return false }
+        post(id: warning.rawValue, title: title, body: body, after: nil)
+        return true
+    }
+
+    /// The warning is over (plugged in, cooled down): its notification goes away.
+    func clear(_ warning: CameraWarning) {
+        center.removeDeliveredNotifications(withIdentifiers: [warning.rawValue])
+    }
+
     /// Leaving the viewer on purpose: nothing to monitor.
     func stop() {
         if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
         activeObserver = nil
         cancelWatchdog()
-        center.removeDeliveredNotifications(withIdentifiers: [Self.lostID, Self.watchdogID])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.lostID, Self.watchdogID] + CameraWarning.allCases.map(\.rawValue))
     }
 
     private func cancelWatchdog() {
@@ -230,9 +258,9 @@ final class SignalNotifier {
         center.removePendingNotificationRequests(withIdentifiers: [Self.watchdogID])
     }
 
-    private func post(id: String, body: String, after delay: TimeInterval?) {
+    private func post(id: String, title: String = String(localized: "No signal"), body: String, after delay: TimeInterval?) {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "No signal")
+        content.title = title
         content.body = body
         content.sound = .default
         content.interruptionLevel = .timeSensitive

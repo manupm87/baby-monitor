@@ -50,8 +50,18 @@ public struct Beat: Equatable, Sendable {
     public var cause: String?
     /// The lullaby playing on the camera (`Lullaby.rawValue`), if any.
     public var lullaby: String?
+    /// The camera's battery level, 0–100; nil if unknown.
+    public var battery: Int?
+    /// The camera is plugged in (charging or full); nil if unknown.
+    public var charging: Bool?
+    /// How hot the camera is (`ThermalState.rawValue`); nil if unknown. It may be a code this version
+    /// doesn't know: then it's unknown too (`thermalState` is nil).
+    public var thermal: String?
 
-    public init(streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil, cause: String? = nil, lullaby: String? = nil) {
+    public init(
+        streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil, cause: String? = nil,
+        lullaby: String? = nil, battery: Int? = nil, charging: Bool? = nil, thermal: String? = nil
+    ) {
         self.streaming = streaming
         self.video = video
         self.viewers = viewers
@@ -59,10 +69,52 @@ public struct Beat: Equatable, Sendable {
         self.reason = reason
         self.cause = cause
         self.lullaby = lullaby
+        self.battery = battery
+        self.charging = charging
+        self.thermal = thermal
     }
 
     /// `cause` as a known issue, or nil if missing or unknown to this version.
     public var issue: CameraIssue? { cause.flatMap(CameraIssue.init(rawValue:)) }
+
+    /// `thermal` as a known state, or nil if missing or unknown to this version.
+    public var thermalState: ThermalState? { thermal.flatMap(ThermalState.init(rawValue:)) }
+
+    /// At or below this battery level, without a charger, the viewer warns.
+    public static let lowBattery = 20
+    /// At or below this one it also notifies, even in the background.
+    public static let criticalBattery = 10
+
+    /// The camera's battery is low (≤ `lowBattery`) and it isn't plugged in. An unknown level never is.
+    public var batteryLow: Bool { isDraining(below: Self.lowBattery) }
+    /// The camera's battery is about to run out (≤ `criticalBattery`) and it isn't plugged in.
+    public var batteryCritical: Bool { isDraining(below: Self.criticalBattery) }
+    /// The camera is too hot (`serious` or `critical`).
+    public var overheating: Bool { thermalState?.isHot ?? false }
+
+    /// The camera phone needs the parent: low battery without a charger, or too hot.
+    public var needsAttention: Bool { batteryLow || overheating }
+
+    private func isDraining(below level: Int) -> Bool {
+        guard let battery else { return false }
+        return battery <= level && charging != true
+    }
+}
+
+/// How hot the camera phone is. The raw value is the wire code in the heartbeat's `thermal`
+/// (`docs/protocol.md`, "Camera telemetry").
+public enum ThermalState: String, CaseIterable, Sendable {
+    /// Normal.
+    case nominal
+    /// Slightly warm: nothing to do.
+    case fair
+    /// Hot: the phone is slowing down.
+    case serious
+    /// Very hot: the camera may stop any moment.
+    case critical
+
+    /// Hot enough to warn the parent.
+    public var isHot: Bool { self == .serious || self == .critical }
 }
 
 /// Why the camera sends no sound or no picture. The raw value is the wire code in the heartbeat's
@@ -133,6 +185,9 @@ public enum Message: Equatable, Sendable {
             if let reason = b.reason { object["reason"] = reason }
             if let cause = b.cause { object["cause"] = cause }
             if let lullaby = b.lullaby { object["lullaby"] = lullaby }
+            if let battery = b.battery { object["battery"] = battery }
+            if let charging = b.charging { object["charging"] = charging }
+            if let thermal = b.thermal { object["thermal"] = thermal }
         case let .night(on):
             object = ["t": "night", "on": on]
         case let .lullaby(id):
@@ -178,6 +233,16 @@ public enum Message: Equatable, Sendable {
             guard let number = object[key] as? NSNumber, number.isBool else { throw MessageError.malformed }
             return number.boolValue
         }
+        func optionalBool(_ key: String) throws -> Bool? {
+            isAbsent(key) ? nil : try bool(key)
+        }
+        /// The battery level: an integer from 0 to 100, or absent.
+        func percent(_ key: String) throws -> Int? {
+            guard !isAbsent(key) else { return nil }
+            let value = try int(key)
+            guard (0...100).contains(value) else { throw MessageError.malformed }
+            return value
+        }
 
         switch type {
         case "hello":
@@ -199,7 +264,10 @@ public enum Message: Equatable, Sendable {
                 night: try bool("night"),
                 reason: try optionalString("reason"),
                 cause: try optionalString("cause"),
-                lullaby: try optionalString("lullaby")
+                lullaby: try optionalString("lullaby"),
+                battery: try percent("battery"),
+                charging: try optionalBool("charging"),
+                thermal: try optionalString("thermal")
             ))
         case "night":
             return .night(on: try bool("on"))

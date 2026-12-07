@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Camera battery %@" : {
+      "comment" : "The camera's battery is low and it isn't charging",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería de la cámara: %@"
+          }
+        }
+      }
+    },
     "Latest picture" : {
       "comment" : "The camera's latest snapshot in the Live Activity",
       "localizations" : {

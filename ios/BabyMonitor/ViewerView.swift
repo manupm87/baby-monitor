@@ -57,6 +57,9 @@ struct ViewerView: View {
                 HStack(alignment: .top, spacing: 8) {
                     PillRow {
                         statusPill
+                        if let camera = controller.camera, let level = camera.battery {
+                            CameraBattery(level: level, charging: camera.charging == true, low: camera.batteryLow)
+                        }
                         if case .live = controller.status {
                             Text("Local network only")
                                 .font(.footnote)
@@ -80,6 +83,16 @@ struct ViewerView: View {
                     : controller.searchProblem
                 {
                     ProblemView(problem: problem)
+                }
+                if let camera = controller.camera {
+                    if camera.overheating {
+                        ProblemView(problem: Problem(text: ViewerController.heatWarning),
+                                    background: Palette.accent, foreground: Palette.onAccent)
+                    }
+                    if camera.batteryLow, let level = camera.battery {
+                        ProblemView(problem: Problem(text: ViewerController.batteryWarning(level)),
+                                    background: Palette.accent, foreground: Palette.onAccent)
+                    }
                 }
                 if controller.notificationsDenied {
                     ProblemView(problem: Problem(
@@ -248,6 +261,43 @@ struct ViewerView: View {
                 Pill(text: String(localized: "Sound only"), color: Palette.accent)
             }
         case .lost: Pill(text: String(localized: "No signal"), color: Palette.alert)
+        }
+    }
+}
+
+/// The camera's battery, small, next to the status: a symbol with its level and the percentage. Amber
+/// when it's low and not charging (the banner below says so too).
+struct CameraBattery: View {
+    let level: Int
+    let charging: Bool
+    let low: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .accessibilityHidden(true)
+            Text(ViewerController.percent(level))
+                .monospacedDigit()
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(low ? Palette.accent : Palette.foreground.opacity(0.85))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .videoBacking(RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(charging
+            ? String(localized: "Camera battery \(ViewerController.percent(level)), charging")
+            : String(localized: "Camera battery \(ViewerController.percent(level))"))
+    }
+
+    private var symbol: String {
+        if charging { return "battery.100.bolt" }
+        return switch level {
+        case ..<13: "battery.0"
+        case ..<38: "battery.25"
+        case ..<63: "battery.50"
+        case ..<88: "battery.75"
+        default: "battery.100"
         }
     }
 }

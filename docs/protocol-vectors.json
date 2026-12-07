@@ -163,6 +163,11 @@
     "{\"night\":false,\"reason\":\"A call has the microphone — try again… ✓\",\"streaming\":false,\"t\":\"heartbeat\",\"video\":false,\"viewers\":0}",
     "{\"cause\":\"microphone-interrupted\",\"night\":false,\"reason\":\"Una llamada u otra app está usando el micrófono\",\"streaming\":false,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}",
     "{\"cause\":\"camera-in-use\",\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}",
+    "{\"battery\":45,\"charging\":true,\"night\":true,\"streaming\":true,\"t\":\"heartbeat\",\"thermal\":\"nominal\",\"video\":true,\"viewers\":1}",
+    "{\"battery\":0,\"charging\":false,\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"thermal\":\"critical\",\"video\":true,\"viewers\":2}",
+    "{\"battery\":100,\"charging\":true,\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}",
+    "{\"cause\":\"overheated\",\"night\":false,\"reason\":\"The phone is too hot\",\"streaming\":true,\"t\":\"heartbeat\",\"thermal\":\"serious\",\"video\":false,\"viewers\":1}",
+    "{\"charging\":false,\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"thermal\":\"fair\",\"video\":true,\"viewers\":1}",
     "{\"night\":false,\"reason\":\"say \\\"hi\\\"\\\\ \\tnow\\n\",\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}",
     "{\"on\":true,\"t\":\"night\"}",
     "{\"on\":false,\"t\":\"night\"}",
@@ -250,6 +255,54 @@
     },
     {
       "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"cause\":3}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":15,\"charging\":false,\"thermal\":\"serious\"}",
+      "reads": "{\"battery\":15,\"charging\":false,\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"thermal\":\"serious\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":20.0}",
+      "reads": "{\"battery\":20,\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":null,\"charging\":null,\"thermal\":null}",
+      "reads": "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"thermal\":\"thermal-from-the-future\"}",
+      "reads": "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"thermal\":\"thermal-from-the-future\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":101}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":-1}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":45.5}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":\"45\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"battery\":true}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"charging\":1}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"charging\":\"true\"}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"thermal\":2}",
       "reads": "malformed"
     },
     {

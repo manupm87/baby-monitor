@@ -17,7 +17,17 @@ public data class CameraStatus(
     val reason: String? = null,
     /** What's playing on this phone. */
     val lullaby: Lullaby? = null,
-)
+    /** This phone's battery level, 0–100 (`BatteryManager.BATTERY_PROPERTY_CAPACITY`); null if unknown. */
+    val battery: Int? = null,
+    /** This phone is plugged in, charging or full; null if unknown. */
+    val charging: Boolean? = null,
+    /** How hot this phone is (from `PowerManager.getCurrentThermalStatus()`); null if unknown. */
+    val thermal: ThermalState? = null,
+) {
+    init {
+        require(battery == null || battery in 0..100) { "battery out of range: $battery" }
+    }
+}
 
 /** What the camera's screen shows. */
 public data class CameraState(
@@ -212,6 +222,9 @@ public class CameraEngine(
             reason = status.reason,
             cause = status.cause?.code,
             lullaby = status.lullaby?.id,
+            battery = status.battery,
+            charging = status.charging,
+            thermal = status.thermal?.code,
         )
         for (viewer in watching) viewer.channel.send(beat)
         publish()

@@ -51,6 +51,9 @@ struct CameraView: View {
                 ForEach(problems, id: \.text) { problem in
                     ProblemView(problem: problem, background: Palette.alert)
                 }
+                ForEach(powerWarnings, id: \.text) { warning in
+                    ProblemView(problem: warning, background: Palette.accent, foreground: Palette.onAccent)
+                }
                 if controller.scanRequested, controller.viewers > 0 {
                     Button("Stop Scanning", systemImage: "xmark") { controller.scanRequested = false }
                         .font(.subheadline.weight(.medium))
@@ -226,6 +229,19 @@ struct CameraView: View {
         return problems
     }
 
+    /// Battery and heat. Unlike `problems` they don't wake the screen or keep it bright: that would
+    /// drain and heat the phone further. The viewers are warned too.
+    private var powerWarnings: [Problem] {
+        var warnings: [Problem] = []
+        if controller.overheating {
+            warnings.append(Problem(text: String(localized: "This phone is too hot and the camera may stop. Move it out of the sun and away from heat, and take it out of its case.")))
+        }
+        if controller.batteryLow {
+            warnings.append(Problem(text: String(localized: "Battery low: plug in this phone so it lasts the night.")))
+        }
+        return warnings
+    }
+
     private var stateText: String {
         if controller.microphoneInterrupted || controller.microphoneDenied { return String(localized: "No microphone") }
         switch controller.capture {
@@ -254,7 +270,8 @@ struct CameraView: View {
     }
 
     private var dimmedLine: String {
-        String(localized: "\(stateText) · Viewers: \(controller.viewers)")
+        let line = String(localized: "\(stateText) · Viewers: \(controller.viewers)")
+        return powerWarnings.isEmpty ? line : line + "\n" + powerWarnings.map(\.text).joined(separator: "\n")
     }
 }
 

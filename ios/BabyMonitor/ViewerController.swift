@@ -41,6 +41,9 @@ final class ViewerController {
     private(set) var alarmSounding = false
     private var latch = AlarmLatch()
     private var currentLoss: SignalWatch.Loss?
+    /// Camera warnings going on (low battery, too hot), and whether each has been notified yet: each
+    /// episode is told once, until a heartbeat shows it's over.
+    private var warnings: [SignalNotifier.CameraWarning: Bool] = [:]
     let audio = ViewerAudio()
     private let notifier = SignalNotifier()
     /// Notifications are denied or provisional: a "No signal" in the background would go unnoticed.
@@ -81,6 +84,28 @@ final class ViewerController {
         let factory = RTC.viewerFactory
         voice = factory.audioTrack(with: factory.audioSource(with: RTC.constraints), trackId: "voice0")
         voice.isEnabled = false
+    }
+
+    /// The camera's last heartbeat while there's a signal (its battery, its heat…); nil without one,
+    /// since the values would be stale.
+    var camera: Beat? {
+        guard case let .live(beat) = status else { return nil }
+        return beat
+    }
+
+    /// A percentage in this device's language ("45%", "45 %").
+    static func percent(_ level: Int) -> String {
+        (Double(level) / 100).formatted(.percent)
+    }
+
+    /// The banner (and notification) when the camera's battery is low and it isn't plugged in.
+    static func batteryWarning(_ level: Int) -> String {
+        String(localized: "The camera’s battery is at \(percent(level)). Plug it in.", comment: "The camera's battery is low and it isn't charging")
+    }
+
+    /// The banner (and notification) when the camera phone is too hot.
+    static var heatWarning: String {
+        String(localized: "The camera is overheating and may stop. Move it out of the sun and away from heat, and take it out of its case.")
     }
 
     /// What's playing on the camera, according to the last heartbeat.
@@ -188,6 +213,7 @@ final class ViewerController {
         alarmSounding = false
         latch = AlarmLatch()
         currentLoss = nil
+        warnings = [:]
     }
 
     /// Silences the alarm for the current reason; a different reason sets it off again.
@@ -304,9 +330,45 @@ final class ViewerController {
         case .lost: .lost
         }
         let night = if case let .live(beat) = status { beat.night } else { false }
-        activity.update(signal: signal, night: night, lullaby: lullaby?.localizedTitle, reason: loss.map(Self.text(for:)))
+        let lowBattery = camera.flatMap { $0.batteryLow ? $0.battery : nil }
+        activity.update(signal: signal, night: night, lullaby: lullaby?.localizedTitle, cameraBattery: lowBattery,
+                        reason: loss.map(Self.text(for:)))
         audio.alarm(alarmSounding)
         if case .live = status { notifier.update(live: true) } else { notifier.update(live: false) }
+        checkCamera()
+    }
+
+    /// Low battery and heat on the camera phone: they don't sound the alarm (the monitoring works),
+    /// but they need the parent before it stops. Each episode vibrates once when it begins (the banner
+    /// says it on screen) and, with the app in the background, notifies once: the battery only when
+    /// about to run out (≤ 10 %), the heat straight away. Without a signal nothing is known, so an
+    /// episode carries on until a heartbeat shows it's over.
+    private func checkCamera() {
+        guard let camera else { return }
+        follow(.battery, on: camera.batteryLow, over: camera.battery != nil && !camera.batteryLow,
+               notifyNow: camera.batteryCritical, title: String(localized: "Camera battery low")) {
+            Self.batteryWarning(camera.battery ?? 0)
+        }
+        follow(.heat, on: camera.overheating, over: camera.thermalState != nil && !camera.overheating,
+               notifyNow: camera.overheating, title: String(localized: "Camera too hot")) {
+            Self.heatWarning
+        }
+    }
+
+    private func follow(_ warning: SignalNotifier.CameraWarning, on: Bool, over: Bool, notifyNow: Bool,
+                        title: @autoclosure () -> String, body: () -> String) {
+        if on, warnings[warning] == nil {
+            Self.log.info("Camera warning: \(warning.rawValue, privacy: .public)")
+            warnings[warning] = false
+            notifier.began(warning)
+            Announcer.say(body())
+        } else if over, warnings[warning] != nil {
+            warnings[warning] = nil
+            notifier.clear(warning)
+        }
+        if notifyNow, warnings[warning] == false, notifier.notify(warning, title: title(), body: body()) {
+            warnings[warning] = true
+        }
     }
 
     static func text(for loss: SignalWatch.Loss) -> String {
