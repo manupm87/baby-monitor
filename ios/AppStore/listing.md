@@ -35,7 +35,7 @@ Add both in App Store Connect (the app's version page › language menu at the t
 
 **Category**: Utilities (secondary: Lifestyle)
 
-**Keywords** (100): babyphone,nanny cam,camera,sleep,crib,nursery,lullaby,white noise,private,no cloud,local,encrypted
+**Keywords** (100): babyphone,baby cam,nanny cam,sleep,crib,nursery,lullaby,white noise,private,no cloud,local,encrypted
 
 Don't repeat words that are already in the name or the subtitle: Apple indexes those already.
 
