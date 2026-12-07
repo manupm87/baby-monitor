@@ -3,15 +3,15 @@
      isn't listed: it is marked noindex. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://manupm87.github.io/baby-monitor/</loc>
-    <xhtml:link rel="alternate" hreflang="es" href="https://manupm87.github.io/baby-monitor/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://manupm87.github.io/baby-monitor/en/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://manupm87.github.io/baby-monitor/en/" />
+    <loc>https://nanababy.cam/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://nanababy.cam/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nanababy.cam/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://nanababy.cam/en/" />
   </url>
   <url>
-    <loc>https://manupm87.github.io/baby-monitor/en/</loc>
-    <xhtml:link rel="alternate" hreflang="es" href="https://manupm87.github.io/baby-monitor/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://manupm87.github.io/baby-monitor/en/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://manupm87.github.io/baby-monitor/en/" />
+    <loc>https://nanababy.cam/en/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://nanababy.cam/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://nanababy.cam/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://nanababy.cam/en/" />
   </url>
 </urlset>
