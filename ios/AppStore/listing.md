@@ -12,8 +12,8 @@ What to enter in App Store Connect and the steps to upload the app.
   even if the account is personal, so they don't change when the app moves to the Dobra Tech Labs
   account. Xcode registers them itself with automatic signing. The app's identifier can't be changed
   after the first upload.
-- Bump `MARKETING_VERSION` (0.1 today) to 1.0 for the first public release, and
-  `CURRENT_PROJECT_VERSION` on every upload.
+- `MARKETING_VERSION` is 1.0 for the first public release. Bump `CURRENT_PROJECT_VERSION` on every
+  upload (App Store Connect rejects a build number it has already seen).
 
 ## Uploading
 
@@ -106,10 +106,14 @@ La marca es «Nana» en los dos idiomas; en español solo se traduce el descript
 
 ### Both languages
 
-**Privacy Policy URL**: publish `privacy.html` (English) and `privacy.es.html` (Spanish), both in
-this folder, on the website, and enter each URL in its localization.
+**Privacy Policy URL** (the pages live in `public/ios/` and are published with the website):
 
-**Support URL**: the project website or a page with a contact email.
+- English: https://manupm87.github.io/baby-monitor/ios/privacy.html
+- Spanish: https://manupm87.github.io/baby-monitor/ios/privacy.es.html
+
+**Support URL**: https://manupm87.github.io/baby-monitor/en/ (English) and
+https://manupm87.github.io/baby-monitor/ (Spanish). Their footer has the contact email
+(`CONTACT_EMAIL` in `src/landing/site.ts`).
 
 **Copyright**: 2026 Dobra Tech Labs SL. With a personal account, Apple shows your name as the
 seller. Enter whichever applies.
@@ -129,6 +133,13 @@ ask. The app only uses standard encryption (WebRTC's DTLS-SRTP and CryptoKit's A
 the user's own communication. This falls under the mass-market encryption exemption. If in doubt,
 Apple's questionnaire is in App Store Connect › the app › App Information.
 
+## EU trader status (Digital Services Act)
+
+App Store Connect › Business asks whether you're a trader before the app can be offered in the EU.
+A trader's address, phone and email are shown on the listing. A free app with no commercial purpose
+can be declared as non-trader; if the app will earn money (now or through the company later), it's
+a trader. Decide this before the first release in the EU.
+
 ## App Review Information
 
 Set "Sign-in required" to **No**.
@@ -138,10 +149,10 @@ Notes for the reviewer:
 > The app needs two iPhones on the same Wi-Fi network. It has no account and no server: video and
 > audio go directly between the two devices over the local network.
 >
-> 1. On iPhone A, open Nana. It starts as the camera and shows a QR code. Allow camera,
->    microphone and local network access.
-> 2. On iPhone B, open Nana and point it at the QR code on iPhone A (a camera with no viewers
->    reads QR codes). iPhone B becomes the viewer and shows the live video from iPhone A.
+> 1. On iPhone A, open Nana and tap Start. It becomes the camera and shows a QR code. Allow
+>    camera, microphone and local network access.
+> 2. On iPhone B, open Nana, tap Start and point it at the QR code on iPhone A (a camera with no
+>    viewers reads QR codes). iPhone B becomes the viewer and shows the live video from iPhone A.
 > 3. Lock iPhone B: the sound keeps playing and a Live Activity shows the status.
 > 4. Turn off Wi-Fi on iPhone A: iPhone B shows "No signal" and sounds an alarm.
 >

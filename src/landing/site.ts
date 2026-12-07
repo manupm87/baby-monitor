@@ -19,6 +19,13 @@ export const SITE_URL = 'https://manupm87.github.io/baby-monitor/'
 
 export const REPO_URL = 'https://github.com/manupm87/baby-monitor'
 
+// Where to write for support and privacy questions: the App Store listing's support and privacy pages
+// point here too.
+export const CONTACT_EMAIL = 'manugijon@icloud.com'
+
+// The iPhone app's privacy policy, for each language (public/ios/): the App Store listing links to them.
+export const IOS_PRIVACY_PATH: Record<Lang, string> = { es: 'ios/privacy.es.html', en: 'ios/privacy.html' }
+
 // The iPhone app's App Store listing. While it is `null`, the page says "In development" and links to the
 // repository; with an address, it shows the download button.
 export const APP_STORE_URL: string | null = null
