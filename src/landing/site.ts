@@ -14,8 +14,8 @@ export const STAY_QUERY = '?info'
 export const landingFromApp = (lang: Lang): string => `../${PAGE_PATH[lang]}${lang === 'es' ? STAY_QUERY : ''}`
 
 // The site's public address, ending in "/". It goes in the tags that need a full address (canonical,
-// alternate languages, share image). It changes the day there is a custom domain.
-export const SITE_URL = 'https://manupm87.github.io/baby-monitor/'
+// alternate languages, share image). The old address (manupm87.github.io/baby-monitor/) redirects here.
+export const SITE_URL = 'https://nanababy.cam/'
 
 export const REPO_URL = 'https://github.com/manupm87/baby-monitor'
 

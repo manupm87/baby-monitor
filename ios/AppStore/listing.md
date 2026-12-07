@@ -35,7 +35,7 @@ Add both in App Store Connect (the app's version page › language menu at the t
 
 **Category**: Utilities (secondary: Lifestyle)
 
-**Keywords** (100): babyphone,nanny cam,camera,sleep,crib,nursery,lullaby,white noise,private,no cloud,local,encrypted
+**Keywords** (100): babyphone,baby cam,nanny cam,sleep,crib,nursery,lullaby,white noise,private,no cloud,local,encrypted
 
 Don't repeat words that are already in the name or the subtitle: Apple indexes those already.
 
@@ -108,11 +108,11 @@ La marca es «Nana» en los dos idiomas; en español solo se traduce el descript
 
 **Privacy Policy URL** (the pages live in `public/ios/` and are published with the website):
 
-- English: https://manupm87.github.io/baby-monitor/ios/privacy.html
-- Spanish: https://manupm87.github.io/baby-monitor/ios/privacy.es.html
+- English: https://nanababy.cam/ios/privacy.html
+- Spanish: https://nanababy.cam/ios/privacy.es.html
 
-**Support URL**: https://manupm87.github.io/baby-monitor/en/ (English) and
-https://manupm87.github.io/baby-monitor/ (Spanish). Their footer has the contact email
+**Support URL**: https://nanababy.cam/en/ (English) and
+https://nanababy.cam/ (Spanish). Their footer has the contact email
 (`CONTACT_EMAIL` in `src/landing/site.ts`).
 
 **Copyright**: 2026 Dobra Tech Labs SL. With a personal account, Apple shows your name as the

@@ -12,8 +12,8 @@ Nothing is recorded or stored: video and sound travel live, encrypted, directly 
 
 The app is available in English and Spanish: it follows the browser's language (English if it is neither).
 
-Website: https://manupm87.github.io/baby-monitor/ (the landing page, in Spanish; in English at [`en/`](https://manupm87.github.io/baby-monitor/en/)).
-Web version, the one you use: https://manupm87.github.io/baby-monitor/app/
+Website: https://nanababy.cam/ (the landing page, in Spanish; in English at [`en/`](https://nanababy.cam/en/)).
+Web version, the one you use: https://nanababy.cam/app/
 
 > **This is a home-made aid. It is not a certified safety device or a medical device.**
 > **It does not replace watching over the baby.**
@@ -199,7 +199,7 @@ In `npm run dev` the paths are the same: `/`, `/en/` and `/app/`.
 The landing page tests (`tests/landing.test.ts` and `e2e/landing.spec.ts`) don't need relays.
 
 `npm run og` redraws the images that accompany a shared link (`public/og-es.png` and `public/og-en.png`) from the page itself; it has to be rerun if the front page title or the illustration changes.
-The website's public address is in `SITE_URL` (`src/landing/site.ts`): it goes in the tags that require a full address. It will change the day there is a custom domain.
+The website's public address is in `SITE_URL` (`src/landing/site.ts`): it goes in the tags that require a full address. It is the custom domain, nanababy.cam (GitHub Pages; DNS at Namecheap). The old address, manupm87.github.io/baby-monitor/, redirects to it.
 Every push to `main` publishes it to GitHub Pages with `.github/workflows/pages.yml`.
 `.github/workflows/relays.yml` runs `relays:check -- --all` every Monday and manually from the Actions tab; if it fails, GitHub sends an email.
 
