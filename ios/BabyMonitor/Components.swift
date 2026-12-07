@@ -85,6 +85,28 @@ extension View {
     }
 }
 
+/// The app's mark: the Nana moon (the app icon). Decorative.
+struct AppMark: View {
+    var side: CGFloat = 88
+
+    var body: some View {
+        Group {
+            // The app icon can't be loaded by name: AppMark is the same picture as a plain image asset
+            // (Assets.xcassets/AppMark, exported from the 1024 icon).
+            if let icon = UIImage(named: "AppMark") {
+                Image(uiImage: icon).resizable()
+            } else {
+                Image(systemName: "moon.stars.fill").resizable().scaledToFit().padding(side * 0.2)
+                    .foregroundStyle(Palette.accent)
+                    .background(Palette.surface)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: side * 0.227, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
 struct Pill: View {
     let text: String
     let color: Color

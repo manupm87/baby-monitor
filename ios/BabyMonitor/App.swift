@@ -17,16 +17,18 @@ struct BabyMonitorApp: App {
 }
 
 enum Screen {
+    /// The first launch: where is this phone, and what iOS is about to ask.
+    case welcome
     case camera, viewer
 }
 
-/// App state. There is no home screen: the app opens in the last mode used, and the first time as a
-/// camera with its QR code showing. A camera with no viewers that sees another camera's QR code
-/// switches to watching it.
+/// App state. There is no home screen: the first launch asks where the phone is (the welcome), and
+/// after that the app opens in the last mode used. A camera with no viewers that sees another
+/// camera's QR code switches to watching it.
 @Observable @MainActor
 final class AppModel {
-    /// This device's QR key as a camera.
-    let cameraKey: HouseKey
+    /// This device's QR key as a camera. Replaced by "New QR Code…", which disconnects every viewer.
+    private(set) var cameraKey: HouseKey
     /// The key of the camera this device watches as a viewer.
     private(set) var house: HouseKey?
     private(set) var screen: Screen
@@ -38,6 +40,8 @@ final class AppModel {
     var pendingKey: HouseKey?
 
     private static let modeKey = "bm.mode"
+    /// The welcome has been seen (or this install predates it).
+    private static let welcomedKey = "bm.welcomed"
     private var noticeTask: Task<Void, Never>?
 
     /// This device's identifier, the same on every connection.
@@ -50,8 +54,15 @@ final class AppModel {
     }()
 
     init() {
+        let defaults = UserDefaults.standard
         let watched = Keychain.loadHouseKey(.watched)
         house = watched
+        if defaults.object(forKey: Self.welcomedKey) == nil {
+            // Installs from before the welcome already have a key or a mode: they've chosen. Checked
+            // before the camera key below is created, and only once, so quitting mid-welcome doesn't skip it.
+            let existing = Keychain.loadHouseKey(.camera) != nil || watched != nil || defaults.string(forKey: Self.modeKey) != nil
+            defaults.set(existing, forKey: Self.welcomedKey)
+        }
         if let key = Keychain.loadHouseKey(.camera) {
             cameraKey = key
         } else {
@@ -60,7 +71,13 @@ final class AppModel {
             Keychain.saveHouseKey(key, .camera)
             cameraKey = key
         }
-        screen = UserDefaults.standard.string(forKey: Self.modeKey) == "viewer" && watched != nil ? .viewer : .camera
+        screen = if !defaults.bool(forKey: Self.welcomedKey) {
+            .welcome
+        } else if defaults.string(forKey: Self.modeKey) == "viewer" && watched != nil {
+            .viewer
+        } else {
+            .camera
+        }
         start()
     }
 
@@ -129,6 +146,16 @@ final class AppModel {
         switchTo(.camera)
     }
 
+    /// A new QR code for this camera: the old one stops working. Every viewer is disconnected (the
+    /// camera restarts and advertises under the new key) and has to scan the new code.
+    func renewCameraKey() {
+        let key = HouseKey.random()
+        Keychain.saveHouseKey(key, .camera)
+        cameraKey = key
+        if screen == .camera { switchTo(.camera) }
+        show(String(localized: "This camera has a new QR code. Scan it on each phone that should watch."))
+    }
+
     /// Forgets the watched camera and goes back to being a camera.
     func unpair() {
         Keychain.deleteHouseKey(.watched)
@@ -142,12 +169,15 @@ final class AppModel {
         camera = nil
         viewer = nil
         self.screen = screen
+        if screen != .welcome { UserDefaults.standard.set(true, forKey: Self.welcomedKey) }
         UserDefaults.standard.set(screen == .viewer ? "viewer" : "camera", forKey: Self.modeKey)
         start()
     }
 
     private func start() {
         switch screen {
+        case .welcome:
+            break
         case .viewer:
             guard let house else { return switchTo(.camera) }
             viewer = ViewerController(house: house, deviceID: deviceID)
@@ -179,7 +209,9 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .top) {
             Palette.background.ignoresSafeArea()
-            if model.screen == .camera, let camera = model.camera {
+            if model.screen == .welcome {
+                WelcomeView()
+            } else if model.screen == .camera, let camera = model.camera {
                 CameraView(controller: camera, link: PairingLink.url(for: model.cameraKey))
                     .id(ObjectIdentifier(camera))
             } else if let viewer = model.viewer {

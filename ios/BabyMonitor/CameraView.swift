@@ -15,6 +15,9 @@ struct CameraView: View {
     @State private var lastTouch = Date()
     /// "Watch Another Camera…" with no working camera to scan with: how else to do it.
     @State private var explainingScan = false
+    /// "New QR Code…": asking first, and asking once the QR sheet has gone (one presentation at a time).
+    @State private var confirmingNewQR = false
+    @State private var newQRAfterSheet = false
 
     private static let dimAfter: TimeInterval = 10
 
@@ -45,6 +48,8 @@ struct CameraView: View {
                         if model.house != nil {
                             Button("Watch the Previous Camera Again", systemImage: "eye") { model.watchAgain() }
                         }
+                        Divider()
+                        Button("New QR Code…", systemImage: "arrow.triangle.2.circlepath") { askNewQR() }
                     }
                 }
                 NoticeBanner()
@@ -147,11 +152,23 @@ struct CameraView: View {
             if phase != .active { undim() }
             if phase == .active { lastTouch = Date() }
         }
-        .sheet(isPresented: $showingQR, onDismiss: { lastTouch = Date() }) {
+        .sheet(isPresented: $showingQR, onDismiss: {
+            lastTouch = Date()
+            if newQRAfterSheet {
+                newQRAfterSheet = false
+                confirmingNewQR = true
+            }
+        }) {
             QRSheet(link: link)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        }
+        .confirmationDialog("New QR code?", isPresented: $confirmingNewQR, titleVisibility: .visible) {
+            Button("New QR Code", role: .destructive) { model.renewCameraKey() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Everyone watching is disconnected and has to scan the new QR code. Use it if a link was shared with someone who shouldn’t have it.")
         }
         .alert("Watch Another Camera", isPresented: $explainingScan) {
             Button("Paste Link") { model.pasteLink() }
@@ -179,6 +196,17 @@ struct CameraView: View {
     private func showQR() {
         wake()
         showingQR = true
+    }
+
+    /// Asks before replacing the QR code; the QR sheet goes first, so the question can be shown.
+    private func askNewQR() {
+        wake()
+        if showingQR {
+            newQRAfterSheet = true
+            showingQR = false
+        } else {
+            confirmingNewQR = true
+        }
     }
 
     /// Scans with this camera if it works; otherwise explains the other ways.

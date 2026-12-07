@@ -360,7 +360,7 @@ final class ViewerController {
             channel?.close()
         }
         if let since = searchingSince, Date().timeIntervalSince(since) > Self.searchHint, searchProblem == nil {
-            searchProblem = Problem(text: String(localized: "Can’t find the camera. Check that it’s in camera mode and that both devices are on the same Wi-Fi (not the guest network)."))
+            searchProblem = Problem(text: String(localized: "Can’t find the camera. Check that it’s in camera mode and that both devices are on the same Wi-Fi (not the guest network). If the camera has a new QR code, scan it again."))
         }
     }
 

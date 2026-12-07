@@ -75,18 +75,7 @@ struct AboutView: View {
     /// The app's mark and name.
     private var header: some View {
         VStack(spacing: 10) {
-            Group {
-                if let icon = UIImage(named: "AppIcon") {
-                    Image(uiImage: icon).resizable()
-                } else {
-                    Image(systemName: "moon.stars.fill").resizable().scaledToFit().padding(18)
-                        .foregroundStyle(Palette.accent)
-                        .background(Palette.surface)
-                }
-            }
-            .frame(width: 88, height: 88)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .accessibilityHidden(true)
+            AppMark()
             Text(verbatim: "Nana Baby Monitor")
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
