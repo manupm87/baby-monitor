@@ -12,12 +12,13 @@ final class CameraController {
         case starting
         case running
         /// No picture: the app is in the background or locked, another app has the camera, overheating…
-        case stopped(String)
+        case stopped(CameraIssue)
     }
 
     private(set) var capture: Capture = .starting
     /// A call or another app has taken the microphone: nothing reaches the viewers.
     private(set) var microphoneInterrupted = false
+    @ObservationIgnored private var microphoneInterruptedSince: Date?
     /// What was requested (here or from a viewer) and what the camera actually applied.
     private(set) var nightRequested = UserDefaults.standard.bool(forKey: CameraController.nightKey)
     private(set) var nightApplied = false
@@ -172,7 +173,7 @@ final class CameraController {
     private func startCapture() {
         checkPermissions()
         if cameraDenied {
-            capture = .stopped(String(localized: "Camera access is off"))
+            capture = .stopped(.cameraDenied)
             nightApplied = false
             sendBeats()
             return
@@ -181,7 +182,7 @@ final class CameraController {
             ?? RTCCameraVideoCapturer.captureDevices().first,
             let format = Self.bestFormat(for: device)
         else {
-            capture = .stopped(String(localized: "This device has no camera."))
+            capture = .stopped(.noCamera)
             return
         }
         capture = .starting
@@ -195,8 +196,7 @@ final class CameraController {
                 if let error {
                     Self.log.error("Couldn't open the camera: \(error.localizedDescription, privacy: .public)")
                     self.checkPermissions()
-                    self.capture = .stopped(self.cameraDenied ? String(localized: "Camera access is off")
-                        : String(localized: "The camera couldn’t be opened. Another app may be using it"))
+                    self.capture = .stopped(self.cameraDenied ? .cameraDenied : .cameraUnavailable)
                 } else {
                     self.device = device
                     self.capture = .running
@@ -236,6 +236,7 @@ final class CameraController {
     /// heartbeat the real session is checked and what's reported is corrected.
     private func checkCapture() {
         checkPermissions()
+        recoverMicrophone()
         let session = capturer.captureSession
         let working = session.isRunning && !session.isInterrupted
         switch capture {
@@ -253,6 +254,28 @@ final class CameraController {
             break
         }
     }
+
+    /// After a call iOS doesn't always send the end of the interruption, and in the background (the
+    /// camera is usually locked at night) nothing else would bring the microphone back: the viewers
+    /// would stay on "No signal" until someone opened the camera. So, while interrupted, try to take
+    /// the audio session back now and then. That fails while the call lasts; once it works, the end
+    /// of the interruption is announced as iOS would have, which makes WebRTC restart the microphone.
+    private func recoverMicrophone() {
+        guard microphoneInterrupted, let since = microphoneInterruptedSince,
+              Date().timeIntervalSince(since) >= Self.microphoneRetryAfter else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            return // Still taken (the call goes on).
+        }
+        Self.log.info("Took the audio session back after an interruption with no end notice")
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification,
+                                        object: AVAudioSession.sharedInstance(),
+                                        userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue,
+                                                   AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue])
+    }
+
+    private static let microphoneRetryAfter: TimeInterval = 4
 
     /// There's a camera and permission to use it: otherwise retrying is pointless.
     private static var cameraUsable: Bool {
@@ -290,7 +313,7 @@ final class CameraController {
                 let code = note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
                 Self.log.info("Capture interrupted (\(code ?? -1, privacy: .public))")
                 MainActor.assumeIsolated {
-                    self?.capture = .stopped(Self.describe(code.flatMap(AVCaptureSession.InterruptionReason.init)))
+                    self?.capture = .stopped(Self.issue(code.flatMap(AVCaptureSession.InterruptionReason.init)))
                     self?.nightApplied = false
                     self?.sendBeats()
                 }
@@ -299,7 +322,20 @@ final class CameraController {
                 let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
                 MainActor.assumeIsolated {
                     guard let self, let type else { return }
+                    Self.log.info("Microphone interruption \(type == .began ? "began" : "ended", privacy: .public)")
                     self.microphoneInterrupted = type == .began
+                    self.microphoneInterruptedSince = type == .began ? Date() : nil
+                    self.sendBeats()
+                }
+            },
+            // WebRTC treats becoming active as the end of an interruption (iOS doesn't always send
+            // `.ended`, e.g. after a phone call) and restarts the microphone: so do we.
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.microphoneInterrupted else { return }
+                    Self.log.info("Active again after a microphone interruption: treating it as ended")
+                    self.microphoneInterrupted = false
+                    self.microphoneInterruptedSince = nil
                     self.sendBeats()
                 }
             },
@@ -311,7 +347,7 @@ final class CameraController {
             },
             center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.capture = .stopped(String(localized: "The camera failed; reopening it."))
+                    self?.capture = .stopped(.cameraFailed)
                     self?.sendBeats()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.startCapture() }
                 }
@@ -327,18 +363,13 @@ final class CameraController {
         ]
     }
 
-    private static func describe(_ reason: AVCaptureSession.InterruptionReason?) -> String {
+    private static func issue(_ reason: AVCaptureSession.InterruptionReason?) -> CameraIssue {
         switch reason {
-        case .videoDeviceNotAvailableInBackground:
-            String(localized: "The camera is in the background or locked")
-        case .videoDeviceInUseByAnotherClient:
-            String(localized: "Another app is using the camera")
-        case .videoDeviceNotAvailableWithMultipleForegroundApps:
-            String(localized: "The camera pauses in Split View or Slide Over. Use the app full screen.")
-        case .videoDeviceNotAvailableDueToSystemPressure:
-            String(localized: "The camera has overheated")
-        default:
-            String(localized: "Camera interrupted")
+        case .videoDeviceNotAvailableInBackground: .background
+        case .videoDeviceInUseByAnotherClient: .cameraInUse
+        case .videoDeviceNotAvailableWithMultipleForegroundApps: .splitView
+        case .videoDeviceNotAvailableDueToSystemPressure: .overheated
+        default: .cameraInterrupted
         }
     }
 
@@ -422,8 +453,10 @@ final class CameraController {
         // With no picture but with the microphone, it keeps streaming: the viewer hears it and says
         // there's no picture. With no microphone, nothing arrives: that really is stopping, and the
         // viewer raises the alarm.
-        let reason: String? = if microphoneInterrupted {
-            String(localized: "A call or another app has the microphone")
+        // The cause is a code each viewer shows in its own language; the text, in this phone's language,
+        // is only for viewers that don't know the code.
+        let issue: CameraIssue? = if microphoneInterrupted {
+            .microphoneInterrupted
         } else if case let .stopped(why) = capture {
             why
         } else {
@@ -434,7 +467,8 @@ final class CameraController {
             video: capture == .running,
             viewers: viewers,
             night: nightApplied,
-            reason: reason,
+            reason: issue?.localizedSentence,
+            cause: issue?.rawValue,
             lullaby: lullaby.playing?.rawValue
         )
         for viewer in peers.values where viewer.link != nil {

@@ -17,8 +17,21 @@ public class SignalWatch {
         /** No heartbeat for 8 s. */
         public data object NoBeat : Loss
 
-        /** The camera says it isn't streaming (no microphone: a call or another app). */
-        public data class CameraStopped(val reason: String?) : Loss
+        /**
+         * The camera says it isn't streaming (no microphone: a call or another app): why, as the heartbeat's
+         * `cause` code and `reason` text.
+         *
+         * Two stops are the same loss if they have the same cause; only when neither camera sends a cause (an
+         * older version) does the reason text decide. So the alarm, which sounds again for each new loss,
+         * doesn't go off again just because the text changed while the cause stays the same.
+         */
+        public data class CameraStopped(val cause: String?, val reason: String?) : Loss {
+            override fun equals(other: Any?): Boolean =
+                other is CameraStopped &&
+                    if (cause != null || other.cause != null) cause == other.cause else reason == other.reason
+
+            override fun hashCode(): Int = cause?.hashCode() ?: reason.hashCode()
+        }
 
         /** The control channel has closed. */
         public data object Disconnected : Loss
@@ -67,7 +80,7 @@ public class SignalWatch {
         val at = lastBeatAt
         if (beat == null || at == null) return if (everConnected) Status.Lost(Loss.Disconnected) else Status.Searching
         if (now - at > BEAT_TIMEOUT_MS) return Status.Lost(Loss.NoBeat)
-        if (!beat.streaming) return Status.Lost(Loss.CameraStopped(beat.reason))
+        if (!beat.streaming) return Status.Lost(Loss.CameraStopped(beat.cause, beat.reason))
         return Status.Live(beat)
     }
 }

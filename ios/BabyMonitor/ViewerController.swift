@@ -312,7 +312,9 @@ final class ViewerController {
     static func text(for loss: SignalWatch.Loss) -> String {
         switch loss {
         case .noBeat: String(localized: "Nothing is coming through from the camera.")
-        case let .cameraStopped(reason): reason.map { String(localized: "The camera has stopped streaming: \($0)") } ?? String(localized: "The camera has stopped streaming.")
+        case let .cameraStopped(cause, reason):
+            CameraIssue.explanation(cause: cause, reason: reason).map { String(localized: "The camera has stopped streaming. \($0)") }
+                ?? String(localized: "The camera has stopped streaming.")
         case .disconnected: String(localized: "The connection to the camera was lost.")
         case .audioStopped: String(localized: "This phone’s sound was cut off (a call or another app).")
         }

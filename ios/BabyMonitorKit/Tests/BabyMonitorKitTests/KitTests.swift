@@ -42,6 +42,7 @@ import Testing
         .candidate(Candidate(sdp: "candidate:x", sdpMid: nil, sdpMLineIndex: 1)),
         .beat(Beat(streaming: true, viewers: 2, night: false)),
         .beat(Beat(streaming: false, viewers: 0, night: true, reason: "Camera interrupted")),
+        .beat(Beat(streaming: true, video: false, viewers: 1, night: false, reason: "In the background", cause: "background")),
         .beat(Beat(streaming: true, video: false, viewers: 1, night: false)),
         .night(on: true),
         .beat(Beat(streaming: true, viewers: 1, night: false, lullaby: "brahms")),
@@ -168,7 +169,9 @@ import Testing
         #expect(watch.status(at: t0.addingTimeInterval(8)) == .live(beat))
         #expect(watch.status(at: t0.addingTimeInterval(8.5)) == .lost(.noBeat))
         watch.beat(Beat(streaming: false, viewers: 1, night: false, reason: "x"), at: t0)
-        #expect(watch.status(at: t0) == .lost(.cameraStopped(reason: "x")))
+        #expect(watch.status(at: t0) == .lost(.cameraStopped(cause: nil, reason: "x")))
+        watch.beat(Beat(streaming: false, viewers: 1, night: false, reason: "y", cause: "microphone-interrupted"), at: t0)
+        #expect(watch.status(at: t0) == .lost(.cameraStopped(cause: "microphone-interrupted", reason: "y")))
         watch.disconnected()
         #expect(watch.status(at: t0) == .lost(.disconnected))
     }
@@ -199,5 +202,33 @@ import Testing
         latch.silence()
         let s5 = latch.update(nil); #expect(!s5)
         let s6 = latch.update(.disconnected); #expect(s6)  // another episode
+    }
+
+    @Test func aCameraStopIsTheSameLossWhileItsCauseIs() {
+        let mic = SignalWatch.Loss.cameraStopped(cause: "microphone-interrupted", reason: "A call has the microphone")
+        // Same cause, other text: the same loss, so a silenced alarm stays silenced.
+        #expect(mic == .cameraStopped(cause: "microphone-interrupted", reason: "Una llamada tiene el micrófono"))
+        #expect(mic != .cameraStopped(cause: "camera-failed", reason: "A call has the microphone"))
+        // A cause against none: different. Without causes (older cameras), the text decides.
+        #expect(mic != .cameraStopped(cause: nil, reason: "A call has the microphone"))
+        #expect(SignalWatch.Loss.cameraStopped(cause: nil, reason: "x") == .cameraStopped(cause: nil, reason: "x"))
+        #expect(SignalWatch.Loss.cameraStopped(cause: nil, reason: "x") != .cameraStopped(cause: nil, reason: "y"))
+        #expect(mic != .noBeat)
+
+        var latch = AlarmLatch()
+        let s1 = latch.update(mic); #expect(s1)
+        latch.silence()
+        let s2 = latch.update(.cameraStopped(cause: "microphone-interrupted", reason: "other text")); #expect(!s2)
+        let s3 = latch.update(.cameraStopped(cause: "camera-failed", reason: nil)); #expect(s3)
+    }
+
+    @Test func causeReadsAsAnIssueWhenKnown() {
+        #expect(Beat(streaming: true, viewers: 1, night: false, cause: "split-view").issue == .splitView)
+        #expect(Beat(streaming: true, viewers: 1, night: false, cause: "from-the-future").issue == nil)
+        #expect(Beat(streaming: true, viewers: 1, night: false).issue == nil)
+        #expect(CameraIssue.allCases.map(\.rawValue) == [
+            "background", "camera-in-use", "split-view", "overheated", "camera-interrupted",
+            "camera-denied", "no-camera", "camera-unavailable", "camera-failed", "microphone-interrupted",
+        ])
     }
 }

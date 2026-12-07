@@ -18,7 +18,7 @@ class SignalWatchTest {
         assertEquals(SignalWatch.Status.Live(beat), watch.status(t0 + 8_000))
         assertEquals(SignalWatch.Status.Lost(SignalWatch.Loss.NoBeat), watch.status(t0 + 8_500))
         watch.beat(beat.copy(streaming = false, reason = "x"), t0)
-        assertEquals(SignalWatch.Status.Lost(SignalWatch.Loss.CameraStopped("x")), watch.status(t0))
+        assertEquals(SignalWatch.Status.Lost(SignalWatch.Loss.CameraStopped(null, "x")), watch.status(t0))
         watch.disconnected()
         assertEquals(SignalWatch.Status.Lost(SignalWatch.Loss.Disconnected), watch.status(t0))
     }
@@ -46,5 +46,37 @@ class SignalWatchTest {
         latch.silence()
         assertFalse(latch.update(null))
         assertTrue(latch.update(SignalWatch.Loss.Disconnected)) // another episode
+    }
+
+    @Test
+    fun `a camera stop is the same loss while its cause is`() {
+        val mic = SignalWatch.Loss.CameraStopped("microphone-interrupted", "A call has the microphone")
+        // Same cause, other text: the same loss, so a silenced alarm stays silenced.
+        assertEquals<SignalWatch.Loss>(mic, SignalWatch.Loss.CameraStopped("microphone-interrupted", "Una llamada tiene el micrófono"))
+        assertTrue(mic != SignalWatch.Loss.CameraStopped("camera-failed", "A call has the microphone"))
+        // A cause against none: different. Without causes (older cameras), the text decides.
+        assertTrue(mic != SignalWatch.Loss.CameraStopped(null, "A call has the microphone"))
+        assertEquals(SignalWatch.Loss.CameraStopped(null, "x"), SignalWatch.Loss.CameraStopped(null, "x"))
+        assertTrue(SignalWatch.Loss.CameraStopped(null, "x") != SignalWatch.Loss.CameraStopped(null, "y"))
+
+        val latch = AlarmLatch()
+        assertTrue(latch.update(mic))
+        latch.silence()
+        assertFalse(latch.update(SignalWatch.Loss.CameraStopped("microphone-interrupted", "other text")))
+        assertTrue(latch.update(SignalWatch.Loss.CameraStopped("camera-failed", null)))
+    }
+
+    @Test
+    fun `cause reads as an issue when known`() {
+        assertEquals(CameraIssue.SPLIT_VIEW, beat.copy(cause = "split-view").issue)
+        assertEquals(null, beat.copy(cause = "from-the-future").issue)
+        assertEquals(null, beat.issue)
+        assertEquals(
+            listOf(
+                "background", "camera-in-use", "split-view", "overheated", "camera-interrupted",
+                "camera-denied", "no-camera", "camera-unavailable", "camera-failed", "microphone-interrupted",
+            ),
+            CameraIssue.entries.map { it.code },
+        )
     }
 }

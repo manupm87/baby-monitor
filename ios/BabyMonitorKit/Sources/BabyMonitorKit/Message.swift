@@ -42,19 +42,52 @@ public struct Beat: Equatable, Sendable {
     public var viewers: Int
     /// Night mode as actually applied, not as requested.
     public var night: Bool
-    /// Why it isn't streaming, if it isn't.
+    /// Why it isn't streaming, or has no picture: human text in the camera's language. A fallback for
+    /// viewers that don't know `cause`.
     public var reason: String?
+    /// The same explanation as a stable code (`CameraIssue.rawValue`), for the viewer to show in its own
+    /// language. It may be a code this version doesn't know: then show `reason`.
+    public var cause: String?
     /// The lullaby playing on the camera (`Lullaby.rawValue`), if any.
     public var lullaby: String?
 
-    public init(streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil, lullaby: String? = nil) {
+    public init(streaming: Bool, video: Bool = true, viewers: Int, night: Bool, reason: String? = nil, cause: String? = nil, lullaby: String? = nil) {
         self.streaming = streaming
         self.video = video
         self.viewers = viewers
         self.night = night
         self.reason = reason
+        self.cause = cause
         self.lullaby = lullaby
     }
+
+    /// `cause` as a known issue, or nil if missing or unknown to this version.
+    public var issue: CameraIssue? { cause.flatMap(CameraIssue.init(rawValue:)) }
+}
+
+/// Why the camera sends no sound or no picture. The raw value is the wire code in the heartbeat's
+/// `cause` (`docs/protocol.md`); each viewer shows it in its own language.
+public enum CameraIssue: String, CaseIterable, Sendable {
+    /// The camera app is in the background or the phone is locked.
+    case background
+    /// Another app is using the camera.
+    case cameraInUse = "camera-in-use"
+    /// The camera app shares the screen with another app.
+    case splitView = "split-view"
+    /// The phone is too hot to use the camera.
+    case overheated
+    /// Another interruption.
+    case cameraInterrupted = "camera-interrupted"
+    /// The app isn't allowed to use the camera.
+    case cameraDenied = "camera-denied"
+    /// The device has no camera.
+    case noCamera = "no-camera"
+    /// The camera couldn't be opened.
+    case cameraUnavailable = "camera-unavailable"
+    /// The camera failed while running; it's being reopened.
+    case cameraFailed = "camera-failed"
+    /// A call or another app has the microphone.
+    case microphoneInterrupted = "microphone-interrupted"
 }
 
 /// What can play on the camera. The raw value is the wire identifier.
@@ -98,6 +131,7 @@ public enum Message: Equatable, Sendable {
         case let .beat(b):
             object = ["t": "heartbeat", "streaming": b.streaming, "video": b.video, "viewers": b.viewers, "night": b.night]
             if let reason = b.reason { object["reason"] = reason }
+            if let cause = b.cause { object["cause"] = cause }
             if let lullaby = b.lullaby { object["lullaby"] = lullaby }
         case let .night(on):
             object = ["t": "night", "on": on]
@@ -164,6 +198,7 @@ public enum Message: Equatable, Sendable {
                 viewers: try int("viewers"),
                 night: try bool("night"),
                 reason: try optionalString("reason"),
+                cause: try optionalString("cause"),
                 lullaby: try optionalString("lullaby")
             ))
         case "night":

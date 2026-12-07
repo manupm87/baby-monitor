@@ -199,8 +199,13 @@ class EndToEndTest {
     fun `no microphone on the camera is a loss with its reason`() {
         val viewer = viewer()
         viewer.watch(camera.start())
-        camera.engine.update(CameraStatus(streaming = false, video = false, reason = "A call has the microphone"))
-        await("lost") { viewer.state.status == SignalWatch.Status.Lost(SignalWatch.Loss.CameraStopped("A call has the microphone")) }
+        camera.engine.update(
+            CameraStatus(streaming = false, video = false, cause = CameraIssue.MICROPHONE_INTERRUPTED, reason = "A call has the microphone"),
+        )
+        await("lost") {
+            val loss = (viewer.state.status as? SignalWatch.Status.Lost)?.loss as? SignalWatch.Loss.CameraStopped
+            loss?.cause == "microphone-interrupted" && loss.reason == "A call has the microphone"
+        }
         assertTrue(viewer.state.alarm)
         viewer.engine.silenceAlarm()
         await("silenced") { !viewer.state.alarm }

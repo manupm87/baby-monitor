@@ -8,10 +8,26 @@ public struct SignalWatch: Sendable {
 
     public enum Loss: Equatable, Sendable {
         case noBeat
-        case cameraStopped(reason: String?)
+        /// The camera says it isn't streaming: why, as the heartbeat's `cause` code and `reason` text.
+        case cameraStopped(cause: String?, reason: String?)
         case disconnected
         /// This device's audio has been cut for 5 s (a call, Siri, another app).
         case audioStopped
+
+        /// Two stops are the same loss if they have the same cause; only when neither camera sends a
+        /// cause (an older version) does the reason text decide. So the alarm, which sounds again for
+        /// each new loss, doesn't go off again just because the text changed (a camera switching
+        /// language) while the cause stays the same.
+        public static func == (a: Loss, b: Loss) -> Bool {
+            switch (a, b) {
+            case (.noBeat, .noBeat), (.disconnected, .disconnected), (.audioStopped, .audioStopped):
+                true
+            case let (.cameraStopped(causeA, reasonA), .cameraStopped(causeB, reasonB)):
+                causeA != nil || causeB != nil ? causeA == causeB : reasonA == reasonB
+            default:
+                false
+            }
+        }
     }
 
     public enum Status: Equatable, Sendable {
@@ -56,7 +72,7 @@ public struct SignalWatch: Sendable {
             return everConnected ? .lost(.disconnected) : .searching
         }
         if now.timeIntervalSince(at) > Self.beatTimeout { return .lost(.noBeat) }
-        if !beat.streaming { return .lost(.cameraStopped(reason: beat.reason)) }
+        if !beat.streaming { return .lost(.cameraStopped(cause: beat.cause, reason: beat.reason)) }
         return .live(beat)
     }
 }

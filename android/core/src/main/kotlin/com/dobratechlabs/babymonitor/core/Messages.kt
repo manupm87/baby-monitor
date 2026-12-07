@@ -27,6 +27,48 @@ public enum class Lullaby(public val id: String) {
     }
 }
 
+/**
+ * Why the camera sends no sound or no picture. [code] is the wire value in the heartbeat's `cause`
+ * (`docs/protocol.md`); each viewer shows it in its own language.
+ */
+public enum class CameraIssue(public val code: String) {
+    /** The camera app is in the background or the phone is locked. */
+    BACKGROUND("background"),
+
+    /** Another app is using the camera. */
+    CAMERA_IN_USE("camera-in-use"),
+
+    /** The camera app shares the screen with another app. */
+    SPLIT_VIEW("split-view"),
+
+    /** The phone is too hot to use the camera. */
+    OVERHEATED("overheated"),
+
+    /** Another interruption. */
+    CAMERA_INTERRUPTED("camera-interrupted"),
+
+    /** The app isn't allowed to use the camera. */
+    CAMERA_DENIED("camera-denied"),
+
+    /** The device has no camera. */
+    NO_CAMERA("no-camera"),
+
+    /** The camera couldn't be opened. */
+    CAMERA_UNAVAILABLE("camera-unavailable"),
+
+    /** The camera failed while running; it's being reopened. */
+    CAMERA_FAILED("camera-failed"),
+
+    /** A call or another app has the microphone. */
+    MICROPHONE_INTERRUPTED("microphone-interrupted"),
+    ;
+
+    public companion object {
+        /** The issue with this code, or null if this version doesn't know it. */
+        public fun of(code: String?): CameraIssue? = entries.firstOrNull { it.code == code }
+    }
+}
+
 /** A text that is a message of a known type but is missing a field or has one of the wrong type. */
 public class MalformedMessageException : Exception("malformed message")
 
@@ -56,11 +98,22 @@ public sealed interface Message {
         val viewers: Int,
         /** Night mode as actually applied, not as requested. */
         val night: Boolean,
-        /** Why it isn't streaming, or why there's no video. */
+        /**
+         * Why it isn't streaming, or why there's no video: human text in the camera's language. A fallback
+         * for viewers that don't know [cause].
+         */
         val reason: String? = null,
+        /**
+         * The same explanation as a stable code ([CameraIssue.code]), for the viewer to show in its own
+         * language. It may be a code this version doesn't know: then show [reason].
+         */
+        val cause: String? = null,
         /** What's playing on the camera ([Lullaby.id]), if anything. */
         val lullaby: String? = null,
-    ) : Message
+    ) : Message {
+        /** [cause] as a known issue, or null if missing or unknown to this version. */
+        val issue: CameraIssue? get() = CameraIssue.of(cause)
+    }
 
     /** The viewer asks for night mode on or off; the latest request wins. */
     public data class Night(val on: Boolean) : Message
@@ -119,6 +172,7 @@ public sealed interface Message {
                 put("viewers", viewers)
                 put("night", night)
                 put("reason", reason)
+                put("cause", cause)
                 put("lullaby", lullaby)
             }
             is Night -> {
@@ -162,6 +216,7 @@ public sealed interface Message {
                     viewers = o.int("viewers"),
                     night = o.bool("night"),
                     reason = o.optionalString("reason"),
+                    cause = o.optionalString("cause"),
                     lullaby = o.optionalString("lullaby"),
                 )
                 "night" -> Night(o.bool("on"))
