@@ -30,6 +30,8 @@ const EXTRA_SHAPES = {
   check: [['path', 'M5 12.5l4.5 4.5L19 7.5']],
   dot: [['circle', 12, 12, 3.5]],
   plug: [['path', 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0V8zM12 17v4']],
+  pause: [['path', 'M9 6v12M15 6v12']],
+  play: [['path', 'M8 5.5v13l11-6.5z']],
 } satisfies Record<string, Shape[]>
 
 type LandingIcon = IconName | keyof typeof EXTRA_SHAPES
@@ -59,10 +61,21 @@ export const REDIRECT_SCRIPT = `(function(){try{var c='[${CODE_ALPHABET}]{${CODE
 // picks the language.
 export const LANGUAGE_HINT_SCRIPT = `(function(){var n=navigator,l=n.languages&&n.languages.length?n.languages:[n.language||''],p='en',i,m;for(i=0;i<l.length;i++){m=/^(es|en)(-|$)/i.exec(String(l[i]).trim());if(m){p=m[1].toLowerCase();break}}if(p!==document.documentElement.lang)document.getElementById('lang-hint').hidden=false})()`
 
+// Where the "Pause animations" choice is remembered (only once it is pressed; unpausing deletes it).
+export const MOTION_KEY = 'bm.motion'
+
 // The animations (.anim) only run while in view: out of view they stop (class `off`), to save battery.
 // The pairing one (data-restart) starts again from the first step every time it comes into view.
-// Without this script (or without IntersectionObserver) they always run, which is fine too.
-export const MOTION_SCRIPT = `(function(){if(!('IntersectionObserver' in window))return;var o=new IntersectionObserver(function(es){es.forEach(function(e){var t=e.target,c=t.classList;if(!e.isIntersecting)return c.add('off');if(c.contains('off')&&t.hasAttribute('data-restart')){c.add('reset');void t.offsetWidth;c.remove('reset')}c.remove('off')})},{threshold:0.15});[].forEach.call(document.querySelectorAll('.anim'),function(el){o.observe(el)})})()`
+// "Pause animations" (.motion-toggle, a toggle button: aria-pressed) stops them all, in view or not, and the
+// choice is remembered on this device. The buttons are hidden in the HTML: they only show when this script
+// runs. Without this script they always run; without IntersectionObserver, they run unless paused.
+export const MOTION_SCRIPT = `(function(){var K='${MOTION_KEY}',d=document,els=[].slice.call(d.querySelectorAll('.anim')),bs=[].slice.call(d.querySelectorAll('.motion-toggle')),paused=false,seen=[],o=null;try{paused=localStorage.getItem(K)==='paused'}catch(e){}function apply(){els.forEach(function(el){if(paused||(o&&seen.indexOf(el)<0))el.classList.add('off');else el.classList.remove('off')});bs.forEach(function(b){b.setAttribute('aria-pressed',String(paused));b.hidden=false})}if('IntersectionObserver' in window)o=new IntersectionObserver(function(es){es.forEach(function(e){var t=e.target,c=t.classList,i=seen.indexOf(t);if(!e.isIntersecting){if(i>=0)seen.splice(i,1);return c.add('off')}if(i<0)seen.push(t);if(paused)return;if(c.contains('off')&&t.hasAttribute('data-restart')){c.add('reset');void t.offsetWidth;c.remove('reset')}c.remove('off')})},{threshold:0.15});bs.forEach(function(b){b.addEventListener('click',function(){paused=!paused;try{if(paused)localStorage.setItem(K,'paused');else localStorage.removeItem(K)}catch(e){}apply()})});apply();if(o)els.forEach(function(el){o.observe(el)})})()`
+
+// The headline's font file (Fraunces, the latin subset: it covers Spanish and English), preloaded so the
+// hero title doesn't wait for the stylesheet to ask for it. A path from the project root: Vite processes
+// <link rel="preload" href> like any asset in the HTML, and in the build it becomes the same fingerprinted
+// file that style.css's @import produces (a bare package name isn't resolved there).
+export const HEADLINE_FONT = '/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2'
 
 export type LandingOptions = {
   // The App Store listing; by default, the one in site.ts. `null`: the app isn't published yet.
@@ -183,20 +196,22 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
   const otherHref = other === 'en' ? PAGE_PATH.en : `${up}${STAY_QUERY}`
   const url = SITE_URL + PAGE_PATH[lang]
   const available = storeUrl !== null
+  const image = `${SITE_URL}og-${lang}.png`
 
   const structured = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
-    name: DICTIONARIES[lang]['title'],
+    name: 'Nana Baby Monitor',
     url: SITE_URL + APP_PATH,
     description: L['meta description'],
     applicationCategory: 'LifestyleApplication',
-    operatingSystem: 'iOS 16.4+',
+    // A web app: it runs in any modern browser; the camera needs Safari 16.4+ on iPhone.
+    operatingSystem: 'Any (Safari 16.4+ on iPhone)',
     browserRequirements: 'Safari 16.4+',
     inLanguage: ['es', 'en'],
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
-    publisher: { '@type': 'Organization', name: 'Dobra Tech Labs SL' },
+    publisher: { '@type': 'Organization', name: 'Dobra Tech Labs SL', url: SITE_URL },
   }
 
   const head = `<meta charset="UTF-8" />
@@ -218,11 +233,17 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
     <meta property="og:description" content="${t('meta description')}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:locale" content="${lang === 'es' ? 'es_ES' : 'en_US'}" />
-    <meta property="og:image" content="${SITE_URL}og-${lang}.png" />
+    <meta property="og:image" content="${image}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${t('og image alt')}" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${t('meta title')}" />
+    <meta name="twitter:description" content="${t('meta description')}" />
+    <meta name="twitter:image" content="${image}" />
+    <meta name="twitter:image:alt" content="${t('og image alt')}" />
     <script type="application/ld+json">${JSON.stringify(structured).replace(/</g, '\\u003c')}</script>
+    <link rel="preload" as="font" type="font/woff2" href="${HEADLINE_FONT}" crossorigin />
     <link rel="stylesheet" href="/src/landing/style.css" />`
 
   const step = (n: number, title: LandingKey, text: LandingKey) =>
@@ -232,8 +253,11 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
     `<li class="feature"><span class="feature-icon">${icon(glyph)}</span><h3>${t(title)}</h3><p>${t(text)}</p>${link}</li>`
 
   // An app feature: on top, its animated demo; below, the icon, the title and the text.
-  const animated = (kind: Demo, glyph: LandingIcon, title: LandingKey, text: LandingKey) =>
-    `<li class="feature feature-demo anim">${demo(kind, lang)}<h3>${icon(glyph)}<span>${t(title)}</span></h3><p>${t(text)}</p></li>`
+  const animated = (kind: Demo, glyph: LandingIcon, title: LandingKey, text: LandingKey, note?: LandingKey) =>
+    `<li class="feature feature-demo anim">${demo(kind, lang)}<h3>${icon(glyph)}<span>${t(title)}</span></h3><p>${t(text)}</p>${note ? `<p class="feature-note">${t(note)}</p>` : ''}</li>`
+
+  // "Pause animations": hidden until MOTION_SCRIPT runs (without it, it couldn't do anything).
+  const motionToggle = `<button type="button" class="motion-toggle" aria-pressed="false" hidden>${icon('pause')}${icon('play')}<span>${t('pause animations')}</span></button>`
 
   const points = (glyph: LandingIcon, keys: LandingKey[]) =>
     `<ul class="points" role="list">${keys.map((key) => `<li>${icon(glyph)}<span>${t(key)}</span></li>`).join('')}</ul>`
@@ -249,19 +273,20 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
     ? external(storeUrl, t('app download'), 'btn')
     : `<a class="btn" href="#${ids.versions}">${t('hero app')}<span class="tag">${t('app tag')}</span></a>`
 
-  const body = `<p class="lang-hint" id="lang-hint" lang="${other}" hidden>${t('other language notice')} <a href="${otherHref}">${t('other language go')}</a></p>
+  const body = `<a class="skip-link" href="#top">${t('skip link')}</a>
+    <p class="lang-hint" id="lang-hint" lang="${other}" hidden>${t('other language notice')} <a href="${otherHref}">${t('other language go')}</a></p>
     <script>${LANGUAGE_HINT_SCRIPT}</script>
     <header class="top">
-      <a class="logo" href="#top"><span class="mark" aria-hidden="true"></span>${escapeHtml(DICTIONARIES[lang]['title'])}</a>
+      <a class="logo" href="#top"><span class="mark" aria-hidden="true"></span><span class="logo-text">${escapeHtml(DICTIONARIES[lang]['title'])}</span></a>
       <nav class="nav" aria-label="${t('nav name')}">
         <a href="#${ids.how}">${t('nav how')}</a>
         <a href="#${ids.privacy}">${t('nav privacy')}</a>
         <a href="#${ids.versions}">${t('nav versions')}</a>
-        <a href="${otherHref}" lang="${other}" hreflang="${other}">${t('other language')}</a>
       </nav>
+      <a class="lang-link" href="${otherHref}" lang="${other}" hreflang="${other}">${t('other language')}</a>
       <a class="btn btn-accent btn-small" href="${app}">${t('nav open')}</a>
     </header>
-    <main id="top">
+    <main id="top" tabindex="-1">
       <section class="hero">
         <div class="hero-text">
           <p class="eyebrow">${t('hero eyebrow')}</p>
@@ -280,6 +305,7 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
         <header class="section-head">
           <h2 id="${ids.how}-title">${t('steps title')}</h2>
           <p>${t('steps text')}</p>
+          ${motionToggle}
         </header>
         <div class="flow anim" data-restart>
           ${flowStage(lang, L['flow image'], L['flow internet'])}
@@ -295,9 +321,10 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
         <header class="section-head">
           <h2 id="features-title">${t('features title')}</h2>
           <p>${t('features text')}</p>
+          ${motionToggle}
         </header>
         <ul class="features" role="list">
-          ${animated('alarm', 'no-signal', 'feature alarm title', 'feature alarm text')}
+          ${animated('alarm', 'no-signal', 'feature alarm title', 'feature alarm text', 'lock warning')}
           ${animated('sound', 'bars', 'feature sound title', 'feature sound text')}
           ${animated('night', 'moon', 'feature night title', 'feature night text')}
           ${animated('lan', 'shield', 'feature network title', 'feature network text')}
@@ -330,6 +357,7 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
             <h3 id="web-title">${t('web name')}</h3>
             <p>${t('web text')}</p>
             ${points('check', ['web point 1', 'web point 2', 'web point 3', 'web point 4'])}
+            <p class="version-note version-warn">${t('lock warning')}</p>
             <a class="btn btn-accent" href="${app}">${t('web open')}${icon('chevron')}</a>
           </article>
           <article class="version" aria-labelledby="native-title">

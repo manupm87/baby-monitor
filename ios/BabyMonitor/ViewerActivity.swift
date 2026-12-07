@@ -19,6 +19,8 @@ final class ViewerActivity {
     private var state = State(signal: .searching, night: false, lullaby: nil, snapshot: 0)
     private var lastPush: Date?
     private var running = false
+    /// Why the signal was lost, for the alert when it changes to lost.
+    private var reason: String?
 
     func start() {
         running = true
@@ -36,8 +38,9 @@ final class ViewerActivity {
         Task { await activity?.end(nil, dismissalPolicy: .immediate) }
     }
 
-    /// On every viewer tick (once a second).
-    func update(signal: State.Signal, night: Bool, lullaby: String?) {
+    /// On every viewer tick (once a second). `reason`: why the signal is lost, if it is.
+    func update(signal: State.Signal, night: Bool, lullaby: String?, reason: String? = nil) {
+        self.reason = reason
         var next = state
         next.signal = signal
         next.night = night
@@ -86,9 +89,13 @@ final class ViewerActivity {
         }
         guard let activity else { return }
         if next == state, let lastPush, Date().timeIntervalSince(lastPush) < Self.refreshEvery { return }
+        // Just lost: it lights up the screen and sounds (or a banner on phones without a Dynamic Island).
+        let alert = next.signal == .lost && state.signal != .lost
+            ? AlertConfiguration(title: "No signal", body: "\(reason ?? "")", sound: .default)
+            : nil
         state = next
         lastPush = Date()
         let content = ActivityContent(state: next, staleDate: Date().addingTimeInterval(Self.staleAfter))
-        Task { await activity.update(content) }
+        Task { await activity.update(content, alertConfiguration: alert) }
     }
 }

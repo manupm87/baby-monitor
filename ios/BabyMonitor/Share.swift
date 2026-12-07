@@ -11,7 +11,7 @@ enum ShareSheet {
     /// aren't tappable in most messaging apps, so the text says how to use it: copy the message and
     /// paste it in the app, which finds the link inside it.
     static func message(for link: URL) -> String {
-        String(localized: "To watch the baby from your phone, on the same Wi-Fi: open Monitor, copy this message and tap ••• › Paste Link to Another Camera.\n\(link.absoluteString)",
+        String(localized: "To watch the baby from your phone, on the same Wi-Fi: open Nana, copy this message and tap ••• › Paste Link to Another Camera.\n\(link.absoluteString)",
                comment: "Shared pairing message. The menu item name must match the one in the app.")
     }
 

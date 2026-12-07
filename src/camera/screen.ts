@@ -1,8 +1,8 @@
 import { shareUrl } from '../house'
 import { joinHouse, type Link } from '../link'
-import { h, type CameraDeps } from '../screen'
+import { h, screenHeading, setText, type CameraDeps } from '../screen'
 import { T, errorText, fill } from '../texts'
-import { captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
+import { captureErrorDetail, captureErrorMessage, startCapture, videoConstraints, type Facing } from './capture'
 import { describeCapture, restartReason, type RestartReason } from './capturediag'
 import { describeControls, frameRateReached, nightConstraints, nightDisplay } from './night'
 import { CaptureWatchdog, STALL_MS, tracksAlive } from './watchdog'
@@ -48,12 +48,20 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const recDot = h('span', { className: 'dot dot-muted' })
   const recText = h('span', { textContent: T['camera starting'] })
   const status = h('p', { className: 'pill status pill-muted' }, recDot, recText)
+  status.setAttribute('role', 'status')
   const viewersText = h('span', {})
   const viewersPill = h('p', { className: 'pill viewers', hidden: true }, icon('eye'), viewersText)
-  const captureNotice = h('p', { className: 'notice notice-error', hidden: true }) // why it isn't streaming
+  // Why it isn't streaming, and "Try again". The alert is the text alone: the button isn't read out with it.
+  const captureText = h('p', {})
+  captureText.setAttribute('role', 'alert')
+  const retry = h('button', { type: 'button', className: 'btn notice-action', textContent: T['try again'] })
+  const captureNotice = h('div', { className: 'notice notice-error', hidden: true }, h('div', { className: 'notice-body' }, captureText, retry))
   const duplicate = h('p', { className: 'notice notice-warn', textContent: T['camera duplicate'], hidden: true })
+  duplicate.setAttribute('role', 'status')
   const linkError = h('p', { className: 'notice notice-error', hidden: true })
+  linkError.setAttribute('role', 'alert')
   const wakeWarning = h('p', { className: 'notice notice-warn', textContent: T['no wake lock'], hidden: true })
+  wakeWarning.setAttribute('role', 'status')
   const preview = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
   const feed = h('div', { className: 'feed' }, preview, h('div', { className: 'feed-top' }, back, status, viewersPill))
   const flip = action('flip', T['action flip'], T['switch camera button'])
@@ -65,16 +73,19 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   const nightWarn = h('p', { className: 'tray-warn', textContent: T['night unsupported camera'], hidden: true })
   const controls = h('p', { className: 'diag' }) // which controls this camera offers (night mode)
   const captureLine = h('p', { className: 'diag' }) // what the capture watchdog sees (diagnostics)
+  const errorLine = h('p', { className: 'diag', hidden: true }) // the last getUserMedia error, by its name
   const tech = h(
     'details',
     { className: 'tech' },
     h('summary', {}, icon('chevron'), T['technical details']),
     controls,
     captureLine,
+    errorLine,
   )
   const screen = h(
-    'div',
+    'main',
     { className: 'screen camera' },
+    screenHeading(T['camera button']),
     h('div', { className: 'camera-stage' }, feed, captureNotice, duplicate, linkError, wakeWarning),
     h(
       'div',
@@ -101,8 +112,8 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     status.className = `pill status pill-${tone}`
     recDot.className = `dot ${tone === 'muted' ? 'dot-muted' : 'dot-alert'}`
     recDot.hidden = tone === 'alert'
-    recText.textContent = !state ? T['camera starting'] : state.ok ? T['camera streaming'] : T['camera stopped']
-    captureNotice.textContent = state && !state.ok ? state.reason : ''
+    setText(recText, !state ? T['camera starting'] : state.ok ? T['camera streaming'] : T['camera stopped'])
+    setText(captureText, state && !state.ok ? state.reason : '')
     captureNotice.hidden = !state || state.ok
     // Stopped without ever having had a picture: the empty card stays short, so the notice and the tray
     // are visible without scrolling. While opening, 3 / 4; with a picture, the video's aspect ratio.
@@ -133,6 +144,11 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
   let busy = true // a getUserMedia is in progress
   let lastAttemptAt = performance.now()
   let captureError: string | null = null
+  // The technical side of the last getUserMedia error (its name), for "Technical details".
+  const showErrorDetail = (err: unknown) => {
+    errorLine.textContent = fill(T['diag capture error'], { name: captureErrorDetail(err) })
+    errorLine.hidden = false
+  }
   // Tracks that may be on the connections' senders; replaceTrack starts from them.
   let sending = new Set<MediaStreamTrack>()
   const present = new Map<string, object>() // viewers that said hello and haven't left
@@ -398,6 +414,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
           if (auto) lastRestartError = null
           facing = next
           captureError = null
+          errorLine.hidden = true
           useStream(fresh)
           const replaced = await replaceAll(room, fresh)
           if (stopped) return
@@ -409,6 +426,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
           if (stopped) return
           if (auto) lastRestartError = errorName(err)
           captureError = captureErrorMessage(err)
+          showErrorDetail(err)
           dog.trackEnded()
         },
       )
@@ -443,6 +461,7 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
 
   const start = (captured: MediaStream) => {
     busy = false
+    errorLine.hidden = true
     watchdog = new CaptureWatchdog(() => performance.now())
     useStream(captured)
     sending = new Set(captured.getTracks())
@@ -513,15 +532,31 @@ export function mountCamera(root: HTMLElement, { code, go, firstRun }: CameraDep
     )
   }
 
-  startCapture(facing).then(
-    (captured) => {
-      if (stopped) stopTracks(captured)
-      else start(captured)
-    },
-    (err: unknown) => {
-      if (!stopped) showRecording({ ok: false, reason: captureErrorMessage(err) })
-    },
-  )
+  // The first capture. If it fails there is no watchdog yet to try again: "Try again" calls it again.
+  const firstCapture = () => {
+    busy = true
+    lastAttemptAt = performance.now()
+    showRecording(null)
+    startCapture(facing).then(
+      (captured) => {
+        if (stopped) stopTracks(captured)
+        else start(captured)
+      },
+      (err: unknown) => {
+        busy = false
+        if (stopped) return
+        showErrorDetail(err)
+        showRecording({ ok: false, reason: captureErrorMessage(err) })
+      },
+    )
+  }
+  // "Try again": the first capture again, or a new capture like the watchdog's (it doesn't wait for STALL_MS).
+  retry.onclick = () => {
+    if (busy) return
+    if (watchdog) recapture(facing)
+    else firstCapture()
+  }
+  firstCapture()
 
   return () => {
     stopped = true

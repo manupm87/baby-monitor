@@ -4,15 +4,17 @@
 import type { LandingKey } from './en'
 
 export const es: Record<LandingKey, string> = {
-  'meta title': 'Monitor de bebé: vídeo y sonido en directo, solo por tu wifi',
+  'meta title': 'Nana, el monitor de bebé: vídeo y sonido en directo, solo por tu wifi',
   'meta description':
-    'Usa los dispositivos que ya tienes como monitor de bebé. Vídeo y sonido en directo y cifrados, que no se graban ni salen de tu wifi. Sin cuentas y sin instalar nada.',
+    'Nana convierte los dispositivos que ya tienes en un monitor de bebé. Vídeo y sonido en directo y cifrados, que no salen de tu wifi. No se graba nada salvo que tú hagas una foto o un vídeo. Sin cuentas y sin instalar nada.',
 
   'nav name': 'Secciones',
   'nav how': 'Cómo funciona',
   'nav privacy': 'Privacidad',
   'nav versions': 'Aplicación para iPhone',
   'nav open': 'Abrir la versión web',
+  'skip link': 'Saltar al contenido',
+  'pause animations': 'Pausar animaciones',
   'other language': 'English',
   'other language notice': 'This page is available in English.',
   'other language go': 'Read in English',
@@ -20,11 +22,12 @@ export const es: Record<LandingKey, string> = {
   'hero eyebrow': 'Privado · Local · Sin cuentas',
   'hero title': 'El monitor de bebé que no sale de tu wifi',
   'hero text':
-    'Deja un dispositivo con el bebé y míralo y escúchalo en directo desde otro. El vídeo y el sonido viajan cifrados, directamente entre tus dispositivos: no se graban ni pasan por ningún servidor.',
+    'Deja un dispositivo con el bebé y míralo y escúchalo en directo desde otro. El vídeo y el sonido viajan cifrados, directamente entre tus dispositivos, sin pasar por ningún servidor. No se graba nada salvo que tú hagas una foto o un vídeo.',
   'hero use': 'Usar la versión web',
   'hero app': 'Aplicación para iPhone',
   'hero note': 'Gratis, sin instalar nada y sin cuentas.',
   'hero image': 'Ilustración: un espectador en directo y, detrás, la cámara emitiendo.',
+  'og image alt': 'El texto «El monitor de bebé que no sale de tu wifi» junto a dos pantallas: un espectador en directo y la cámara emitiendo.',
 
   'steps title': 'Tres pasos y ya está',
   'steps text': 'Con dos dispositivos en la misma wifi. No hay nada que instalar ni nada que registrar.',
@@ -60,12 +63,13 @@ export const es: Record<LandingKey, string> = {
   'feature camera title': 'La cámara se cuida sola',
   'feature camera text':
     'Mantiene la pantalla encendida y atenuada, y vuelve a abrir la cámara si deja de emitir.',
+  'lock warning': 'Mantén el espectador desbloqueado y con la página abierta: con la pantalla bloqueada, la alarma puede no sonar.',
 
   'privacy title': 'Lo que pasa en tu wifi se queda en tu wifi',
   'privacy text': 'No depende de una promesa: es cómo está hecho, y se puede comprobar.',
-  'privacy nothing title': 'Nada se graba',
+  'privacy nothing title': 'Nada se graba sin que tú lo decidas',
   'privacy nothing text':
-    'El vídeo y el sonido no se graban ni se guardan. Sin cuentas, sin cookies, sin analítica y sin publicidad.',
+    'No se graba nada salvo que tú hagas una foto o un vídeo, y entonces se queda solo en tu dispositivo. Sin cuentas, sin cookies, sin analítica y sin publicidad.',
   'privacy direct title': 'Directo entre tus dispositivos',
   'privacy direct text':
     'El vídeo y el sonido viajan cifrados, de un dispositivo a otro y por tu wifi. Se rechaza cualquier ruta que salga de la red local.',
@@ -83,7 +87,7 @@ export const es: Record<LandingKey, string> = {
   'web tag': 'Lite · Disponible',
   'web text': 'Funciona en el navegador, sin instalar nada.',
   'web point 1': 'Cámara y espectador en Safari, con iOS 16.4 o posterior; el espectador, también en el navegador de un ordenador.',
-  'web point 2': 'Internet solo para conectar; después, el vídeo y el sonido siguen por tu wifi.',
+  'web point 2': 'Necesita internet para que los dispositivos se encuentren; el vídeo y el sonido se quedan en tu wifi.',
   'web point 3': 'En la cámara, la página abierta y en primer plano.',
   'web point 4': 'Gratis, sin publicidad y sin compras.',
   'web open': 'Abrir la versión web',
@@ -111,7 +115,7 @@ export const es: Record<LandingKey, string> = {
   'requirement 1': 'Todos los dispositivos en la misma wifi. Las redes de invitados y las que aíslan a los dispositivos entre sí no sirven.',
   'requirement 2': 'El dispositivo cámara, enchufado.',
   'requirement 3': 'En iPhone, Safari con iOS 16.4 o posterior.',
-  'requirement 4': 'Internet en el momento de conectar.',
+  'requirement 4': 'Conexión a internet, para que los dispositivos se encuentren.',
 
   'faq title': 'Preguntas frecuentes',
   'question away': '¿Puedo ver al bebé desde fuera de casa?',
@@ -119,10 +123,10 @@ export const es: Record<LandingKey, string> = {
     'No. El vídeo y el sonido solo viajan por tu wifi: es lo que los mantiene privados. Desde otra red, el espectador no encuentra la cámara.',
   'question recording': '¿Se graba o se guarda algo?',
   'answer recording':
-    'No. No hay grabaciones, ni cuentas, ni historial. Cada dispositivo guarda solo el código de emparejamiento y el ajuste de brillo, y «Desvincular este dispositivo» borra el código.',
+    'Solo si tú haces una foto o un vídeo, y entonces se queda solo en tu dispositivo. No hay cuentas ni historial. Cada dispositivo guarda solo el código de emparejamiento y el ajuste de brillo, y «Desvincular este dispositivo» borra el código.',
   'question internet': '¿Necesita internet?',
   'answer internet':
-    'La versión web, solo para que los dispositivos se encuentren al conectar. Una vez conectados, el vídeo y el sonido siguen aunque internet se caiga; para volver a conectar hace falta otra vez.',
+    'Sí, la versión web lo necesita: los dispositivos se encuentran a través de servidores públicos en internet. El vídeo y el sonido no pasan por ellos: viajan solo por tu wifi.',
   'question dropout': '¿Qué pasa si se corta?',
   'answer dropout':
     'El espectador da la alarma: la pantalla en rojo, el motivo y un timbre que se repite. Salta si pasan 8 segundos sin noticias de la cámara, si la cámara deja de emitir o se desconecta, o si el sonido de tu dispositivo lleva 5 segundos parado. Mantén abierta la página del espectador: con el dispositivo bloqueado, el sistema puede pausarla.',

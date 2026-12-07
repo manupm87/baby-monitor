@@ -1,7 +1,7 @@
 import { WakeKeeper } from '../wakelock'
 import { describeRoute, routeBadge, type Route } from '../diag'
 import { joinHouse, type Link } from '../link'
-import { h, type Screen } from '../screen'
+import { h, screenHeading, setText, type Screen } from '../screen'
 import { T, errorText, fill } from '../texts'
 import { icon } from '../ui/icons'
 import { createAlarm, type Alarm } from './alarm'
@@ -41,6 +41,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   const statusDot = h('span', { className: 'dot' })
   const statusText = h('span', {})
   const status = h('p', { className: 'pill status', hidden: true }, statusDot, statusText)
+  status.setAttribute('role', 'status')
   const netText = h('span', {})
   const net = h('button', { type: 'button', className: 'pill net', hidden: true }, icon('shield'), netText)
   const diag = h('p', { className: 'diag', id: 'viewer-route', hidden: true })
@@ -77,8 +78,11 @@ export const mountViewer: Screen = (root, { code, go }) => {
   lost.setAttribute('role', 'alert')
 
   const longSearch = h('p', { className: 'notice notice-warn', textContent: T['long search'], hidden: true })
+  longSearch.setAttribute('role', 'status')
   const searchInfo = h('p', { className: 'notice notice-warn', hidden: true }) // the camera is there but isn't streaming (no alarm)
+  searchInfo.setAttribute('role', 'status')
   const linkError = h('p', { className: 'notice notice-error', hidden: true })
+  linkError.setAttribute('role', 'alert')
   // The image is muted; the sound plays through a separate <audio> with the same stream, which iOS lets
   // keep going with the screen locked. It only plays after a tap.
   const video = h('video', { defaultMuted: true, muted: true, playsInline: true, autoplay: true })
@@ -97,7 +101,7 @@ export const mountViewer: Screen = (root, { code, go }) => {
   comforts.el.hidden = true
   comforts.el.append(diag)
   const stage = h('div', { className: 'viewer-stage' }, feed, longSearch, searchInfo, linkError)
-  const screen = h('div', { className: 'screen viewer' }, stage, comforts.el, audio)
+  const screen = h('main', { className: 'screen viewer' }, screenHeading(T['viewer button']), stage, comforts.el, audio)
   root.append(screen)
   back.onclick = () => go('setup')
 
@@ -293,11 +297,11 @@ export const mountViewer: Screen = (root, { code, go }) => {
     // isn't taken away.
     if (opening) silence.focus({ preventScroll: true })
     rings.hidden = !!shown || view.lost
-    statusText.textContent = view.status
+    setText(statusText, view.status)
     status.hidden = !view.status
     statusDot.className = `dot ${view.status === T['viewer live'] ? 'dot-ok' : view.status === T['viewer searching'] ? 'dot-muted' : 'dot-warn'}`
     longSearch.hidden = !view.longSearch
-    searchInfo.textContent = view.info ?? ''
+    setText(searchInfo, view.info ?? '')
     searchInfo.hidden = view.info === null
     // A link error only matters while there is no live feed.
     linkError.hidden = !linkError.textContent || m.state === 'live'

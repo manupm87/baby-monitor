@@ -1,10 +1,20 @@
 import { test, expect } from 'vitest'
 import { generateCode, LEGACY_STORAGE_KEY, STORAGE_KEY } from '../src/house'
-import { LANDING_TEXTS, LANGUAGE_HINT_SCRIPT, REDIRECT_SCRIPT, landingLanguage, renderLanding } from '../src/landing/page'
-import { APP_PATH, REPO_URL, SITE_URL, STAY_QUERY, landingFromApp } from '../src/landing/site'
+import {
+  HEADLINE_FONT,
+  LANDING_TEXTS,
+  LANGUAGE_HINT_SCRIPT,
+  MOTION_KEY,
+  MOTION_SCRIPT,
+  REDIRECT_SCRIPT,
+  landingLanguage,
+  renderLanding,
+} from '../src/landing/page'
+import { APP_PATH, PAGE_PATH, REPO_URL, SITE_URL, STAY_QUERY, landingFromApp } from '../src/landing/site'
 import { en } from '../src/landing/texts/en'
 import { es } from '../src/landing/texts/es'
 import { DICTIONARIES } from '../src/texts'
+import sitemap from '../public/sitemap.xml?raw'
 
 const page = (lang: 'es' | 'en', storeUrl: string | null = null) => {
   const { head, body } = renderLanding(lang, { storeUrl })
@@ -70,9 +80,63 @@ test('each page head carries its canonical address, both language alternates and
   }
   expect(spanish).toContain(`<meta property="og:image" content="${SITE_URL}og-es.png" />`)
   expect(english).toContain(`<meta property="og:image" content="${SITE_URL}og-en.png" />`)
-  // The structured data is valid JSON and points to the web version.
+  // The structured data is valid JSON and points to the web version: a web app, for any system.
   const json = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(spanish)![1]
-  expect(JSON.parse(json)).toMatchObject({ '@type': 'WebApplication', url: `${SITE_URL}${APP_PATH}`, offers: { price: '0' } })
+  expect(JSON.parse(json)).toMatchObject({
+    '@type': 'WebApplication',
+    url: `${SITE_URL}${APP_PATH}`,
+    operatingSystem: 'Any (Safari 16.4+ on iPhone)',
+    offers: { price: '0' },
+    publisher: { '@type': 'Organization', url: SITE_URL },
+  })
+})
+
+test('each page head carries the share card for every network: the image with its description, title and text', () => {
+  for (const lang of ['es', 'en'] as const) {
+    const L = LANDING_TEXTS[lang]
+    const { head } = page(lang)
+    const image = `${SITE_URL}og-${lang}.png`
+    expect(head).toContain(`<meta property="og:image:alt" content="${L['og image alt']}" />`)
+    expect(head).toContain('<meta name="twitter:card" content="summary_large_image" />')
+    expect(head).toContain(`<meta name="twitter:title" content="${L['meta title']}" />`)
+    expect(head).toContain(`<meta name="twitter:description" content="${L['meta description']}" />`)
+    expect(head).toContain(`<meta name="twitter:image" content="${image}" />`)
+    expect(head).toContain(`<meta name="twitter:image:alt" content="${L['og image alt']}" />`)
+    // The headline font, preloaded (Vite turns the path into the fingerprinted file).
+    expect(head).toContain(`<link rel="preload" as="font" type="font/woff2" href="${HEADLINE_FONT}" crossorigin />`)
+  }
+})
+
+test('the sitemap lists the landing page in both languages, at the deployed address, and not the web version', () => {
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+  expect(locs).toEqual([SITE_URL + PAGE_PATH.es, SITE_URL + PAGE_PATH.en])
+  expect(sitemap).not.toContain(SITE_URL + APP_PATH)
+})
+
+test('the page doesn\'t promise what isn\'t so: "never recorded", or working without the internet', () => {
+  for (const text of Object.values(en)) expect(text).not.toMatch(/never recorded|no recordings|even if the internet goes down/i)
+  for (const text of Object.values(es)) expect(text).not.toMatch(/no se graban|no hay grabaciones|aunque internet se caiga/i)
+  for (const lang of ['es', 'en'] as const) {
+    const L = LANDING_TEXTS[lang]
+    const { body } = page(lang)
+    // The lock warning, visible on the web version card and under the alarm.
+    const web = /<article class="version version-accent"[^>]*>(.*?)<\/article>/s.exec(body)![1]
+    expect(web).toContain(`<p class="version-note version-warn">${L['lock warning']}</p>`)
+    expect(body).toMatch(new RegExp(`${L['feature alarm text']}</p><p class="feature-note">${L['lock warning']}</p>`))
+  }
+})
+
+test('the header: a skip link first, the sections in their navigation, and the other language outside it', () => {
+  for (const lang of ['es', 'en'] as const) {
+    const L = LANDING_TEXTS[lang]
+    const { body } = page(lang)
+    expect(body.trimStart().startsWith(`<a class="skip-link" href="#top">${L['skip link']}</a>`)).toBe(true)
+    expect(body).toContain('<main id="top" tabindex="-1">')
+    const nav = /<nav class="nav"[^>]*>(.*?)<\/nav>/s.exec(body)![1]
+    expect(nav).not.toContain(L['other language'])
+    const header = /<header class="top">(.*?)<\/header>/s.exec(body)![1]
+    expect(header).toMatch(new RegExp(`<a class="lang-link" href="[^"]+" lang="\\w+" hreflang="\\w+">${L['other language']}</a>`))
+  }
 })
 
 test('links between pages are relative: the web version, the other language and the page\'s own anchors', () => {
@@ -248,4 +312,117 @@ test('the other-language notice shows only when the browser prefers the other on
   // Without `languages`, `language` counts.
   expect(hintShown('es', undefined, 'en-US')).toBe(true)
   expect(hintShown('es', [], 'es-MX')).toBe(false)
+})
+
+// The animations script, run with a fake page: `.anim` elements, the "Pause animations" buttons, storage
+// and an IntersectionObserver that the test drives.
+function motionPage({ stored = null as string | null | Error, observer = true } = {}) {
+  const el = (restart = false) => {
+    const classes = new Set<string>()
+    return {
+      classList: {
+        add: (c: string) => void classes.add(c),
+        remove: (c: string) => void classes.delete(c),
+        contains: (c: string) => classes.has(c),
+      },
+      hasAttribute: (name: string) => restart && name === 'data-restart',
+      offsetWidth: 0,
+      get off() {
+        return classes.has('off')
+      },
+    }
+  }
+  const anims = [el(true), el(), el()]
+  const clicks: (() => void)[] = []
+  const buttons = [0, 1].map(() => {
+    const attrs: Record<string, string> = {}
+    return {
+      hidden: true,
+      attrs,
+      setAttribute: (name: string, value: string) => void (attrs[name] = value),
+      addEventListener: (type: string, fn: () => void) => void (type === 'click' && clicks.push(fn)),
+    }
+  })
+  const store: Record<string, string> = {}
+  if (typeof stored === 'string') store[MOTION_KEY] = stored
+  const localStorage = {
+    getItem(key: string) {
+      if (stored instanceof Error) throw stored
+      return key in store ? store[key] : null
+    },
+    setItem(key: string, value: string) {
+      if (stored instanceof Error) throw stored
+      store[key] = value
+    },
+    removeItem(key: string) {
+      if (stored instanceof Error) throw stored
+      delete store[key]
+    },
+  }
+  let callback: ((entries: { target: unknown; isIntersecting: boolean }[]) => void) | null = null
+  class IntersectionObserver {
+    constructor(fn: typeof callback) {
+      callback = fn
+    }
+    observe() {}
+  }
+  const document = { querySelectorAll: (selector: string) => (selector === '.anim' ? anims : selector === '.motion-toggle' ? buttons : []) }
+  const window = observer ? { IntersectionObserver } : {}
+  new Function('window', 'document', 'localStorage', 'IntersectionObserver', MOTION_SCRIPT)(window, document, localStorage, IntersectionObserver)
+  return {
+    anims,
+    buttons,
+    store,
+    click: () => clicks[0](),
+    clickSecond: () => clicks[1](),
+    view: (i: number, inView: boolean) => callback!([{ target: anims[i], isIntersecting: inView }]),
+    pressed: () => buttons.map((b) => b.attrs['aria-pressed']),
+  }
+}
+
+test('"Pause animations" shows once the script runs, and stops every animation, in view or not', () => {
+  const p = motionPage()
+  expect(p.buttons.every((b) => !b.hidden)).toBe(true)
+  expect(p.pressed()).toEqual(['false', 'false'])
+  // Out of view until the observer says otherwise; in view, running.
+  expect(p.anims.map((a) => a.off)).toEqual([true, true, true])
+  p.view(0, true)
+  p.view(1, true)
+  expect(p.anims.map((a) => a.off)).toEqual([false, false, true])
+
+  p.click()
+  expect(p.pressed()).toEqual(['true', 'true']) // both buttons say the same
+  expect(p.anims.map((a) => a.off)).toEqual([true, true, true])
+  // Coming into view doesn't start them while paused.
+  p.view(2, true)
+  expect(p.anims[2].off).toBe(true)
+  expect(p.store[MOTION_KEY]).toBe('paused')
+
+  // Pressed again (from the other button): those in view run again; the one out of view stays stopped.
+  p.view(1, false)
+  p.clickSecond()
+  expect(p.pressed()).toEqual(['false', 'false'])
+  expect(p.anims.map((a) => a.off)).toEqual([false, true, false])
+  expect(p.store).toEqual({})
+})
+
+test('"Pause animations" is remembered on this device, and storage that throws changes nothing', () => {
+  const p = motionPage({ stored: 'paused' })
+  expect(p.pressed()).toEqual(['true', 'true'])
+  p.view(0, true)
+  expect(p.anims[0].off).toBe(true)
+
+  const blocked = motionPage({ stored: new Error('blocked') })
+  blocked.view(0, true)
+  expect(blocked.anims[0].off).toBe(false)
+  expect(() => blocked.click()).not.toThrow()
+  expect(blocked.pressed()).toEqual(['true', 'true'])
+  expect(blocked.anims[0].off).toBe(true)
+})
+
+test('without IntersectionObserver, the animations run unless paused', () => {
+  const p = motionPage({ observer: false })
+  expect(p.anims.map((a) => a.off)).toEqual([false, false, false])
+  p.click()
+  expect(p.anims.map((a) => a.off)).toEqual([true, true, true])
 })

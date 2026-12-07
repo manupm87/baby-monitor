@@ -11,9 +11,9 @@ import { mountSetup } from './setup/screen'
 import { LANG, T } from './texts'
 import { mountViewer } from './viewer/screen'
 
-// The language chosen on load (texts.ts), for the document too: screen readers and the tab title.
+// The language chosen on load (texts.ts), for the document too: screen readers. The tab title goes with
+// each screen (show()).
 document.documentElement.lang = LANG
-document.title = T['title']
 
 // localStorage can throw (Safari private mode, blocked storage): then the code from the fragment, if
 // any, is used, and lives only in memory for this session.
@@ -36,13 +36,28 @@ history.replaceState(null, '', location.pathname)
 
 let unmount = () => {}
 
+// The tab title for each screen: the app's name, after the screen's on the camera and the viewer.
+const TITLES: Record<ScreenName, string> = {
+  setup: T['title'],
+  camera: `${T['camera button']} · ${T['title']}`,
+  viewer: `${T['viewer button']} · ${T['title']}`,
+}
+
 // `firstRun` only when "Camera" has just created the code on this device.
 function show(to: ScreenName, firstRun = false): void {
   unmount()
   const current = code
+  let shown: ScreenName = 'setup'
   if (to === 'setup' || !current) unmount = mountSetup(root, { code: current, go, firstCamera, firstViewer, forget })
-  else if (to === 'camera') unmount = mountCamera(root, { code: current, go, firstRun })
-  else unmount = mountViewer(root, { code: current, go })
+  else {
+    shown = to
+    unmount = to === 'camera' ? mountCamera(root, { code: current, go, firstRun }) : mountViewer(root, { code: current, go })
+  }
+  document.title = TITLES[shown]
+  // A screen reader starts reading the new screen from its heading, and the keyboard from the top of it.
+  // Not if something already took the focus while mounting (a sheet that opens by itself).
+  const active = document.activeElement
+  if (!active || active === document.body) root.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
 }
 
 function go(to: ScreenName): void {

@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "%@ · Stop" : {
       "localizations" : {
         "es" : {
@@ -123,12 +133,42 @@
         }
       }
     },
+    "Camera access is off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a la cámara está desactivado"
+          }
+        }
+      }
+    },
+    "Camera access is off. Turn it on in Settings to send the picture. The sound continues." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a la cámara está desactivado. Actívalo en Ajustes para enviar la imagen. El sonido sigue."
+          }
+        }
+      }
+    },
     "Camera interrupted" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cámara interrumpida"
+          }
+        }
+      }
+    },
+    "Camera picture" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen de la cámara"
           }
         }
       }
@@ -143,22 +183,12 @@
         }
       }
     },
-    "Can’t advertise the camera on the Wi-Fi network (%@)." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede anunciar la cámara en la wifi (%@)."
-          }
-        }
-      }
-    },
     "Can’t find the camera. Check that it’s in camera mode and that both devices are on the same Wi-Fi (not the guest network)." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No encuentro la cámara. Comprueba que está en modo cámara y que los dos estáis en la misma wifi (no la de invitados)."
+            "value" : "No se encuentra la cámara. Comprueba que está en modo cámara y que los dos dispositivos están en la misma wifi (no la de invitados)."
           }
         }
       }
@@ -173,22 +203,12 @@
         }
       }
     },
-    "Can’t search the Wi-Fi network (%@)." : {
+    "Can’t search the Wi-Fi network right now. Check that Wi-Fi is on. The app keeps trying on its own." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se puede buscar en la wifi (%@)."
-          }
-        }
-      }
-    },
-    "Couldn’t open the camera: %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo abrir la cámara: %@"
+            "value" : "Ahora no se puede buscar en la wifi. Comprueba que la wifi está activada. La app sigue intentándolo sola."
           }
         }
       }
@@ -248,7 +268,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Girar"
+            "value" : "Cambiar cámara"
           }
         }
       }
@@ -263,6 +283,16 @@
         }
       }
     },
+    "Forget this camera?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidar esta cámara?"
+          }
+        }
+      }
+    },
     "It’s an aid for hearing and seeing your baby from another room. It isn’t a medical device or a certified safety device, and it doesn’t replace watching over your baby." : {
       "localizations" : {
         "es" : {
@@ -273,12 +303,12 @@
         }
       }
     },
-    "Licenses" : {
+    "License" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Licencias"
+            "value" : "Licencia"
           }
         }
       }
@@ -293,12 +323,42 @@
         }
       }
     },
+    "Local network access is off, so the camera can’t be found. Turn it on in Settings › Privacy & Security › Local Network." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a la red local está desactivado, así que no se encuentra la cámara. Actívalo en Ajustes › Privacidad y seguridad › Red local."
+          }
+        }
+      }
+    },
+    "Local network access is off, so viewers can’t find this camera. Turn it on in Settings › Privacy & Security › Local Network." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a la red local está desactivado, así que los espectadores no encuentran esta cámara. Actívalo en Ajustes › Privacidad y seguridad › Red local."
+          }
+        }
+      }
+    },
     "Local network only" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo red local"
+          }
+        }
+      }
+    },
+    "Looking for the camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando la cámara"
           }
         }
       }
@@ -318,7 +378,27 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nana"
+            "value" : "Música"
+          }
+        }
+      }
+    },
+    "Microphone access is off, so viewers can’t hear anything. Turn it on in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso al micrófono está desactivado, así que los espectadores no oyen nada. Actívalo en Ajustes."
+          }
+        }
+      }
+    },
+    "Microphone access is off. Turn it on in Settings to talk." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso al micrófono está desactivado. Actívalo en Ajustes para hablar."
           }
         }
       }
@@ -330,6 +410,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Luna"
+          }
+        }
+      }
+    },
+    "Needs the picture" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita la imagen"
           }
         }
       }
@@ -404,26 +494,6 @@
         }
       }
     },
-    "No microphone permission. Turn it on in Settings." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin permiso de micrófono. Actívalo en Ajustes."
-          }
-        }
-      }
-    },
-    "No permission to save to Photos. Turn it on in Settings." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin permiso para guardar en Fotos. Actívalo en Ajustes."
-          }
-        }
-      }
-    },
     "No picture has arrived yet" : {
       "localizations" : {
         "es" : {
@@ -444,6 +514,16 @@
         }
       }
     },
+    "No signal: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin señal: %@"
+          }
+        }
+      }
+    },
     "Noise" : {
       "comment" : "Short lullaby name: white noise",
       "localizations" : {
@@ -455,12 +535,22 @@
         }
       }
     },
+    "Not talking" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin hablar"
+          }
+        }
+      }
+    },
     "Nothing is coming through from the camera." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No llegan noticias de la cámara."
+            "value" : "La cámara no responde: no llega ni imagen ni sonido."
           }
         }
       }
@@ -485,6 +575,26 @@
         }
       }
     },
+    "Notifications are off: you won’t be told if the signal is lost while the app is closed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notificaciones están desactivadas: no te avisaremos si se pierde la señal con la app cerrada."
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
     "Off" : {
       "comment" : "Lullaby picker: nothing playing",
       "localizations" : {
@@ -492,6 +602,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apagado"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
           }
         }
       }
@@ -526,12 +656,43 @@
         }
       }
     },
+    "Pairing QR code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código QR de emparejamiento"
+          }
+        }
+      }
+    },
+    "Paste Link" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pegar enlace"
+          }
+        }
+      }
+    },
     "Paste Link to Another Camera" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pegar enlace de otra cámara"
+          }
+        }
+      }
+    },
+    "Paused · sound continues" : {
+      "comment" : "Picture in Picture while paused: the baby's sound keeps playing",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa · el sonido sigue"
           }
         }
       }
@@ -556,6 +717,16 @@
         }
       }
     },
+    "Photos access is off. Turn it on in Settings to save photos and videos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a Fotos está desactivado. Actívalo en Ajustes para guardar fotos y vídeos."
+          }
+        }
+      }
+    },
     "Play or Stop Lullaby" : {
       "localizations" : {
         "es" : {
@@ -566,12 +737,12 @@
         }
       }
     },
-    "Press and hold to talk to your baby" : {
+    "Point this phone at the other camera’s QR code." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsado para hablar al bebé"
+            "value" : "Apunta este móvil al QR de la otra cámara."
           }
         }
       }
@@ -586,12 +757,32 @@
         }
       }
     },
+    "Record Video" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar vídeo"
+          }
+        }
+      }
+    },
     "Share Link" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compartir enlace"
+          }
+        }
+      }
+    },
+    "Show Pairing QR Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar código QR de emparejamiento"
           }
         }
       }
@@ -626,12 +817,22 @@
         }
       }
     },
-    "Sound only: %@." : {
+    "Sound only, no picture. %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo sonido: %@."
+            "value" : "Solo sonido, sin imagen. %@"
+          }
+        }
+      }
+    },
+    "Source Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código fuente"
           }
         }
       }
@@ -641,7 +842,57 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrancando…"
+            "value" : "Iniciando…"
+          }
+        }
+      }
+    },
+    "Starts or stops talking to your baby" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza o deja de hablar al bebé"
+          }
+        }
+      }
+    },
+    "Stop %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar %@"
+          }
+        }
+      }
+    },
+    "Stop Recording" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener grabación"
+          }
+        }
+      }
+    },
+    "Stop Scanning" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de escanear"
+          }
+        }
+      }
+    },
+    "Stop Talking" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de hablar"
           }
         }
       }
@@ -666,6 +917,16 @@
         }
       }
     },
+    "Swipe up or down to choose what plays on the camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza hacia arriba o abajo para elegir qué suena en la cámara"
+          }
+        }
+      }
+    },
     "Switch" : {
       "localizations" : {
         "es" : {
@@ -676,12 +937,32 @@
         }
       }
     },
+    "Switch Camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar cámara"
+          }
+        }
+      }
+    },
     "Switch cameras?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Cambiar de cámara?"
+          }
+        }
+      }
+    },
+    "Take Photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer foto"
           }
         }
       }
@@ -706,12 +987,22 @@
         }
       }
     },
-    "That link isn’t from a monitor camera." : {
+    "Tap to wake the screen" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese enlace no es de una cámara del monitor."
+            "value" : "Toca para encender la pantalla"
+          }
+        }
+      }
+    },
+    "That link isn’t from a Nana camera." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese enlace no es de una cámara de Nana."
           }
         }
       }
@@ -732,6 +1023,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La app no tiene cuentas, anuncios ni analítica. La clave del QR se queda en el llavero de cada móvil."
+          }
+        }
+      }
+    },
+    "The camera couldn’t be opened. Another app may be using it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido abrir la cámara. Puede que otra app la esté usando"
           }
         }
       }
@@ -806,12 +1107,22 @@
         }
       }
     },
-    "The camera isn’t alone on screen" : {
+    "The camera pauses in Split View or Slide Over. Use the app full screen." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cámara no está sola en pantalla"
+            "value" : "La cámara se pausa en Split View o Slide Over. Usa la app a pantalla completa."
+          }
+        }
+      }
+    },
+    "The code is public, so anyone can check what it does." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El código es público, así que cualquiera puede comprobar qué hace."
           }
         }
       }
@@ -846,12 +1157,12 @@
         }
       }
     },
-    "This app doesn’t have local network permission. Turn it on in Settings › Privacy & Security › Local Network." : {
+    "Third-Party Licenses" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta app no tiene permiso de red local. Actívalo en Ajustes › Privacidad › Red local."
+            "value" : "Licencias de terceros"
           }
         }
       }
@@ -886,6 +1197,26 @@
         }
       }
     },
+    "This phone stops watching it and becomes a camera. To watch it again, scan its QR code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este móvil deja de verla y pasa a ser una cámara. Para volver a verla, escanea su QR."
+          }
+        }
+      }
+    },
+    "This phone’s camera isn’t working, so it can’t scan. Scan the other camera’s QR code with the iPhone Camera app, or copy its link and tap Paste Link." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara de este móvil no funciona, así que no puede escanear. Escanea el QR de la otra cámara con la app Cámara del iPhone, o copia su enlace y pulsa Pegar enlace."
+          }
+        }
+      }
+    },
     "This phone’s sound was cut off (a call or another app)." : {
       "localizations" : {
         "es" : {
@@ -906,13 +1237,33 @@
         }
       }
     },
-    "To watch the baby from your phone, on the same Wi-Fi: open Monitor, copy this message and tap ••• › Paste Link to Another Camera.\n%@" : {
+    "To watch the baby from your phone, on the same Wi-Fi: open Nana, copy this message and tap ••• › Paste Link to Another Camera.\n%@" : {
       "comment" : "Shared pairing message. The menu item name must match the one in the app.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para ver al bebé desde tu móvil, en la misma wifi: abre Monitor, copia este mensaje y pulsa ••• › Pegar enlace de otra cámara.\n%@"
+            "value" : "Para ver al bebé desde tu móvil, en la misma wifi: abre Nana, copia este mensaje y pulsa ••• › Pegar enlace de otra cámara.\n%@"
+          }
+        }
+      }
+    },
+    "Turn Off Night Mode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar modo noche"
+          }
+        }
+      }
+    },
+    "Turn On Night Mode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar modo noche"
           }
         }
       }
@@ -989,12 +1340,52 @@
         }
       }
     },
+    "Viewers can’t reach this camera on the Wi-Fi right now. Check that Wi-Fi is on. The app keeps trying on its own." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora los espectadores no llegan a esta cámara por la wifi. Comprueba que la wifi está activada. La app sigue intentándolo sola."
+          }
+        }
+      }
+    },
     "Viewers: %lld" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espectadores: %lld"
+          }
+        }
+      }
+    },
+    "Volume is low: you may not hear the alarm." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El volumen está bajo: puede que no oigas la alarma."
+          }
+        }
+      }
+    },
+    "Watch Another Camera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver otra cámara"
+          }
+        }
+      }
+    },
+    "Watch Another Camera…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver otra cámara…"
           }
         }
       }

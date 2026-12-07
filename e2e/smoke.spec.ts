@@ -379,9 +379,81 @@ test('if camera permission is denied, the error shows and the QR doesn\'t open',
     await expect(page.locator('.status')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.notice').getByText(T['NotAllowedError'], { exact: true })).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.camera-tray')).toBeInViewport({ ratio: 1 })
+    // The notice is an alert, in plain words, with "Reintentar"; the error's name is only in "Detalles técnicos".
+    await expect(page.getByRole('alert').filter({ hasText: T['NotAllowedError'] })).toBeVisible()
+    await expect(button(page, T['try again'])).toBeInViewport({ ratio: 1 })
+    expect(await page.locator('.notice').allTextContents()).not.toContainEqual(expect.stringContaining('NotAllowedError'))
+    await openTech(page)
+    await expect(page.locator('details.tech')).toContainText(fill(T['diag capture error'], { name: 'NotAllowedError (no)' }))
   } finally {
     await context.close()
   }
+})
+
+test('if the camera can\'t start, "Reintentar" tries again and, if it works, it streams', async ({ browser }) => {
+  const context = await browser.newContext()
+  try {
+    // The first getUserMedia fails as if another app had the camera; the next ones work as usual.
+    await context.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      let calls = 0
+      navigator.mediaDevices.getUserMedia = (constraints) =>
+        ++calls === 1 ? Promise.reject(new DOMException('Could not start video source', 'NotReadableError')) : real(constraints)
+    })
+    const page = await context.newPage()
+    await page.goto('/app/')
+    await button(page, T['camera button']).click()
+    await expect(page.locator('.status')).toHaveText(T['camera stopped'])
+    await expect(page.getByRole('alert').filter({ hasText: T['NotReadableError'] })).toBeVisible()
+    await button(page, T['try again']).click()
+    await expectStreaming(page, 0)
+    await expect(page.locator('.notice-error:not([hidden])')).toHaveCount(0)
+    // Streaming again: the old error is no longer in "Detalles técnicos".
+    await expect(page.getByText(/^Error de captura: /)).toBeHidden()
+  } finally {
+    await context.close()
+  }
+})
+
+test('without getUserMedia (an old browser), the camera says in plain words to open the page in Safari or Chrome', async ({ browser }) => {
+  const context = await browser.newContext()
+  try {
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+    })
+    const page = await context.newPage()
+    await page.goto('/app/')
+    await button(page, T['camera button']).click()
+    await expect(page.getByRole('alert').filter({ hasText: T['NotSupportedError'] })).toBeVisible()
+    await expect(page.locator('.status')).toHaveText(T['camera stopped'])
+  } finally {
+    await context.close()
+  }
+})
+
+test('each screen is a main landmark with its <h1>, which takes the focus, and its own tab title', async ({ page }) => {
+  await page.goto(`/app/#house=${generateCode()}`)
+  // Home: the visible title.
+  await expect(page).toHaveTitle(T['title'])
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(T['title'])
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+
+  await button(page, T['viewer button']).click()
+  await expect(page).toHaveTitle(`${T['viewer button']} · ${T['title']}`)
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: T['viewer button'] })).toBeFocused()
+  // The status pill is a status region: a screen reader hears "Buscando la cámara…" and what follows.
+  await button(page, T['viewer start']).click()
+  await expect(page.getByRole('status').filter({ hasText: T['viewer searching'] })).toBeVisible()
+
+  await button(page, T['back']).click()
+  await expect(page).toHaveTitle(T['title'])
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+
+  await button(page, T['camera button']).click()
+  await expect(page).toHaveTitle(`${T['camera button']} · ${T['title']}`)
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: T['camera button'] })).toBeFocused()
+  await expect(page.getByRole('status').filter({ hasText: T['camera streaming'] })).toBeVisible()
 })
 
 test('while the camera opens, the pill doesn\'t say "Detenida"', async ({ browser }) => {

@@ -1,6 +1,12 @@
-# Baby monitor
+<p><img src="public/favicon.svg" alt="" width="72"></p>
 
-A web app for using an iPhone as a baby camera at home.
+# Nana Baby Monitor
+
+**The baby monitor that never leaves your Wi-Fi.** By Dobra Tech Labs.
+
+As close as a lullaby. As private as your home.
+
+Nana turns the phones you already own into a baby monitor. There is a native iPhone app ([`ios/`](ios/README.md)) and a web app for using an iPhone as a baby camera at home; this document is mostly about the web app.
 One device, the camera, streams live with its camera and microphone. The other devices, the viewers, open the same web app and see and hear the baby.
 Nothing is recorded or stored: video and sound travel live, encrypted, directly between the devices over the home Wi-Fi; the internet is only used for the devices to find each other.
 

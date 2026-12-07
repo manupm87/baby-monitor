@@ -25,3 +25,15 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   el.append(...children)
   return el
 }
+
+// Sets the text only if it changes: a live region (role="status" or "alert") announces every change, and
+// the screens repaint every second with the same text.
+export function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text
+}
+
+// The screen's <h1>, out of sight: it names the screen for a screen reader (the video already says it to
+// the eye). main.ts focuses each screen's <h1> when the screen is shown; on home it is the visible title.
+export function screenHeading(text: string): HTMLHeadingElement {
+  return h('h1', { className: 'visually-hidden', textContent: text, tabIndex: -1 })
+}

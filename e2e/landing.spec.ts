@@ -106,8 +106,8 @@ test('with the browser in English: the root offers the English page, and the web
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(E['hero title'])
     expect(path(page)).toBe('/en/')
 
-    // "Español" leads to the root and stays there.
-    await page.getByRole('navigation').getByRole('link', { name: E['other language'], exact: true }).click()
+    // "Español" (in the header, outside the sections' navigation) leads to the root and stays there.
+    await page.getByRole('banner').getByRole('link', { name: E['other language'], exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(L['hero title'])
     expect(path(page)).toBe('/?info')
   } finally {
@@ -158,8 +158,20 @@ test('on a narrow phone (320×568) the landing page doesn\'t scroll sideways, in
       await page.goto(url)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(texts['hero title'])
       expect(await noSideScroll(page)).toBe(true)
-      // The header, on one line: the brand and the button that opens the web version, both in view.
-      await expect(page.getByRole('banner').getByRole('link', { name: texts['nav open'], exact: true })).toBeInViewport({ ratio: 1 })
+      // The header's first row: the brand, the other language and the button that opens the web version,
+      // all in view and on the same line.
+      const banner = page.getByRole('banner')
+      const open = banner.getByRole('link', { name: texts['nav open'], exact: true })
+      const other = banner.getByRole('link', { name: texts['other language'], exact: true })
+      await expect(open).toBeInViewport({ ratio: 1 })
+      await expect(other).toBeInViewport({ ratio: 1 })
+      const middle = async (l: typeof open) => {
+        const box = (await l.boundingBox())!
+        return box.y + box.height / 2
+      }
+      expect(Math.abs((await middle(open)) - (await middle(other)))).toBeLessThan(2)
+      // Below it, the sections: a row that scrolls sideways (not the page).
+      await expect(banner.getByRole('navigation', { name: texts['nav name'] })).toBeVisible()
       // A question opens and shows its answer.
       await page.getByText(texts['question away'], { exact: true }).click()
       await expect(page.getByText(texts['answer away'], { exact: true })).toBeVisible()
@@ -168,4 +180,97 @@ test('on a narrow phone (320×568) the landing page doesn\'t scroll sideways, in
   } finally {
     await context.close()
   }
+})
+
+test('on a phone, the sections are a row under the header and lead to their section', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  try {
+    const page = await context.newPage()
+    await page.goto('/')
+    const nav = page.getByRole('navigation', { name: L['nav name'] })
+    for (const name of [L['nav how'], L['nav privacy']]) await expect(nav.getByRole('link', { name, exact: true })).toBeInViewport()
+    await nav.getByRole('link', { name: L['nav privacy'], exact: true }).click()
+    // The section title is in view, not hidden under the two-row header.
+    const heading = page.getByRole('heading', { name: L['privacy title'], exact: true })
+    await expect(heading).toBeInViewport()
+    const header = (await page.getByRole('banner').boundingBox())!
+    await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height)
+    expect(await noSideScroll(page)).toBe(true)
+  } finally {
+    await context.close()
+  }
+})
+
+test('the first Tab reaches "Saltar al contenido", which shows and takes the keyboard to the content', async ({ page }) => {
+  await page.goto('/')
+  const skip = link(page, L['skip link'])
+  await expect(skip).not.toBeInViewport()
+  await page.keyboard.press('Tab')
+  await expect(skip).toBeFocused()
+  await expect(skip).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  // The next Tab goes into the content, past the header.
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => !!document.activeElement?.closest('main'))).toBe(true)
+})
+
+test('"Pausar animaciones" stops every animation, also in view, and is remembered', async ({ page }) => {
+  await page.goto('/')
+  const flow = page.locator('.flow')
+  const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)
+  await flow.scrollIntoViewIfNeeded()
+  await expect(flow).not.toHaveClass(/\boff\b/)
+  const toggle = page.getByRole('button', { name: L['pause animations'], exact: true }).first()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(running).toBe(0)
+  await expect(page.locator('.anim:not(.off)')).toHaveCount(0)
+  // Scrolling to the features doesn't start them.
+  await page.locator('.feature-demo').first().scrollIntoViewIfNeeded()
+  await page.waitForTimeout(300)
+  expect(await running()).toBe(0)
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['bm.motion'])
+
+  // After a reload, still paused; pressing it again starts them and forgets the choice.
+  await page.reload()
+  await flow.scrollIntoViewIfNeeded()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(300)
+  expect(await running()).toBe(0)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(running).toBeGreaterThan(10)
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])
+})
+
+test('with reduced motion there is nothing to pause: the button isn\'t shown', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: L['pause animations'], exact: true })).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
+})
+
+test('the head preloads the headline font, the same fingerprinted file the stylesheet uses; the web version isn\'t indexed', async ({ page }) => {
+  const fonts: string[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith('.woff2')) fonts.push(new URL(r.url()).pathname)
+  })
+  await page.goto('/')
+  const href = await page.locator('link[rel="preload"][as="font"]').getAttribute('href')
+  expect(href).toMatch(/^\.\/assets\/fraunces-latin-wght-normal-[\w-]+\.woff2$/)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  // Requested once: the preload and the @font-face are the same file.
+  expect(fonts.filter((f) => f.includes('fraunces-latin-wght-normal'))).toEqual([`/${href!.slice(2)}`])
+
+  await page.goto('/app/')
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+  const sitemap = await page.request.get('/sitemap.xml')
+  expect(sitemap.ok()).toBe(true)
 })

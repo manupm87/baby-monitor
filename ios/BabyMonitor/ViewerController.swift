@@ -2,6 +2,7 @@ import AVFoundation
 import BabyMonitorKit
 import Foundation
 import Network
+import os
 import WebRTC
 
 /// Viewer mode: finds the camera over Bonjour, connects, receives video and sound, and watches the
@@ -30,7 +31,7 @@ final class ViewerController {
     static let snapshotEvery: TimeInterval = 10
     let media: ViewerMedia
     /// Why the camera can't be found, if it's taking a while.
-    private(set) var searchProblem: String?
+    private(set) var searchProblem: Problem?
     /// The other side has a different protocol version.
     private(set) var versionMismatch = false
     /// Night mode was requested and after 6 s the camera hasn't applied it.
@@ -42,11 +43,16 @@ final class ViewerController {
     private var currentLoss: SignalWatch.Loss?
     let audio = ViewerAudio()
     private let notifier = SignalNotifier()
+    /// Notifications are denied or provisional: a "No signal" in the background would go unnoticed.
+    var notificationsDenied: Bool { notifier.notificationsDenied }
+    /// The phone's volume is low: the alarm may not be heard.
+    var volumeLow: Bool { audio.volumeLow }
     /// Your voice to the camera: muted until "Talk" is held down.
     private let voice: RTCAudioTrack
     static let nightAnswerTimeout: TimeInterval = 6
 
-    static let searchHint: TimeInterval = 30
+    /// After this long searching, the hint about camera mode and the same Wi-Fi shows up.
+    static let searchHint: TimeInterval = 10
 
     private let house: HouseKey
     private let deviceID: String
@@ -62,6 +68,7 @@ final class ViewerController {
     private var earlyCandidates: [Candidate] = []
     private var running = false
 
+    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "viewer")
     static let firstBeatTimeout: TimeInterval = 10
     /// With a different app version on the camera there's no point retrying every second.
     static let mismatchRetry: TimeInterval = 15
@@ -99,15 +106,19 @@ final class ViewerController {
         case .undetermined:
             AVAudioApplication.requestRecordPermission { granted in
                 Task { @MainActor in
-                    self.toast.show(granted ? String(localized: "All set: press and hold to talk") : Self.micDenied)
+                    if granted {
+                        self.toast.show(String(localized: "All set: press and hold to talk"))
+                    } else {
+                        self.toast.show(Self.micDenied, opensSettings: true)
+                    }
                 }
             }
         default:
-            toast.show(Self.micDenied)
+            toast.show(Self.micDenied, opensSettings: true)
         }
     }
 
-    private static var micDenied: String { String(localized: "No microphone permission. Turn it on in Settings.") }
+    private static var micDenied: String { String(localized: "Microphone access is off. Turn it on in Settings to talk.") }
 
     private func stopTalking() {
         guard talking else { return }
@@ -139,9 +150,12 @@ final class ViewerController {
         finder.onProblem = { [weak self] problem in
             switch problem {
             case .localNetworkDenied:
-                self?.searchProblem = String(localized: "This app doesn’t have local network permission. Turn it on in Settings › Privacy & Security › Local Network.")
+                self?.searchProblem = Problem(
+                    text: String(localized: "Local network access is off, so the camera can’t be found. Turn it on in Settings › Privacy & Security › Local Network."),
+                    opensSettings: true)
             case let .failed(error):
-                self?.searchProblem = String(localized: "Can’t search the Wi-Fi network (\(error)).")
+                Self.log.error("Search failed: \(error, privacy: .public)")
+                self?.searchProblem = Problem(text: String(localized: "Can’t search the Wi-Fi network right now. Check that Wi-Fi is on. The app keeps trying on its own."))
             }
         }
         search()
@@ -271,7 +285,7 @@ final class ViewerController {
             channel?.close()
         }
         if let since = searchingSince, Date().timeIntervalSince(since) > Self.searchHint, searchProblem == nil {
-            searchProblem = String(localized: "Can’t find the camera. Check that it’s in camera mode and that both devices are on the same Wi-Fi (not the guest network).")
+            searchProblem = Problem(text: String(localized: "Can’t find the camera. Check that it’s in camera mode and that both devices are on the same Wi-Fi (not the guest network)."))
         }
     }
 
@@ -290,7 +304,7 @@ final class ViewerController {
         case .lost: .lost
         }
         let night = if case let .live(beat) = status { beat.night } else { false }
-        activity.update(signal: signal, night: night, lullaby: lullaby?.localizedTitle)
+        activity.update(signal: signal, night: night, lullaby: lullaby?.localizedTitle, reason: loss.map(Self.text(for:)))
         audio.alarm(alarmSounding)
         if case .live = status { notifier.update(live: true) } else { notifier.update(live: false) }
     }

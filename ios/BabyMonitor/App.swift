@@ -71,9 +71,15 @@ final class AppModel {
 
     func open(text: String) {
         guard let key = PairingLink.key(from: text) else {
-            show(String(localized: "That link isn’t from a monitor camera."))
+            show(String(localized: "That link isn’t from a Nana camera."))
             return
         }
+        open(key: key)
+    }
+
+    /// A key from a link or from a QR code: it switches straight away, or asks first if this phone has
+    /// viewers or already watches another camera.
+    func open(key: HouseKey) {
         guard key != cameraKey else {
             show(String(localized: "That’s this phone’s own QR code."))
             return
@@ -149,17 +155,18 @@ final class AppModel {
             let camera = CameraController(house: cameraKey, deviceID: deviceID)
             camera.onScannedKey = { [weak self] key in
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                self?.watch(key)
+                self?.open(key: key)
             }
             self.camera = camera
         }
     }
 
-    private func show(_ text: String) {
+    func show(_ text: String) {
         notice = text
+        Announcer.say(text)
         noticeTask?.cancel()
         noticeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: Announcer.duration(4))
             guard !Task.isCancelled else { return }
             self?.notice = nil
         }
@@ -179,14 +186,6 @@ struct RootView: View {
                 ViewerView(controller: viewer)
                     .id(ObjectIdentifier(viewer))
             }
-            if let notice = model.notice {
-                Text(notice)
-                    .font(.subheadline)
-                    .padding(12)
-                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
-                    .padding(.top, 70)
-                    .transition(.opacity)
-            }
         }
         .animation(.default, value: model.notice)
         .alert(model.screen == .camera ? "Stop being a camera?" : "Switch cameras?", isPresented: Binding(
@@ -199,6 +198,24 @@ struct RootView: View {
             Text(model.screen == .camera
                  ? "This phone has viewers connected. If you switch to watching the other camera, they’ll lose video and sound."
                  : "This link is for a different camera. If you switch, this device stops watching the current camera.")
+        }
+    }
+}
+
+/// A short notice from the app (an invalid link, an empty clipboard…), under the pills of either screen.
+struct NoticeBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let notice = model.notice {
+            Text(notice)
+                .font(.subheadline)
+                .foregroundStyle(Palette.foreground)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
+                .transition(.opacity)
         }
     }
 }
@@ -217,10 +234,15 @@ struct OptionsMenu<Content: View>: View {
             Image(systemName: "ellipsis")
                 .font(.headline)
                 .foregroundStyle(Palette.foreground)
-                .frame(width: 40, height: 40)
-                .background(.black.opacity(0.55), in: Circle())
+                .frame(width: 44, height: 44)
+                .videoBacking(Circle())
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .accessibilityLabel("Options")
+        .accessibilityShowsLargeContentViewer {
+            Image(systemName: "ellipsis")
+            Text("Options")
+        }
         .sheet(isPresented: $showsAbout) { AboutView() }
     }
 }

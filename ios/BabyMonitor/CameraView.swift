@@ -7,81 +7,107 @@ struct CameraView: View {
     /// The link in this camera's QR code.
     let link: URL
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     /// The QR code comes up on its own in a sheet while there are no viewers; it's swiped down and can
     /// be brought back from the menu. It moves away when someone connects and returns if they all leave.
     @State private var showingQR = false
     @State private var dimmed = false
     @State private var lastTouch = Date()
+    /// "Watch Another Camera…" with no working camera to scan with: how else to do it.
+    @State private var explainingScan = false
 
     private static let dimAfter: TimeInterval = 10
-
 
     var body: some View {
         ZStack {
             CameraPreview(session: controller.capturer.captureSession)
                 .ignoresSafeArea()
+                .accessibilityHidden(true)
 
-            // While this camera can read QR codes (no viewers), a viewfinder shows where to put another
-            // camera's QR code to switch to watching it. With the QR sheet open, in the space above it.
-            if controller.viewers == 0, controller.capture == .running {
+            // While this camera can read QR codes (no viewers, or asked to), a viewfinder shows where to
+            // put another camera's QR code to switch to watching it. With the QR sheet open, in the space above it.
+            if controller.viewers == 0 || controller.scanRequested, controller.capture == .running {
                 QRViewfinder(sheetOpen: showingQR)
                     .allowsHitTesting(false)
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    statusPill
-                    Pill(text: String(localized: "Viewers: \(controller.viewers)"), color: Palette.foreground)
-                    Spacer()
+                HStack(alignment: .top, spacing: 8) {
+                    PillRow {
+                        statusPill
+                        Pill(text: String(localized: "Viewers: \(controller.viewers)"), color: Palette.foreground)
+                    }
+                    Spacer(minLength: 0)
                     OptionsMenu {
                         Button("Share Link", systemImage: "square.and.arrow.up") { ShareSheet.share(link: link) }
+                        Button("Watch Another Camera…", systemImage: "qrcode.viewfinder") { watchAnother() }
                         Button("Paste Link to Another Camera", systemImage: "doc.on.clipboard") { model.pasteLink() }
                         if model.house != nil {
                             Button("Watch the Previous Camera Again", systemImage: "eye") { model.watchAgain() }
                         }
                     }
                 }
-                if let problem = controller.networkProblem ?? problemText {
-                    Text(problem)
-                        .font(.subheadline)
-                        .padding(10)
-                        .background(Palette.alert.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
+                NoticeBanner()
+                ForEach(problems, id: \.text) { problem in
+                    ProblemView(problem: problem, background: Palette.alert)
+                }
+                if controller.scanRequested, controller.viewers > 0 {
+                    Button("Stop Scanning", systemImage: "xmark") { controller.scanRequested = false }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Palette.foreground)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .videoBacking(Capsule())
+                        .frame(maxWidth: .infinity)
                 }
                 Spacer()
-                if let playing = controller.lullaby.playing {
-                    Button {
-                        wake()
-                        controller.lullaby.stop()
-                    } label: {
-                        Label("\(playing.localizedTitle) · Stop", systemImage: "music.note")
-                            .font(.subheadline.weight(.medium))
+                Group {
+                    if let playing = controller.lullaby.playing {
+                        Button {
+                            wake()
+                            controller.lullaby.stop()
+                        } label: {
+                            Label("\(playing.localizedTitle) · Stop", systemImage: "music.note")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(Palette.foreground)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 44)
+                                .videoBacking(Capsule())
+                        }
+                        .accessibilityLabel(String(localized: "Stop \(playing.localizedTitle)"))
+                        .accessibilityShowsLargeContentViewer()
+                        .frame(maxWidth: .infinity)
+                    }
+                    HStack(spacing: 12) {
+                        ActionButton(title: String(localized: "Flip"), symbol: "arrow.triangle.2.circlepath.camera",
+                                     accessibilityLabel: String(localized: "Switch Camera")) { controller.flip() }
+                        ActionButton(title: String(localized: "Night"), symbol: controller.nightRequested ? "moon.fill" : "moon",
+                                     active: controller.nightRequested,
+                                     accessibilityLabel: String(localized: "Night Mode"),
+                                     accessibilityValue: controller.nightRequested ? String(localized: "On") : String(localized: "Off")) {
+                            controller.setNight(!controller.nightRequested)
+                        }
+                        ActionButton(title: String(localized: "Pair"), symbol: "qrcode", active: showingQR,
+                                     accessibilityLabel: String(localized: "Show Pairing QR Code")) {
+                            if showingQR { showingQR = false } else { showQR() }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    VStack(spacing: 4) {
+                        Text(nightLine)
                             .foregroundStyle(Palette.foreground)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(.black.opacity(0.55), in: Capsule())
+                        Text("You can lock this phone or switch apps: the sound continues, without the picture.")
+                            .foregroundStyle(Palette.muted)
                     }
-                    .frame(maxWidth: .infinity)
-                }
-                HStack(spacing: 12) {
-                    ActionButton(title: String(localized: "Flip"), symbol: "arrow.triangle.2.circlepath.camera") { controller.flip() }
-                    ActionButton(title: String(localized: "Night"), symbol: controller.nightRequested ? "moon.fill" : "moon",
-                                 active: controller.nightRequested) {
-                        controller.setNight(!controller.nightRequested)
-                    }
-                    ActionButton(title: String(localized: "Pair"), symbol: "qrcode", active: showingQR) {
-                        if showingQR { showingQR = false } else { showQR() }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                Text(nightLine)
                     .font(.footnote)
-                    .foregroundStyle(Palette.foreground.opacity(0.8))
-                    .frame(maxWidth: .infinity)
-                Text("You can lock this phone or switch apps: the sound continues, without the picture.")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .videoBacking(RoundedRectangle(cornerRadius: 12))
                     .frame(maxWidth: .infinity)
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .padding()
 
@@ -91,9 +117,12 @@ struct CameraView: View {
                     Spacer()
                     Text(dimmedLine)
                         .font(.footnote)
-                        .foregroundStyle(Palette.muted.opacity(0.35))
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
                         .padding(.bottom, 40)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Tap to wake the screen")
             }
         }
         .contentShape(Rectangle())
@@ -104,6 +133,16 @@ struct CameraView: View {
         }
         .onChange(of: controller.viewers) { _, viewers in
             showingQR = viewers == 0
+            if viewers == 0 { controller.scanRequested = false }
+        }
+        // A problem wakes the screen: it has to be seen.
+        .onChange(of: problems) { _, problems in
+            if !problems.isEmpty { wake() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Brightness belongs to the whole phone: give it back on leaving the app.
+            if phase != .active { undim() }
+            if phase == .active { lastTouch = Date() }
         }
         .sheet(isPresented: $showingQR, onDismiss: { lastTouch = Date() }) {
             QRSheet(link: link)
@@ -111,15 +150,22 @@ struct CameraView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
+        .alert("Watch Another Camera", isPresented: $explainingScan) {
+            Button("Paste Link") { model.pasteLink() }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("This phone’s camera isn’t working, so it can’t scan. Scan the other camera’s QR code with the iPhone Camera app, or copy its link and tap Paste Link.")
+        }
         .onDisappear {
             controller.stop()
             Brightness.restore()
         }
         .task {
-            // Dim after 10 s without touching the screen.
+            // Dim after 10 s without touching the screen, unless there's a problem to see.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                if !dimmed, !showingQR, Date().timeIntervalSince(lastTouch) > Self.dimAfter {
+                if !dimmed, !showingQR, problems.isEmpty, scenePhase == .active,
+                   Date().timeIntervalSince(lastTouch) > Self.dimAfter {
                     dimmed = true
                     Brightness.dim()
                 }
@@ -132,25 +178,54 @@ struct CameraView: View {
         showingQR = true
     }
 
+    /// Scans with this camera if it works; otherwise explains the other ways.
+    private func watchAnother() {
+        wake()
+        guard controller.capture == .running else {
+            explainingScan = true
+            return
+        }
+        showingQR = false
+        controller.scanRequested = true
+        model.show(String(localized: "Point this phone at the other camera’s QR code."))
+    }
+
     private func wake() {
         lastTouch = Date()
+        undim()
+    }
+
+    private func undim() {
         if dimmed {
             dimmed = false
             Brightness.restore()
         }
     }
 
-    private var problemText: String? {
-        if controller.microphoneInterrupted { return String(localized: "A call or another app has the microphone: viewers can’t hear anything.") }
-        if case let .stopped(reason) = controller.capture {
-            let reason = reason.hasSuffix(".") ? String(reason.dropLast()) : reason
-            return String(localized: "\(reason). The sound continues, without the picture.")
+    /// What's wrong, most important first: permissions, the network, the microphone, the picture.
+    private var problems: [Problem] {
+        var problems: [Problem] = []
+        if controller.microphoneDenied {
+            problems.append(Problem(text: String(localized: "Microphone access is off, so viewers can’t hear anything. Turn it on in Settings."),
+                                    opensSettings: true))
         }
-        return nil
+        if controller.cameraDenied {
+            problems.append(Problem(text: String(localized: "Camera access is off. Turn it on in Settings to send the picture. The sound continues."),
+                                    opensSettings: true))
+        }
+        if let problem = controller.networkProblem { problems.append(problem) }
+        if controller.microphoneInterrupted {
+            problems.append(Problem(text: String(localized: "A call or another app has the microphone: viewers can’t hear anything.")))
+        }
+        if !controller.cameraDenied, case let .stopped(reason) = controller.capture {
+            let reason = reason.hasSuffix(".") ? String(reason.dropLast()) : reason
+            problems.append(Problem(text: String(localized: "\(reason). The sound continues, without the picture.")))
+        }
+        return problems
     }
 
     private var stateText: String {
-        if controller.microphoneInterrupted { return String(localized: "No microphone") }
+        if controller.microphoneInterrupted || controller.microphoneDenied { return String(localized: "No microphone") }
         switch controller.capture {
         case .running: return String(localized: "Streaming")
         case .starting: return String(localized: "Starting…")
@@ -159,14 +234,14 @@ struct CameraView: View {
     }
 
     private var statusPill: some View {
-        let color: Color = if controller.microphoneInterrupted {
+        let color: Color = if controller.microphoneInterrupted || controller.microphoneDenied {
             Palette.alert
         } else if controller.capture == .running {
             Palette.ok
         } else {
             Palette.accent
         }
-        return Pill(text: stateText, color: color)
+        return Pill(text: stateText, color: color, busy: controller.capture == .starting)
     }
 
     private var nightLine: String {
@@ -196,6 +271,7 @@ struct QRSheet: View {
                     .multilineTextAlignment(.center)
                 Button("Share Link", systemImage: "square.and.arrow.up") { ShareSheet.share(link: link) }
                     .buttonStyle(.bordered)
+                    .controlSize(.large)
                     .tint(Palette.accent)
                 Text("Anyone who scans it and is on your Wi-Fi can see and hear. It’s a homemade aid, not a certified safety device.")
                     .font(.caption)
@@ -248,6 +324,7 @@ enum Brightness {
 struct QRViewfinder: View {
     let sheetOpen: Bool
     @State private var breathe = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -267,13 +344,20 @@ struct QRViewfinder: View {
                     .foregroundStyle(Palette.foreground)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(.black.opacity(0.55), in: Capsule())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .videoBacking(Capsule())
             }
             .position(x: geometry.size.width / 2, y: centerY)
             .animation(.easeInOut(duration: 0.3), value: sheetOpen)
         }
         .onAppear {
+            // A slow "breathing" to draw the eye, except with Reduce Motion.
+            guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 1.6).repeatForever()) { breathe = true }
+        }
+        .onChange(of: reduceMotion) { _, reduce in
+            if reduce { withAnimation(nil) { breathe = false } }
         }
         .accessibilityElement(children: .combine)
     }

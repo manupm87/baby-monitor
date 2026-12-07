@@ -29,17 +29,20 @@ Add both in App Store Connect (the app's version page › language menu at the t
 
 ### English (primary)
 
-**Name** (30 characters): Baby Monitor: Home Wi-Fi
+**Name** (30 characters): Nana Baby Monitor
 
-**Subtitle** (30): No cloud, phone to phone
+**Subtitle** (30): Never leaves your home Wi-Fi
 
 **Category**: Utilities (secondary: Lifestyle)
 
-**Keywords** (100): baby,monitor,camera,cam,sleep,crib,nursery,wifi,lullaby,white noise,private,no cloud,offline
+**Keywords** (100): babyphone,nanny cam,camera,sleep,crib,nursery,lullaby,white noise,private,no cloud,local,encrypted
+
+Don't repeat words that are already in the name or the subtitle: Apple indexes those already.
 
 **Description**:
 
-> Use one iPhone as a baby camera and another to watch and listen.
+> Nana turns the iPhones you already own into a baby monitor: one stays with your baby as the
+> camera, the other lets you watch and listen from the next room.
 >
 > Video and sound go directly from one phone to the other over your home Wi-Fi, encrypted. There's
 > no cloud, no accounts, no ads and no subscriptions: nothing leaves your network.
@@ -53,20 +56,27 @@ Add both in App Store Connect (the app's version page › language menu at the t
 > • Take photos and videos, saved to your Photos app.
 > • Floating window to keep watching while you use other apps.
 >
+> You don't have to take our word for it: the code is public on GitHub, so anyone can check what
+> it does.
+>
 > It's an aid for hearing and seeing your baby from another room. It isn't a medical device or a
 > certified safety device, and it doesn't replace watching over your baby.
 
 ### Spanish (Spain)
 
-**Nombre** (30 caracteres): Monitor de bebé: wifi de casa
+**Nombre** (30 caracteres): Nana: vigilabebés
 
-**Subtítulo** (30): Sin nube, de móvil a móvil
+La marca es «Nana» en los dos idiomas; en español solo se traduce el descriptor (la gente busca
+«vigilabebés», no «baby monitor»).
 
-**Palabras clave** (100): bebé,vigilabebés,cámara,monitor,dormir,cuna,wifi,nana,ruido blanco,privado,sin nube
+**Subtítulo** (30): No sale de la wifi de casa
+
+**Palabras clave** (100): bebé,cámara,monitor,escucha bebés,dormir,cuna,canción de cuna,ruido blanco,privado,sin nube,cifrado
 
 **Descripción**:
 
-> Usa un iPhone como cámara de bebé y otro para verlo y oírlo.
+> Nana convierte los iPhone que ya tienes en un vigilabebés: uno se queda con el bebé como cámara
+> y con el otro lo ves y lo oyes desde la habitación de al lado.
 >
 > El vídeo y el sonido van directamente de un móvil a otro por la wifi de casa, cifrados. No hay
 > nube, cuentas, anuncios ni suscripciones: nada sale de tu red.
@@ -79,6 +89,9 @@ Add both in App Store Connect (the app's version page › language menu at the t
 > • Habla al bebé, pon una nana o ruido blanco desde el espectador.
 > • Haz fotos y vídeos, que se guardan en tu app Fotos.
 > • Ventana flotante para seguir viendo mientras usas otras apps.
+>
+> No hace falta que te fíes de nuestra palabra: el código es público en GitHub y cualquiera puede
+> comprobar lo que hace.
 >
 > Es una ayuda para oír y ver al bebé desde otra habitación. No es un producto sanitario ni un
 > dispositivo de seguridad certificado, y no sustituye a vigilar al bebé.
@@ -117,9 +130,9 @@ Notes for the reviewer:
 > The app needs two iPhones on the same Wi-Fi network. It has no account and no server: video and
 > audio go directly between the two devices over the local network.
 >
-> 1. On iPhone A, open the app. It starts as the camera and shows a QR code. Allow camera,
+> 1. On iPhone A, open Nana. It starts as the camera and shows a QR code. Allow camera,
 >    microphone and local network access.
-> 2. On iPhone B, open the app and point it at the QR code on iPhone A (a camera with no viewers
+> 2. On iPhone B, open Nana and point it at the QR code on iPhone A (a camera with no viewers
 >    reads QR codes). iPhone B becomes the viewer and shows the live video from iPhone A.
 > 3. Lock iPhone B: the sound keeps playing and a Live Activity shows the status.
 > 4. Turn off Wi-Fi on iPhone A: iPhone B shows "No signal" and sounds an alarm.

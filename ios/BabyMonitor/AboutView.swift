@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "About": the notice that this isn't a medical device, what happens to data, and the licenses.
+/// "About": the notice that this isn't a medical device, what happens to data, the source code and the licenses.
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -11,9 +11,16 @@ struct AboutView: View {
         return "\(short) (\(build))"
     }
 
+    private static let repository = URL(string: "https://github.com/manupm87/baby-monitor")!
+    private static let license = URL(string: "https://github.com/manupm87/baby-monitor/blob/main/LICENSE.md")!
+
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    header
+                }
+                .listRowBackground(Color.clear)
                 Section {
                     Text("It’s an aid for hearing and seeing your baby from another room. It isn’t a medical device or a certified safety device, and it doesn’t replace watching over your baby.")
                 } header: {
@@ -27,13 +34,27 @@ struct AboutView: View {
                     Text("Privacy")
                 }
                 Section {
+                    Text("The code is public, so anyone can check what it does.")
+                    Link(destination: Self.repository) {
+                        LabeledContent("Source Code") {
+                            Image(systemName: "arrow.up.right.square").accessibilityHidden(true)
+                        }
+                    }
+                    .accessibilityHint(Text(verbatim: "github.com/manupm87/baby-monitor"))
+                    Link(destination: Self.license) {
+                        LabeledContent("License") {
+                            Text(verbatim: "PolyForm Noncommercial 1.0.0")
+                        }
+                    }
+                }
+                Section {
                     NavigationLink {
                         LicenseView(name: "WebRTC", text: Licenses.webRTC)
                     } label: {
                         Text(verbatim: "WebRTC")
                     }
                 } header: {
-                    Text("Licenses")
+                    Text("Third-Party Licenses")
                 }
                 Section {
                     LabeledContent("Version", value: version)
@@ -49,6 +70,30 @@ struct AboutView: View {
                 }
             }
         }
+    }
+
+    /// The app's mark and name.
+    private var header: some View {
+        VStack(spacing: 10) {
+            Group {
+                if let icon = UIImage(named: "AppIcon") {
+                    Image(uiImage: icon).resizable()
+                } else {
+                    Image(systemName: "moon.stars.fill").resizable().scaledToFit().padding(18)
+                        .foregroundStyle(Palette.accent)
+                        .background(Palette.surface)
+                }
+            }
+            .frame(width: 88, height: 88)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .accessibilityHidden(true)
+            Text(verbatim: "Nana Baby Monitor")
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
     }
 }
 

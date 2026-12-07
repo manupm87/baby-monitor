@@ -278,7 +278,7 @@
 				DEVELOPMENT_TEAM = H4V3LVTG7J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
+				INFOPLIST_KEY_CFBundleDisplayName = Nana;
 				INFOPLIST_KEY_NSCameraUsageDescription = "In camera mode, the camera streams your baby to the viewers at home. It’s also used to read the camera’s QR code.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "To find the camera and viewers on your home Wi-Fi. Video and sound never leave your network.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "In camera mode, the microphone streams your baby’s sound to the viewers at home. When watching, it’s only used while you hold down Talk.";
@@ -299,7 +299,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -314,7 +314,7 @@
 				DEVELOPMENT_TEAM = H4V3LVTG7J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
+				INFOPLIST_KEY_CFBundleDisplayName = Nana;
 				INFOPLIST_KEY_NSCameraUsageDescription = "In camera mode, the camera streams your baby to the viewers at home. It’s also used to read the camera’s QR code.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "To find the camera and viewers on your home Wi-Fi. Video and sound never leave your network.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "In camera mode, the microphone streams your baby’s sound to the viewers at home. When watching, it’s only used while you hold down Talk.";
@@ -335,7 +335,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -349,7 +349,7 @@
 				DEVELOPMENT_TEAM = H4V3LVTG7J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/WidgetInfo.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
+				INFOPLIST_KEY_CFBundleDisplayName = Nana;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -363,7 +363,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -377,7 +377,7 @@
 				DEVELOPMENT_TEAM = H4V3LVTG7J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/WidgetInfo.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Monitor;
+				INFOPLIST_KEY_CFBundleDisplayName = Nana;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -391,7 +391,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};

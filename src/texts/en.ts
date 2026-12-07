@@ -17,7 +17,7 @@
 //   only in the diagnostic lines).
 // - Full sentences end with a full stop; titles, buttons, pills and card descriptions don't. Quotes “…”.
 export const en = {
-  'title': 'Baby monitor',
+  'title': 'Nana',
   'home tagline': 'Live video and sound. Never recorded, never off your Wi-Fi.',
   'camera button': 'Camera',
   'viewer button': 'Viewer',
@@ -108,10 +108,17 @@ export const en = {
   'alarm button': 'Silence alarm',
   'long search':
     'Camera not found. Check that the camera device is on with this page open, that there is an internet connection and that both devices are on the same Wi-Fi (guest networks aren’t supported).',
+  // Why the camera couldn't start, by getUserMedia error name (src/camera/capture.ts): what happened, in plain
+  // words, and what to do. The error's technical name only goes in "Technical details" ('diag capture error').
   NotAllowedError: 'Camera or microphone access denied. Allow it in Settings > Safari > Camera and Microphone, then reload the page.',
-  NotFoundError: 'No camera or microphone found on this device.',
-  NotReadableError: 'Another app is using the camera. Close it and reload the page.',
-  'other capture error': 'Couldn’t start the camera: {name}',
+  NotFoundError: 'No camera or microphone found on this device. Use another device as the camera.',
+  NotReadableError: 'Another app is using the camera. Close it and try again.',
+  NotSupportedError: 'This browser can’t use the camera. Open the page in Safari or Chrome.',
+  OverconstrainedError: 'This device’s camera can’t start with the settings it needs. Try again or use another device.',
+  SecurityError: 'The camera is blocked on this page. Open it directly in Safari or Chrome, not inside another app.',
+  AbortError: 'Something interrupted the camera while it was starting. Try again.',
+  'other capture error': 'Couldn’t start the camera. Try again or reload the page.',
+  'try again': 'Try again',
   'peer-connect-failed':
     'Couldn’t connect directly to the other device. Check that both are on the same Wi-Fi; guest networks aren’t supported.',
   'relay-failed': 'Couldn’t reach the pairing service. Check the internet connection.',
@@ -147,6 +154,7 @@ export const en = {
   'diag restarts': 'restarts {n}',
   'diag last': 'last: {reason}',
   'diag error': 'error {name}',
+  'diag capture error': 'Capture error: {name}',
   'diag background': 'in background',
   'restart missing track': 'missing a track',
   'restart track ended': 'track ended',

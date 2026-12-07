@@ -16,9 +16,9 @@ test('for every key, both languages carry the same {placeholders}', () => {
 
 test('no text is empty or accidentally left untranslated', () => {
   for (const dict of [es, en]) for (const text of Object.values(dict)) expect(text.trim()).not.toBe('')
-  // English titles and buttons aren't the Spanish word (except the ones that really are the same).
+  // English titles and buttons aren't the Spanish word (except the ones that really are the same, like the brand).
   const same = (Object.keys(en) as (keyof typeof en)[]).filter((k) => es[k] === en[k])
-  expect(same.sort()).toEqual(['diag error', 'diag track audio'])
+  expect(same.sort()).toEqual(['diag error', 'diag track audio', 'title'])
 })
 
 test('English follows the glossary: no "phone", no exclamation marks, "Wi-Fi" spelt like that', () => {

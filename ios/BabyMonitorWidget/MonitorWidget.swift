@@ -49,9 +49,10 @@ struct MonitorLiveActivity: Widget {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(signalColor(state.signal, stale: context.isStale))
             } minimal: {
-                Circle()
-                    .fill(signalColor(state.signal, stale: context.isStale))
-                    .frame(width: 10, height: 10)
+                // A symbol, not just a color: "lost" reads without telling red from green.
+                Image(systemName: minimalSymbol(state.signal, stale: context.isStale))
+                    .foregroundStyle(signalColor(state.signal, stale: context.isStale))
+                    .accessibilityLabel(Text(longText(state, stale: context.isStale)))
             }
             .keylineTint(signalColor(state.signal, stale: context.isStale))
         }
@@ -63,9 +64,9 @@ private struct LockScreenView: View {
     let stale: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Snapshot(version: state.snapshot)
-                .frame(width: 112, height: 84)
+                .frame(width: 100, height: 75)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             StatusLine(state: state, stale: stale)
             Spacer(minLength: 0)
@@ -87,11 +88,13 @@ private struct Snapshot: View {
                 .resizable()
                 .scaledToFill()
                 .id(version)
+                .accessibilityLabel(Text("Latest picture", comment: "The camera's latest snapshot in the Live Activity"))
         } else {
             ZStack {
                 Color.white.opacity(0.1)
                 Image(systemName: "video.fill").foregroundStyle(Colors.muted)
             }
+            .accessibilityHidden(true)
         }
     }
 }
@@ -125,20 +128,24 @@ private struct Controls: View {
     let state: MonitorActivityAttributes.ContentState
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Button(intent: ToggleNightIntent()) {
                 Image(systemName: state.night ? "moon.fill" : "moon")
             }
             .buttonStyle(RoundStyle(active: state.night))
+            .accessibilityLabel(Text("Night mode"))
+            .accessibilityAddTraits(state.night ? .isSelected : [])
             Button(intent: ToggleLullabyIntent()) {
                 Image(systemName: state.lullaby == nil ? "music.note" : "stop.fill")
             }
             .buttonStyle(RoundStyle(active: state.lullaby != nil))
+            .accessibilityLabel(state.lullaby == nil ? Text("Play lullaby") : Text("Stop lullaby"))
             if state.lullaby != nil {
                 Button(intent: NextLullabyIntent()) {
                     Image(systemName: "forward.fill")
                 }
                 .buttonStyle(RoundStyle(active: false))
+                .accessibilityLabel(Text("Next lullaby"))
             }
         }
     }
@@ -150,7 +157,7 @@ private struct RoundStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
-            .frame(width: 40, height: 40)
+            .frame(width: 44, height: 44)  // the minimum touch target
             .foregroundStyle(active ? Colors.onAccent : Colors.foreground)
             .background(active ? Colors.accent : Color.white.opacity(0.15), in: Circle())
             .opacity(configuration.isPressed ? 0.6 : 1)
@@ -164,6 +171,15 @@ private func signalColor(_ signal: MonitorActivityAttributes.ContentState.Signal
     case .soundOnly: return Colors.accent
     case .lost: return Colors.alert
     case .searching: return Colors.muted
+    }
+}
+
+private func minimalSymbol(_ signal: MonitorActivityAttributes.ContentState.Signal, stale: Bool) -> String {
+    if stale { return "video.slash.fill" }
+    switch signal {
+    case .lost: return "exclamationmark.triangle.fill"
+    case .soundOnly: return "waveform"
+    case .live, .searching: return "video.fill"
     }
 }
 

@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Latest picture" : {
+      "comment" : "The camera's latest snapshot in the Live Activity",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última imagen"
+          }
+        }
+      }
+    },
     "Live" : {
       "localizations" : {
         "es" : {
@@ -22,6 +33,16 @@
       }
     },
     "Next Lullaby" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente nana"
+          }
+        }
+      }
+    },
+    "Next lullaby" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -71,6 +92,16 @@
         }
       }
     },
+    "Play lullaby" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poner nana"
+          }
+        }
+      }
+    },
     "Play or Stop Lullaby" : {
       "localizations" : {
         "es" : {
@@ -109,6 +140,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo sonido"
+          }
+        }
+      }
+    },
+    "Stop lullaby" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar nana"
           }
         }
       }

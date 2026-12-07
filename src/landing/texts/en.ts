@@ -6,20 +6,26 @@
 // the product name), "streams", "live", "pair", "Wi-Fi", "app"; sentence case, no exclamation marks,
 // quotes “…”.
 //
+// Recording: nothing is recorded unless the person takes a photo or video themselves, and that stays only
+// on their own device. Never "never recorded" on its own. The web version needs the internet for the
+// devices to find each other: never say it works without it.
+//
 // Every sentence about the web version is a public promise, checked against the README and the code; if
 // they change, change this too. About the iPhone app, only what its design has settled is said
 // (docs/superpowers/specs/2026-12-05-native-app-design.md), as an intention
 // and not as a fact: it isn't published yet.
 export const en = {
-  'meta title': 'Baby monitor: live video and sound that stay on your Wi-Fi',
+  'meta title': 'Nana Baby Monitor: live video and sound that stay on your Wi-Fi',
   'meta description':
-    'Use the devices you already own as a baby monitor. Live, encrypted video and sound, never recorded and never off your Wi-Fi. No accounts and nothing to install.',
+    'Nana turns the devices you already own into a baby monitor. Live, encrypted video and sound that stay on your Wi-Fi. Nothing is recorded unless you take a photo or video yourself. No accounts and nothing to install.',
 
   'nav name': 'Sections',
   'nav how': 'How it works',
   'nav privacy': 'Privacy',
   'nav versions': 'iPhone app',
   'nav open': 'Open the web version',
+  'skip link': 'Skip to content',
+  'pause animations': 'Pause animations',
   'other language': 'Español',
   'other language notice': 'Esta página está disponible en español.',
   'other language go': 'Leer en español',
@@ -27,11 +33,13 @@ export const en = {
   'hero eyebrow': 'Private · Local · No accounts',
   'hero title': 'The baby monitor that never leaves your Wi-Fi',
   'hero text':
-    'Leave one device with the baby and watch and listen live from another. Video and sound travel encrypted, directly between your devices: never recorded, never through a server.',
+    'Leave one device with the baby and watch and listen live from another. Video and sound travel encrypted, directly between your devices, never through a server. Nothing is recorded unless you take a photo or video yourself.',
   'hero use': 'Use the web version',
   'hero app': 'iPhone app',
   'hero note': 'Free, with nothing to install and no accounts.',
   'hero image': 'Illustration: a viewer watching live and, behind it, the camera streaming.',
+  // The share image (public/og-*.png, drawn by scripts/landing/og.mjs), for those who can't see it.
+  'og image alt': 'The words “The baby monitor that never leaves your Wi-Fi” next to two screens: a viewer watching live and the camera streaming.',
 
   'steps title': 'Three steps and you’re set',
   'steps text': 'With two devices on the same Wi-Fi. Nothing to install and nothing to sign up for.',
@@ -67,12 +75,14 @@ export const en = {
     'Add viewers with the same QR code. From a computer too: copy the link and open it in its browser.',
   'feature camera title': 'The camera looks after itself',
   'feature camera text': 'It keeps the screen on and dimmed, and reopens the camera if streaming stops.',
+  // Under the alarm feature and in the web version card: the browser can't sound it with the viewer locked.
+  'lock warning': 'Keep the viewer unlocked with the page open: with the screen locked, the alarm may not sound.',
 
   'privacy title': 'What happens on your Wi-Fi stays on your Wi-Fi',
   'privacy text': 'It doesn’t rest on a promise: it is how it is built, and it can be checked.',
-  'privacy nothing title': 'Nothing is recorded',
+  'privacy nothing title': 'Nothing is recorded unless you choose',
   'privacy nothing text':
-    'Video and sound are never recorded or stored. No accounts, no cookies, no analytics and no ads.',
+    'Nothing is recorded unless you take a photo or video yourself, and then it is kept only on your device. No accounts, no cookies, no analytics and no ads.',
   'privacy direct title': 'Directly between your devices',
   'privacy direct text':
     'Video and sound travel encrypted, from one device to the other over your Wi-Fi. Any route that leaves the local network is rejected.',
@@ -90,7 +100,7 @@ export const en = {
   'web tag': 'Lite · Available',
   'web text': 'Runs in the browser, with nothing to install.',
   'web point 1': 'Camera and viewer in Safari, on iOS 16.4 or later; the viewer, in a computer’s browser too.',
-  'web point 2': 'The internet only to connect; after that, video and sound stay on your Wi-Fi.',
+  'web point 2': 'Needs the internet for the devices to find each other; video and sound stay on your Wi-Fi.',
   'web point 3': 'On the camera, the page open and in the foreground.',
   'web point 4': 'Free, with no ads and no purchases.',
   'web open': 'Open the web version',
@@ -120,7 +130,7 @@ export const en = {
   'requirement 1': 'Every device on the same Wi-Fi. Guest networks, and networks that isolate devices from each other, don’t work.',
   'requirement 2': 'The camera device, plugged in.',
   'requirement 3': 'On iPhone, Safari with iOS 16.4 or later.',
-  'requirement 4': 'The internet at the moment of connecting.',
+  'requirement 4': 'An internet connection, for the devices to find each other.',
 
   'faq title': 'Frequently asked questions',
   'question away': 'Can I watch the baby from outside the home?',
@@ -128,10 +138,10 @@ export const en = {
     'No. Video and sound only travel over your Wi-Fi: that is what keeps them private. From another network, the viewer can’t find the camera.',
   'question recording': 'Is anything recorded or stored?',
   'answer recording':
-    'No. There are no recordings, no accounts and no history. Each device keeps only the pairing code and the brightness setting, and “Unpair this device” deletes the code.',
+    'Only if you take a photo or video yourself, and then it is kept only on your device. There are no accounts and no history. Each device keeps only the pairing code and the brightness setting, and “Unpair this device” deletes the code.',
   'question internet': 'Does it need the internet?',
   'answer internet':
-    'The web version does, only for the devices to find each other when connecting. Once connected, video and sound continue even if the internet goes down; reconnecting needs it again.',
+    'Yes, the web version does: the devices find each other through public servers on the internet. Video and sound don’t go through them: they travel only over your Wi-Fi.',
   'question dropout': 'What happens if it cuts out?',
   'answer dropout':
     'The viewer raises the alarm: a red screen, the reason and a chime that repeats. It goes off after 8 seconds without news from the camera, if the camera stops streaming or disconnects, or if the sound on your device has been stopped for 5 seconds. Keep the viewer’s page open: with the device locked, the system may pause it.',

@@ -4,16 +4,27 @@ import os
 import Photos
 import WebRTC
 
-/// A short notice above the buttons ("Photo saved to Photos").
+/// A short notice above the buttons ("Photo saved to Photos"), read out by VoiceOver. It stays longer
+/// while VoiceOver is running, and longer still when it comes with an "Open Settings" button.
 @Observable @MainActor
 final class Toast {
     private(set) var text: String?
+    /// The notice is about a permission: it comes with an "Open Settings" button.
+    private(set) var opensSettings = false
+    private var generation = 0
 
-    func show(_ text: String) {
+    func show(_ text: String, opensSettings: Bool = false) {
         self.text = text
+        self.opensSettings = opensSettings
+        generation += 1
+        let current = generation
+        Announcer.say(text)
         Task {
-            try? await Task.sleep(for: .seconds(2.5))
-            if self.text == text { self.text = nil }
+            try? await Task.sleep(for: Announcer.duration(opensSettings ? 6 : 2.5))
+            if self.generation == current {
+                self.text = nil
+                self.opensSettings = false
+            }
         }
     }
 }
@@ -50,7 +61,7 @@ final class ViewerMedia {
         guard let frame = tap.latest else { return toast.show(String(localized: "No picture has arrived yet")) }
         shots += 1
         Task {
-            guard await PhotoLibrary.allowed() else { return toast.show(PhotoLibrary.deniedText) }
+            guard await PhotoLibrary.allowed() else { return toast.show(PhotoLibrary.deniedText, opensSettings: true) }
             let photo = await Task.detached { FrameImage.jpeg(frame) }.value
             guard let photo else { return toast.show(String(localized: "Couldn’t take the photo")) }
             do {
@@ -69,7 +80,7 @@ final class ViewerMedia {
 
     private func startVideo() {
         Task {
-            guard await PhotoLibrary.allowed() else { return toast.show(PhotoLibrary.deniedText) }
+            guard await PhotoLibrary.allowed() else { return toast.show(PhotoLibrary.deniedText, opensSettings: true) }
             guard recordingSince == nil, track != nil else { return }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("baby-\(UUID().uuidString).mp4")
             let recorder = VideoRecorder(url: url)
@@ -332,7 +343,7 @@ final class VideoRecorder: @unchecked Sendable {
 
 /// The Photos app: add-only (it can't see what's already there).
 enum PhotoLibrary {
-    static var deniedText: String { String(localized: "No permission to save to Photos. Turn it on in Settings.") }
+    static var deniedText: String { String(localized: "Photos access is off. Turn it on in Settings to save photos and videos.") }
 
     static func allowed() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
