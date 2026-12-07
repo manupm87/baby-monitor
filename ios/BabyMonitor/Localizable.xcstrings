@@ -135,22 +135,22 @@
         }
       }
     },
+    "Any phone can switch between camera and viewer from the ••• menu." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier móvil puede pasar de cámara a espectador desde el menú •••."
+          }
+        }
+      }
+    },
     "Anyone who scans it and is on your Wi-Fi can see and hear. It’s a homemade aid, not a certified safety device." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quien lo escanee y esté en tu wifi puede ver y oír. Es una ayuda hecha en casa, no un dispositivo de seguridad certificado."
-          }
-        }
-      }
-    },
-    "Back" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atrás"
           }
         }
       }
@@ -193,16 +193,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cámara"
-          }
-        }
-      }
-    },
-    "Camera access is off, so this phone can’t scan. Turn it on in Settings, or scan the QR code with the iPhone Camera app." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El acceso a la cámara está desactivado, así que este móvil no puede escanear. Actívalo en Ajustes o escanea el código QR con la app Cámara del iPhone."
           }
         }
       }
@@ -348,16 +338,6 @@
         }
       }
     },
-    "Continue" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuar"
-          }
-        }
-      }
-    },
     "Couldn’t record the video" : {
       "localizations" : {
         "es" : {
@@ -448,22 +428,12 @@
         }
       }
     },
-    "Got the link in a message? Copy it, then tap Paste Link. When this phone starts watching, iOS asks for Local Network access so it can find the camera on your Wi-Fi." : {
+    "How It Works" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Ha llegado el enlace en un mensaje? Cópialo y pulsa Pegar enlace. Cuando este móvil empiece a ver, iOS pedirá acceso a la red local para encontrar la cámara en la wifi."
-          }
-        }
-      }
-    },
-    "In the Baby’s Room" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En la habitación del bebé"
+            "value" : "Cómo funciona"
           }
         }
       }
@@ -494,6 +464,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Es una ayuda para oír y ver al bebé desde otra habitación. No es un producto sanitario ni un dispositivo de seguridad certificado, y no sustituye a vigilar al bebé."
+          }
+        }
+      }
+    },
+    "Leave this phone in the baby’s room: it becomes the camera." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja este móvil en la habitación del bebé: será la cámara."
           }
         }
       }
@@ -701,12 +681,12 @@
         }
       }
     },
-    "Next, iOS asks for three permissions:" : {
+    "Next, iOS Asks For" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ahora iOS pedirá tres permisos:"
+            "value" : "Ahora iOS te pedirá"
           }
         }
       }
@@ -934,12 +914,12 @@
         }
       }
     },
-    "On the phone in the baby’s room, open Nana and choose In the Baby’s Room. Its QR code appears." : {
+    "On your phone, open Nana too and point it at the QR code this one shows. That’s it: you’ll see and hear the baby." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En el móvil de la habitación del bebé, abre Nana y elige En la habitación del bebé. Aparecerá su código QR."
+            "value" : "En tu móvil, abre también Nana y apunta al código QR que muestra este. Ya está: verás y oirás al bebé."
           }
         }
       }
@@ -980,16 +960,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emparejar"
-          }
-        }
-      }
-    },
-    "Pair with the Camera" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emparejar con la cámara"
           }
         }
       }
@@ -1086,16 +1056,6 @@
         }
       }
     },
-    "Point this phone at the camera’s QR code" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apunta este móvil al código QR de la cámara"
-          }
-        }
-      }
-    },
     "Point this phone at the other camera’s QR code." : {
       "localizations" : {
         "es" : {
@@ -1112,16 +1072,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privacidad"
-          }
-        }
-      }
-    },
-    "QR code scanner" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lector de códigos QR"
           }
         }
       }
@@ -1143,26 +1093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grabar vídeo"
-          }
-        }
-      }
-    },
-    "Scan QR Code" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escanear código QR"
-          }
-        }
-      }
-    },
-    "Scan that QR code with this phone." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escanea ese código QR con este móvil."
           }
         }
       }
@@ -1317,6 +1247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Código fuente"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar"
           }
         }
       }
@@ -1491,16 +1431,6 @@
         }
       }
     },
-    "That QR code isn’t from a Nana camera." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ese código QR no es de una cámara de Nana."
-          }
-        }
-      }
-    },
     "That link isn’t from a Nana camera." : {
       "localizations" : {
         "es" : {
@@ -1625,16 +1555,6 @@
         }
       }
     },
-    "The camera is used only to read the code." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La cámara solo se usa para leer el código."
-          }
-        }
-      }
-    },
     "The camera pauses in Split View or Slide Over." : {
       "comment" : "Why the camera sends no picture",
       "localizations" : {
@@ -1729,16 +1649,6 @@
         }
       }
     },
-    "This Phone Becomes the Camera" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este móvil hará de cámara"
-          }
-        }
-      }
-    },
     "This camera has a new QR code. Scan it on each phone that should watch." : {
       "localizations" : {
         "es" : {
@@ -1755,16 +1665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este enlace es de otra cámara. Si cambias, este dispositivo deja de ver la cámara de ahora."
-          }
-        }
-      }
-    },
-    "This phone becomes the camera" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este móvil hace de cámara"
           }
         }
       }
@@ -1795,16 +1695,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este móvil deja de verla y pasa a ser una cámara. Para volver a verla, escanea su QR."
-          }
-        }
-      }
-    },
-    "This phone’s camera isn’t available. Scan the QR code with the iPhone Camera app, or use Paste Link." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La cámara de este móvil no está disponible. Escanea el código QR con la app Cámara del iPhone o usa Pegar enlace."
           }
         }
       }
@@ -2022,16 +1912,6 @@
         }
       }
     },
-    "Watch and listen from another room" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para ver y oír desde otra habitación"
-          }
-        }
-      }
-    },
     "Watch from Another Phone" : {
       "localizations" : {
         "es" : {
@@ -2062,16 +1942,6 @@
         }
       }
     },
-    "Where is this phone?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Dónde está este móvil?"
-          }
-        }
-      }
-    },
     "White noise" : {
       "comment" : "Lullaby name: white noise",
       "localizations" : {
@@ -2079,16 +1949,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruido blanco"
-          }
-        }
-      }
-    },
-    "With Me" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conmigo"
           }
         }
       }

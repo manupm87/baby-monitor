@@ -17,13 +17,13 @@ struct BabyMonitorApp: App {
 }
 
 enum Screen {
-    /// The first launch: where is this phone, and what iOS is about to ask.
+    /// The first launch: what the app is, how it works, and what iOS is about to ask.
     case welcome
     case camera, viewer
 }
 
-/// App state. There is no home screen: the first launch asks where the phone is (the welcome), and
-/// after that the app opens in the last mode used. A camera with no viewers that sees another
+/// App state. There is no home screen: the first launch explains the app once (the welcome) and starts
+/// the camera; after that the app opens in the last mode used. A camera with no viewers that sees another
 /// camera's QR code switches to watching it.
 @Observable @MainActor
 final class AppModel {
