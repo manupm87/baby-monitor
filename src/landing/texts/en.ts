@@ -162,6 +162,8 @@ export const en = {
 
   'footer code': 'Code on GitHub',
   'footer license': 'License',
+  'footer privacy': 'iPhone app privacy',
+  'footer contact': 'Contact',
   'footer rights': '© 2026 Dobra Tech Labs SL',
 } as const satisfies Record<string, string>
 

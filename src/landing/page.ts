@@ -8,7 +8,7 @@
 import { CODE_ALPHABET, CODE_LENGTH, LEGACY_STORAGE_KEY, STORAGE_KEY } from '../house.ts'
 import { DICTIONARIES, fill, type Lang } from '../texts.ts'
 import { SHAPES, type IconName, type Shape } from '../ui/icons.ts'
-import { APP_PATH, APP_STORE_URL, PAGE_PATH, REPO_URL, SITE_URL, STAY_QUERY } from './site.ts'
+import { APP_PATH, APP_STORE_URL, CONTACT_EMAIL, IOS_PRIVACY_PATH, PAGE_PATH, REPO_URL, SITE_URL, STAY_QUERY } from './site.ts'
 import { en, type LandingKey } from './texts/en.ts'
 import { es } from './texts/es.ts'
 
@@ -412,6 +412,8 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
         <span>${t('footer rights')}</span>
         ${external(REPO_URL, t('footer code'))}
         ${external(`${REPO_URL}/blob/main/LICENSE.md`, t('footer license'))}
+        <a href="${up}${IOS_PRIVACY_PATH[lang]}">${t('footer privacy')}</a>
+        <a href="mailto:${CONTACT_EMAIL}">${t('footer contact')}</a>
         <a href="${otherHref}" lang="${other}" hreflang="${other}">${t('other language')}</a>
       </p>
     </footer>

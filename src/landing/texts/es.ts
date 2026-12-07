@@ -147,5 +147,7 @@ export const es: Record<LandingKey, string> = {
 
   'footer code': 'Código en GitHub',
   'footer license': 'Licencia',
+  'footer privacy': 'Privacidad de la aplicación de iPhone',
+  'footer contact': 'Contacto',
   'footer rights': '© 2026 Dobra Tech Labs SL',
 }
