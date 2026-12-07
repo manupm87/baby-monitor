@@ -98,7 +98,7 @@ export const es: Record<LandingKey, string> = {
   'app point 1': 'Mejor imagen a oscuras: control directo de la exposición y la sensibilidad de la cámara.',
   'app point 2': 'Emparejar sin internet: los dispositivos se encuentran en tu wifi, sin servidores de terceros.',
   'app point 3': 'El sonido sigue con el espectador bloqueado o con la aplicación en segundo plano.',
-  'app point 4': 'Un aviso en la pantalla de bloqueo si salta la alarma.',
+  'app point 4': 'Avisos en la pantalla de bloqueo cuando se oye algo en la habitación o se pierde la señal, y si a la cámara le queda poca batería.',
   'app note': 'Todavía no está disponible, y estas funciones pueden cambiar.',
   'app separate': 'La aplicación y la versión web no se emparejan entre sí.',
   'app follow': 'Seguir el desarrollo en GitHub',

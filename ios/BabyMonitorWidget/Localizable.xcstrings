@@ -145,6 +145,28 @@
         }
       }
     },
+    "Sound detected · %lld min ago" : {
+      "comment" : "Live Activity: when the last sound alert was",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido detectado · hace %lld min"
+          }
+        }
+      }
+    },
+    "Sound detected · just now" : {
+      "comment" : "Live Activity: a sound alert was less than a minute ago",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido detectado · ahora mismo"
+          }
+        }
+      }
+    },
     "Sound only" : {
       "localizations" : {
         "es" : {

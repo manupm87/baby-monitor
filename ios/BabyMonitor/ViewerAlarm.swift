@@ -10,10 +10,13 @@ enum AudioClips {
     /// One second of silence.
     static let silence = wav([Int16](repeating: 0, count: rate))
 
+    /// The chime's peak. It's made at nearly full scale and played quieter at first (`ViewerAudio`).
+    static let chimePeak = 0.95
+
     /// The "No signal" chime, the same as on the web: 660 Hz then 880 Hz, every 4 s.
     /// Each note rises gently and falls off in a curve, without clicks.
     static let chime: Data = {
-        let cycle = 4.0, peak = 0.35, attack = 0.02
+        let cycle = 4.0, peak = chimePeak, attack = 0.02
         var samples = [Int16](repeating: 0, count: Int(cycle * Double(rate)))
         let notes: [(start: Double, length: Double, hz: Double)] = [(0, 0.18, 660), (0.24, 0.3, 880)]
         for note in notes {
@@ -47,7 +50,8 @@ enum AudioClips {
 /// The viewer's own sound, separate from what comes from the camera:
 /// - Silence in a loop while it's open, so iOS doesn't suspend it with the screen locked (without it,
 ///   when the camera cut out all sound would stop and the app with it: no alarm and no reconnecting).
-/// - The alarm chime.
+/// - The alarm chime, which starts gentle and grows to full scale over 30 s while nobody silences
+///   it. Only the player's own volume changes, never the phone's.
 /// - If a call or another app takes the audio away, since when (more than 5 s is "No signal").
 /// - Whether the phone's volume is so low the alarm may not be heard.
 @Observable @MainActor
@@ -55,6 +59,10 @@ final class ViewerAudio {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "audio")
     /// Below this output volume (0...1) the alarm may go unheard.
     static let lowVolume: Float = 0.3
+    /// The chime starts at the level it always had (a peak of 0.35)…
+    static let chimeStart = Float(0.35 / AudioClips.chimePeak)
+    /// …and reaches full scale after this long.
+    static let chimeRamp: TimeInterval = 30
 
     private(set) var stoppedSince: Date?
     /// The phone's volume is below `lowVolume`: the alarm may not be heard.
@@ -115,11 +123,14 @@ final class ViewerAudio {
         stoppedSince = nil
     }
 
-    /// Starts or silences the chime, which repeats on its own every 4 s.
+    /// Starts or silences the chime, which repeats on its own every 4 s and grows louder until it's
+    /// silenced or the signal comes back (then the next one starts gentle again).
     func alarm(_ on: Bool) {
         if on, chime == nil {
             chime = Self.player(AudioClips.chime)
+            chime?.volume = Self.chimeStart
             chime?.play()
+            chime?.setVolume(1, fadeDuration: Self.chimeRamp)
         } else if !on, let chime {
             chime.stop()
             self.chime = nil
@@ -153,6 +164,7 @@ final class ViewerAudio {
 /// - While there's a signal, another is scheduled 30 s ahead and keeps being postponed: if iOS
 ///   suspends or closes the app, nobody postpones it and it fires on its own.
 /// - The camera phone is about to run out of battery or is too hot (`CameraWarning`).
+/// - A sound in the baby's room (`sound`), always under the same identifier so they replace each other.
 /// All are Time Sensitive, to get through a Focus and Notification Summary. That only takes effect
 /// with the `com.apple.developer.usernotifications.time-sensitive` entitlement, which personal teams
 /// can't sign: add it with a paid team.
@@ -161,6 +173,7 @@ final class SignalNotifier {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "notifications")
     private static let watchdogID = "bm.watchdog"
     private static let lostID = "bm.signal-lost"
+    private static let soundID = "bm.sound"
     private static let watchdogDelay: TimeInterval = 30
     private static let refreshEvery: TimeInterval = 5
 
@@ -245,12 +258,30 @@ final class SignalNotifier {
         center.removeDeliveredNotifications(withIdentifiers: [warning.rawValue])
     }
 
+    /// The title of a sound alert, on screen and in notifications.
+    static var soundTitle: String {
+        String(localized: "Sound in the baby’s room", comment: "A sound alert: the baby may be crying or awake")
+    }
+
+    /// A sound in the baby's room (the caller decides when). On screen, a vibration (the banner says
+    /// it); otherwise a notification that replaces the previous one. Returns whether it notified.
+    func sound() -> Bool {
+        guard UIApplication.shared.applicationState != .active else {
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            return false
+        }
+        post(id: Self.soundID, title: Self.soundTitle,
+             body: String(localized: "It went on for a few seconds. Listen in to check on your baby."), after: nil)
+        return true
+    }
+
     /// Leaving the viewer on purpose: nothing to monitor.
     func stop() {
         if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
         activeObserver = nil
         cancelWatchdog()
-        center.removeDeliveredNotifications(withIdentifiers: [Self.lostID, Self.watchdogID] + CameraWarning.allCases.map(\.rawValue))
+        center.removeDeliveredNotifications(withIdentifiers: [Self.lostID, Self.watchdogID, Self.soundID]
+            + CameraWarning.allCases.map(\.rawValue))
     }
 
     private func cancelWatchdog() {
@@ -264,6 +295,7 @@ final class SignalNotifier {
         content.body = body
         content.sound = .default
         content.interruptionLevel = .timeSensitive
+        content.threadIdentifier = id
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }

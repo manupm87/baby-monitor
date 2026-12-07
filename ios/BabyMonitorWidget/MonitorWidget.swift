@@ -121,6 +121,11 @@ private struct StatusLine: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Colors.accent)
             }
+            if !stale, state.signal != .lost, let ago = soundAgo(state) {
+                Label(ago, systemImage: "waveform")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Colors.accent)
+            }
             if let lullaby = state.lullaby {
                 Label(lullaby, systemImage: "music.note")
                     .font(.caption)
@@ -180,6 +185,18 @@ private struct RoundStyle: ButtonStyle {
 private func lowBatteryText(_ state: MonitorActivityAttributes.ContentState) -> String {
     let level = (Double(state.cameraBattery ?? 0) / 100).formatted(.percent)
     return String(localized: "Camera battery \(level)", comment: "The camera's battery is low and it isn't charging")
+}
+
+/// "Sound detected · 2 min ago" while the last sound alert is recent. The app updates the activity
+/// at least every 20 s, which redraws it.
+private func soundAgo(_ state: MonitorActivityAttributes.ContentState) -> String? {
+    guard let soundAt = state.soundAt else { return nil }
+    let elapsed = Date().timeIntervalSince(soundAt)
+    guard elapsed < MonitorActivityAttributes.ContentState.soundShownFor else { return nil }
+    let minutes = max(0, Int(elapsed / 60))
+    return minutes == 0
+        ? String(localized: "Sound detected · just now", comment: "Live Activity: a sound alert was less than a minute ago")
+        : String(localized: "Sound detected · \(minutes) min ago", comment: "Live Activity: when the last sound alert was")
 }
 
 private func signalColor(_ signal: MonitorActivityAttributes.ContentState.Signal, stale: Bool) -> Color {

@@ -44,6 +44,24 @@ final class ViewerController {
     /// Camera warnings going on (low battery, too hot), and whether each has been notified yet: each
     /// episode is told once, until a heartbeat shows it's over.
     private var warnings: [SignalNotifier.CameraWarning: Bool] = [:]
+    /// How readily a sound in the baby's room is told (••• › Sound Alerts), kept between launches.
+    var soundSensitivity: SoundSensitivity {
+        didSet {
+            detector.sensitivity = soundSensitivity
+            UserDefaults.standard.set(soundSensitivity.rawValue, forKey: Self.sensitivityKey)
+        }
+    }
+    /// A sound alert on screen (the banner), since when; it goes away on its own, or when the signal is lost.
+    private(set) var soundAlert: Date?
+    /// Tonight's events: sounds, signal losses and camera warnings. Kept between launches (24 h).
+    private(set) var nightLog: NightLog
+    @ObservationIgnored private var detector: SoundDetector
+    /// The last sound alert, for the Live Activity.
+    @ObservationIgnored private var lastSound: Date?
+    /// The camera's microphone hears its own lullaby: no sound alerts until then.
+    @ObservationIgnored private var lullabyQuietUntil = Date.distantPast
+    /// There was a signal on the last tick (when it comes, the detector waits 10 s).
+    @ObservationIgnored private var listening = false
     let audio = ViewerAudio()
     private let notifier = SignalNotifier()
     /// Notifications are denied or provisional: a "No signal" in the background would go unnoticed.
@@ -53,6 +71,13 @@ final class ViewerController {
     /// Your voice to the camera: muted until "Talk" is held down.
     private let voice: RTCAudioTrack
     static let nightAnswerTimeout: TimeInterval = 6
+    private static let sensitivityKey = "soundAlerts"
+    private static let logKey = "nightLog"
+    /// After a lullaby stops (or is asked for), it may still be sounding on the camera for this long:
+    /// heartbeats come every 2 s.
+    static let lullabyTail: TimeInterval = 5
+    /// How long the "Sound in the baby's room" banner stays.
+    static let soundBannerFor: TimeInterval = 10
 
     /// After this long searching, the hint about camera mode and the same Wi-Fi shows up.
     static let searchHint: TimeInterval = 10
@@ -84,6 +109,13 @@ final class ViewerController {
         let factory = RTC.viewerFactory
         voice = factory.audioTrack(with: factory.audioSource(with: RTC.constraints), trackId: "voice0")
         voice.isEnabled = false
+        let sensitivity = UserDefaults.standard.string(forKey: Self.sensitivityKey).flatMap(SoundSensitivity.init) ?? .standard
+        soundSensitivity = sensitivity
+        detector = SoundDetector(sensitivity: sensitivity)
+        var log = UserDefaults.standard.data(forKey: Self.logKey)
+            .flatMap { try? JSONDecoder().decode(NightLog.self, from: $0) } ?? NightLog()
+        log.prune(now: Date())
+        nightLog = log
     }
 
     /// The camera's last heartbeat while there's a signal (its battery, its heat…); nil without one,
@@ -116,7 +148,20 @@ final class ViewerController {
 
     /// Asks the camera for a lullaby, or to stop (`nil`). What's playing arrives in the heartbeat.
     func playLullaby(_ lullaby: Lullaby?) {
+        lullabyQuietUntil = max(lullabyQuietUntil, Date().addingTimeInterval(Self.lullabyTail))
         channel?.send(.lullaby(lullaby?.rawValue))
+    }
+
+    /// The camera's sound right now, for the meter: how many of its four bars, and in words. Nil while
+    /// it doesn't count (talking) or hasn't arrived.
+    func soundLevel() -> (bars: Int, level: SoundLevel)? {
+        guard let level = ViewerAudioDevice.shared.meter.latest else { return nil }
+        return (SoundLevel.bars(level, floor: detector.floor), SoundLevel.of(level, floor: detector.floor))
+    }
+
+    func clearLog() {
+        nightLog.clear()
+        saveLog()
     }
 
     /// Press and hold: opens the microphone to the camera and mutes the baby on this phone.
@@ -214,6 +259,9 @@ final class ViewerController {
         latch = AlarmLatch()
         currentLoss = nil
         warnings = [:]
+        soundAlert = nil
+        lastSound = nil
+        listening = false
     }
 
     /// Silences the alarm for the current reason; a different reason sets it off again.
@@ -296,6 +344,7 @@ final class ViewerController {
 
     private func tick() {
         refresh()
+        listen()
         if let request = nightRequest, Date().timeIntervalSince(request.at) > Self.nightAnswerTimeout {
             nightRequest = nil
             nightUnsupported = request.on
@@ -321,7 +370,14 @@ final class ViewerController {
         let loss: SignalWatch.Loss? = if case let .lost(loss) = status { loss } else { nil }
         alarmSounding = latch.update(loss)
         if let loss, loss != currentLoss, alarmSounding { notifier.lost(Self.text(for: loss)) }
+        if let loss, loss != currentLoss {
+            record(.signalLost(reason: Self.text(for: loss)))
+        } else if loss == nil, currentLoss != nil {
+            record(.signalRestored)
+        }
         currentLoss = loss
+        // No signal wins: the sound banner goes, and no sound alerts until it's back (`listen`).
+        if loss != nil { soundAlert = nil }
         pip.setNotice(loss.map { _ in String(localized: "No signal") })
         if let lullaby { lastLullaby = lullaby }
         let signal: ViewerActivity.State.Signal = switch status {
@@ -331,8 +387,11 @@ final class ViewerController {
         }
         let night = if case let .live(beat) = status { beat.night } else { false }
         let lowBattery = camera.flatMap { $0.batteryLow ? $0.battery : nil }
+        let recentSound = lastSound.flatMap {
+            Date().timeIntervalSince($0) < ViewerActivity.State.soundShownFor ? $0 : nil
+        }
         activity.update(signal: signal, night: night, lullaby: lullaby?.localizedTitle, cameraBattery: lowBattery,
-                        reason: loss.map(Self.text(for:)))
+                        reason: loss.map(Self.text(for:)), soundAt: loss == nil ? recentSound : nil)
         audio.alarm(alarmSounding)
         if case .live = status { notifier.update(live: true) } else { notifier.update(live: false) }
         checkCamera()
@@ -346,20 +405,22 @@ final class ViewerController {
     private func checkCamera() {
         guard let camera else { return }
         follow(.battery, on: camera.batteryLow, over: camera.battery != nil && !camera.batteryLow,
-               notifyNow: camera.batteryCritical, title: String(localized: "Camera battery low")) {
+               notifyNow: camera.batteryCritical, logging: .cameraBatteryLow(level: camera.battery),
+               title: String(localized: "Camera battery low")) {
             Self.batteryWarning(camera.battery ?? 0)
         }
         follow(.heat, on: camera.overheating, over: camera.thermalState != nil && !camera.overheating,
-               notifyNow: camera.overheating, title: String(localized: "Camera too hot")) {
+               notifyNow: camera.overheating, logging: .cameraTooHot, title: String(localized: "Camera too hot")) {
             Self.heatWarning
         }
     }
 
     private func follow(_ warning: SignalNotifier.CameraWarning, on: Bool, over: Bool, notifyNow: Bool,
-                        title: @autoclosure () -> String, body: () -> String) {
+                        logging entry: NightLog.Entry.Kind, title: @autoclosure () -> String, body: () -> String) {
         if on, warnings[warning] == nil {
             Self.log.info("Camera warning: \(warning.rawValue, privacy: .public)")
             warnings[warning] = false
+            record(entry)
             notifier.began(warning)
             Announcer.say(body())
         } else if over, warnings[warning] != nil {
@@ -369,6 +430,54 @@ final class ViewerController {
         if notifyNow, warnings[warning] == false, notifier.notify(warning, title: title(), body: body()) {
             warnings[warning] = true
         }
+    }
+
+    /// The camera's sound since the last tick, through the detector. Only with a signal: without one
+    /// the "No signal" alarm is what matters, and nothing is told about sound.
+    private func listen() {
+        let levels = ViewerAudioDevice.shared.meter.drain()
+        guard case let .live(beat) = status, !alarmSounding else {
+            listening = false
+            return
+        }
+        let now = Date()
+        let clock = now.timeIntervalSinceReferenceDate
+        if !listening {
+            listening = true
+            detector.restart(at: clock)
+        }
+        if beat.lullaby != nil { lullabyQuietUntil = now.addingTimeInterval(Self.lullabyTail) }
+        let suppressed = now < lullabyQuietUntil
+        var alert: SoundDetector.Alert?
+        for (index, level) in levels.enumerated() {
+            let time = clock - Double(levels.count - 1 - index) * SoundDetector.window
+            alert = detector.feed(level, at: time, suppressed: suppressed) ?? alert
+        }
+        if let alert { heard(alert, at: now) }
+    }
+
+    /// A sound alert: on screen a banner, a vibration and VoiceOver; otherwise a notification and the
+    /// Live Activity. Never the "No signal" alarm.
+    private func heard(_ alert: SoundDetector.Alert, at now: Date) {
+        Self.log.info("Sound: \(alert.peak, privacy: .public) dBFS, \(alert.aboveFloor, privacy: .public) dB over the background")
+        lastSound = now
+        record(.sound(peak: alert.peak, aboveFloor: alert.aboveFloor), at: now)
+        soundAlert = now
+        Task {
+            try? await Task.sleep(for: Announcer.duration(Self.soundBannerFor))
+            if soundAlert == now { soundAlert = nil }
+        }
+        if !notifier.sound() { Announcer.say(SignalNotifier.soundTitle) }
+        refresh()
+    }
+
+    private func record(_ kind: NightLog.Entry.Kind, at date: Date = Date()) {
+        nightLog.add(kind, at: date)
+        saveLog()
+    }
+
+    private func saveLog() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(nightLog), forKey: Self.logKey)
     }
 
     static func text(for loss: SignalWatch.Loss) -> String {

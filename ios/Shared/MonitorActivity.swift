@@ -18,6 +18,11 @@ struct MonitorActivityAttributes: ActivityAttributes {
         var snapshot: Int
         /// The camera's battery level (0–100) while it's low and not charging; nil otherwise.
         var cameraBattery: Int?
+        /// When the last sound alert was, while it's recent (`soundShownFor`); nil otherwise.
+        var soundAt: Date?
+
+        /// How long "Sound detected · 2 min ago" stays on the Live Activity.
+        static let soundShownFor: TimeInterval = 15 * 60
     }
 }
 

@@ -52,6 +52,8 @@ final class ViewerAudioDevice: NSObject, RTCAudioDevice {
     /// Until when (host time) the baby's sound is muted.
     private let mutedUntil = OSAllocatedUnfairLock<UInt64>(initialState: 0)
     private let sink = OSAllocatedUnfairLock<Sink?>(initialState: nil)
+    /// How loud the camera's sound is, for the meter and the sound alerts.
+    let meter = LevelMeter()
     /// 16-bit samples from WebRTC, before converting them to floating point.
     private let scratch = UnsafeMutablePointer<Int16>.allocate(capacity: chunk)
 
@@ -117,6 +119,7 @@ final class ViewerAudioDevice: NSObject, RTCAudioDevice {
         let scratch = scratch
         let mutedUntil = mutedUntil
         let sink = sink
+        let meter = meter
         let ticksPerSecond = AVAudioTime.hostTime(forSeconds: 1)
         let source = AVAudioSourceNode(format: format) { _, timestamp, frameCount, buffers in
             let out = UnsafeMutableAudioBufferListPointer(buffers)
@@ -141,6 +144,7 @@ final class ViewerAudioDevice: NSObject, RTCAudioDevice {
                 for i in 0..<frames {
                     samples[done + i] = muted ? 0 : Float(scratch[i]) / 32768
                 }
+                meter.measure(scratch, count: frames, muted: muted)
                 done += frames
             }
             return noErr
@@ -285,5 +289,83 @@ final class ViewerAudioDevice: NSObject, RTCAudioDevice {
         }
         let until = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: Self.echoTail)
         mutedUntil.withLock { $0 = until }
+    }
+}
+
+/// The level of the camera's sound, measured on the audio thread without allocating or waiting:
+/// RMS in dBFS over 100 ms windows, kept in a small ring the main thread drains once a second. A
+/// window during which the baby's sound was muted (talking, and its echo) is marked as not counting.
+final class LevelMeter: @unchecked Sendable {
+    /// Samples per window: 100 ms.
+    static let window = Int(ViewerAudioDevice.rate / 10)
+    /// Windows kept until drained: 6.4 s.
+    static let capacity = 64
+    /// The quietest level reported (digital silence).
+    static let silence: Float = -120
+
+    // Only touched by the audio thread.
+    private var sumOfSquares: Float = 0
+    private var samples = 0
+    private var mutedWindow = false
+
+    /// Written by the audio thread under `lock`; `nan` marks a window that doesn't count.
+    private let ring = UnsafeMutablePointer<Float>.allocate(capacity: capacity)
+    /// How many windows have been written, and how many drained.
+    private struct Counts {
+        var written = 0
+        var drained = 0
+    }
+
+    private let lock = OSAllocatedUnfairLock(initialState: Counts())
+
+    deinit {
+        ring.deallocate()
+    }
+
+    /// On the audio thread, with each chunk handed to the speaker.
+    func measure(_ chunk: UnsafePointer<Int16>, count: Int, muted: Bool) {
+        if muted { mutedWindow = true }
+        var sum: Float = 0
+        for i in 0..<count {
+            let sample = Float(chunk[i]) / 32768
+            sum += sample * sample
+        }
+        sumOfSquares += sum
+        samples += count
+        guard samples >= Self.window else { return }
+        let mean = sumOfSquares / Float(samples)
+        let level = mutedWindow ? Float.nan : (mean > 0 ? max(10 * log10(mean), Self.silence) : Self.silence)
+        sumOfSquares = 0
+        samples = 0
+        mutedWindow = false
+        let ring = ring
+        lock.withLockUnchecked { counts in
+            ring[counts.written % Self.capacity] = level
+            counts.written += 1
+        }
+    }
+
+    /// The latest window: its level, or nil if it didn't count (or there's none yet).
+    var latest: Float? {
+        let ring = ring
+        let level = lock.withLockUnchecked { counts in
+            counts.written > 0 ? ring[(counts.written - 1) % Self.capacity] : Float.nan
+        }
+        return level.isNaN ? nil : level
+    }
+
+    /// The windows measured since the last call, oldest first (at most the last 6.4 s); nil for the
+    /// ones that don't count.
+    func drain() -> [Float?] {
+        let ring = ring
+        // Allocated before taking the lock, so the audio thread never waits on an allocation.
+        var levels: [Float] = []
+        levels.reserveCapacity(Self.capacity)
+        lock.withLockUnchecked { counts in
+            let first = max(counts.drained, counts.written - Self.capacity)
+            for index in first..<counts.written { levels.append(ring[index % Self.capacity]) }
+            counts.drained = counts.written
+        }
+        return levels.map { $0.isNaN ? nil : $0 }
     }
 }

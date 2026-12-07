@@ -32,6 +32,17 @@
         }
       }
     },
+    "%@ · %lld dB above the room’s background" : {
+      "comment" : "Night log: how loud a sound alert was, e.g. “Loud · 24 dB above the room’s background”",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %lld dB por encima del ruido de fondo de la habitación"
+          }
+        }
+      }
+    },
     "%@ · Stop" : {
       "localizations" : {
         "es" : {
@@ -89,6 +100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo: mantén pulsado para hablar"
+          }
+        }
+      }
+    },
+    "All the events in the log are deleted. This can’t be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se borran todos los eventos del registro. No se puede deshacer."
           }
         }
       }
@@ -267,6 +288,36 @@
         }
       }
     },
+    "Clear" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar"
+          }
+        }
+      }
+    },
+    "Clear Log" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar registro"
+          }
+        }
+      }
+    },
+    "Clear the night log?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Borrar el registro de la noche?"
+          }
+        }
+      }
+    },
     "Couldn’t record the video" : {
       "localizations" : {
         "es" : {
@@ -343,6 +394,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Olvidar esta cámara?"
+          }
+        }
+      }
+    },
+    "It went on for a few seconds. Listen in to check on your baby." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha durado unos segundos. Escucha para ver cómo está el bebé."
           }
         }
       }
@@ -427,6 +488,28 @@
         }
       }
     },
+    "Loud" : {
+      "comment" : "Sound level",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuerte"
+          }
+        }
+      }
+    },
+    "Loud Sounds Only" : {
+      "comment" : "Sound alerts setting",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo sonidos fuertes"
+          }
+        }
+      }
+    },
     "Lullaby" : {
       "localizations" : {
         "es" : {
@@ -494,6 +577,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noche"
+          }
+        }
+      }
+    },
+    "Night Log" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de la noche"
           }
         }
       }
@@ -589,6 +682,17 @@
         }
       }
     },
+    "Normal" : {
+      "comment" : "Sound alerts setting",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        }
+      }
+    },
     "Not talking" : {
       "localizations" : {
         "es" : {
@@ -615,6 +719,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada se graba salvo las fotos y los vídeos que hagas tú, que se guardan en tu app Fotos."
+          }
+        }
+      }
+    },
+    "Nothing yet tonight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no ha pasado nada esta noche"
           }
         }
       }
@@ -740,6 +854,17 @@
         }
       }
     },
+    "Paused while you talk" : {
+      "comment" : "Sound level: the viewer is talking",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa mientras hablas"
+          }
+        }
+      }
+    },
     "Paused · sound continues" : {
       "comment" : "Picture in Picture while paused: the baby's sound keeps playing",
       "localizations" : {
@@ -811,12 +936,34 @@
         }
       }
     },
+    "Quiet" : {
+      "comment" : "Sound level",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silencio"
+          }
+        }
+      }
+    },
     "Record Video" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grabar vídeo"
+          }
+        }
+      }
+    },
+    "Sensitive" : {
+      "comment" : "Sound alerts setting: even quiet sounds",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensible"
           }
         }
       }
@@ -841,12 +988,65 @@
         }
       }
     },
+    "Signal back" : {
+      "comment" : "Night log: the signal was restored",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Señal recuperada"
+          }
+        }
+      }
+    },
     "Silence Alarm" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Silenciar alarma"
+          }
+        }
+      }
+    },
+    "Some sound" : {
+      "comment" : "Sound level",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo de sonido"
+          }
+        }
+      }
+    },
+    "Sound Alerts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisos de sonido"
+          }
+        }
+      }
+    },
+    "Sound in the baby’s room" : {
+      "comment" : "A sound alert: the baby may be crying or awake",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se oye algo en la habitación del bebé"
+          }
+        }
+      }
+    },
+    "Sound level" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nivel de sonido"
           }
         }
       }
@@ -877,6 +1077,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo sonido, sin imagen. %@"
+          }
+        }
+      }
+    },
+    "Sounds, signal losses and camera warnings will show up here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aparecerán los sonidos, las pérdidas de señal y los avisos de la cámara."
           }
         }
       }
@@ -1539,6 +1749,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puedes bloquear este móvil o cambiar de app: sigue el sonido, sin imagen."
+          }
+        }
+      }
+    },
+    "sound-alerts.off" : {
+      "comment" : "Sound alerts setting: no alerts",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivados"
           }
         }
       }

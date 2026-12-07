@@ -111,7 +111,7 @@ export const en = {
   'app point 1': 'A better image in the dark: direct control of the camera’s exposure and sensitivity.',
   'app point 2': 'Pairing without the internet: devices find each other on your Wi-Fi, with no third-party servers.',
   'app point 3': 'Sound keeps playing with the viewer locked or the app in the background.',
-  'app point 4': 'A notification on the lock screen if the alarm goes off.',
+  'app point 4': 'Notifications on the lock screen when there’s sound in the room or the signal is lost, and a warning if the camera’s battery runs low.',
   // Only while it isn't published; the second sentence ('app separate'), always.
   'app note': 'It isn’t available yet, and these features may change.',
   'app separate': 'The app and the web version don’t pair with each other.',

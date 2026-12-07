@@ -13,6 +13,7 @@ struct ViewerView: View {
     /// The lullaby picker, open above the row of buttons.
     @State private var showingLullabies = false
     @State private var confirmingForget = false
+    @State private var showingLog = false
 
     var body: some View {
         ZStack {
@@ -57,6 +58,9 @@ struct ViewerView: View {
                 HStack(alignment: .top, spacing: 8) {
                     PillRow {
                         statusPill
+                        if case .live = controller.status {
+                            SoundMeter(controller: controller)
+                        }
                         if let camera = controller.camera, let level = camera.battery {
                             CameraBattery(level: level, charging: camera.charging == true, low: camera.batteryLow)
                         }
@@ -72,12 +76,24 @@ struct ViewerView: View {
                     }
                     Spacer(minLength: 0)
                     OptionsMenu {
+                        Picker(selection: sensitivity) {
+                            ForEach(SoundSensitivity.allCases) { Text($0.title).tag($0) }
+                        } label: {
+                            Label("Sound Alerts", systemImage: "waveform")
+                        }
+                        .pickerStyle(.menu)
+                        Button("Night Log", systemImage: "list.bullet.rectangle") { showingLog = true }
+                        Divider()
                         Button("Use This Phone as a Camera", systemImage: "video") { model.useAsCamera() }
                         Button("Paste Link to Another Camera", systemImage: "doc.on.clipboard") { model.pasteLink() }
                         Button("Forget This Camera", systemImage: "xmark.circle", role: .destructive) { confirmingForget = true }
                     }
                 }
                 NoticeBanner()
+                if controller.soundAlert != nil {
+                    SoundBanner()
+                        .transition(.opacity)
+                }
                 if let problem = controller.versionMismatch
                     ? Problem(text: String(localized: "The camera has a different version of the app. Update it on both devices."))
                     : controller.searchProblem
@@ -116,7 +132,9 @@ struct ViewerView: View {
                 }
             }
             .padding()
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: controller.soundAlert)
         }
+        .sheet(isPresented: $showingLog) { NightLogView(controller: controller) }
         .onChange(of: controller.media.shots) {
             flash = true
             withAnimation(.easeOut(duration: reduceMotion ? 0.8 : 0.35)) { flash = false }
@@ -146,6 +164,10 @@ struct ViewerView: View {
             controller.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
+    }
+
+    private var sensitivity: Binding<SoundSensitivity> {
+        Binding { controller.soundSensitivity } set: { controller.soundSensitivity = $0 }
     }
 
     /// The controls, also as VoiceOver actions on the picture.

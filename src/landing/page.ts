@@ -221,6 +221,7 @@ export function renderLanding(lang: Lang, { storeUrl = APP_STORE_URL }: LandingO
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>${t('meta title')}</title>
     <meta name="description" content="${t('meta description')}" />
     <link rel="canonical" href="${url}" />
