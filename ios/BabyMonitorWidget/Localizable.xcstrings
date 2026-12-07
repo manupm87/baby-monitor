@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Camera battery %@" : {
+      "comment" : "The camera's battery is low and it isn't charging",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería de la cámara: %@"
+          }
+        }
+      }
+    },
     "Latest picture" : {
       "comment" : "The camera's latest snapshot in the Live Activity",
       "localizations" : {
@@ -130,6 +141,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonido"
+          }
+        }
+      }
+    },
+    "Sound detected · %lld min ago" : {
+      "comment" : "Live Activity: when the last sound alert was",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido detectado · hace %lld min"
+          }
+        }
+      }
+    },
+    "Sound detected · just now" : {
+      "comment" : "Live Activity: a sound alert was less than a minute ago",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido detectado · ahora mismo"
           }
         }
       }

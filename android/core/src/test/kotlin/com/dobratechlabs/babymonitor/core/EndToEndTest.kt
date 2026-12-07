@@ -214,6 +214,22 @@ class EndToEndTest {
     }
 
     @Test
+    fun `the camera's battery and heat reach the viewer, without an alarm`() {
+        val viewer = viewer()
+        viewer.watch(camera.start())
+        camera.engine.update(CameraStatus(battery = 8, charging = false, thermal = ThermalState.SERIOUS))
+        await("telemetry") { viewer.beat?.battery == 8 }
+        val beat = viewer.beat!!
+        assertEquals(false, beat.charging)
+        assertEquals(ThermalState.SERIOUS, beat.thermalState)
+        assertTrue(beat.batteryCritical && beat.overheating && beat.needsAttention)
+        assertFalse(viewer.state.alarm) // A warning, not a lost signal.
+        camera.engine.update(CameraStatus(battery = 9, charging = true, thermal = ThermalState.NOMINAL))
+        await("plugged in") { viewer.beat?.charging == true }
+        assertFalse(viewer.beat!!.needsAttention)
+    }
+
+    @Test
     fun `without heartbeats the viewer drops the channel and connects again`() {
         val viewer = viewer()
         viewer.watch(camera.start())

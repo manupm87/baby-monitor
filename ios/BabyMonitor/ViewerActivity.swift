@@ -16,7 +16,7 @@ final class ViewerActivity {
     private static let refreshEvery: TimeInterval = 20
 
     private var activity: Activity<MonitorActivityAttributes>?
-    private var state = State(signal: .searching, night: false, lullaby: nil, snapshot: 0)
+    private var state = State(signal: .searching, night: false, lullaby: nil, snapshot: 0, cameraBattery: nil)
     private var lastPush: Date?
     private var running = false
     /// Why the signal was lost, for the alert when it changes to lost.
@@ -38,13 +38,18 @@ final class ViewerActivity {
         Task { await activity?.end(nil, dismissalPolicy: .immediate) }
     }
 
-    /// On every viewer tick (once a second). `reason`: why the signal is lost, if it is.
-    func update(signal: State.Signal, night: Bool, lullaby: String?, reason: String? = nil) {
+    /// On every viewer tick (once a second). `cameraBattery`: the camera's battery level if it's low and
+    /// not charging. `reason`: why the signal is lost, if it is. `soundAt`: when the last sound alert
+    /// was, if it's recent.
+    func update(signal: State.Signal, night: Bool, lullaby: String?, cameraBattery: Int?, reason: String? = nil,
+                soundAt: Date? = nil) {
         self.reason = reason
         var next = state
         next.signal = signal
         next.night = night
         next.lullaby = lullaby
+        next.cameraBattery = cameraBattery
+        next.soundAt = soundAt
         push(next)
     }
 
@@ -90,9 +95,16 @@ final class ViewerActivity {
         guard let activity else { return }
         if next == state, let lastPush, Date().timeIntervalSince(lastPush) < Self.refreshEvery { return }
         // Just lost: it lights up the screen and sounds (or a banner on phones without a Dynamic Island).
-        let alert = next.signal == .lost && state.signal != .lost
-            ? AlertConfiguration(title: "No signal", body: "\(reason ?? "")", sound: .default)
-            : nil
+        // A new sound alert, with the app off screen (on screen, the banner says it): the same.
+        let alert: AlertConfiguration? = if next.signal == .lost && state.signal != .lost {
+            AlertConfiguration(title: "No signal", body: "\(reason ?? "")", sound: .default)
+        } else if next.signal != .lost, let sound = next.soundAt, sound != state.soundAt,
+                  UIApplication.shared.applicationState != .active {
+            AlertConfiguration(title: "Sound in the baby’s room",
+                               body: "It went on for a few seconds. Listen in to check on your baby.", sound: .default)
+        } else {
+            nil
+        }
         state = next
         lastPush = Date()
         let content = ActivityContent(state: next, staleDate: Date().addingTimeInterval(Self.staleAfter))

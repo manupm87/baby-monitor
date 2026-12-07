@@ -79,4 +79,44 @@ class SignalWatchTest {
             CameraIssue.entries.map { it.code },
         )
     }
+
+    @Test
+    fun `thermal reads as a state when known`() {
+        assertEquals(ThermalState.SERIOUS, beat.copy(thermal = "serious").thermalState)
+        assertEquals(null, beat.copy(thermal = "thermal-from-the-future").thermalState)
+        assertEquals(null, beat.thermalState)
+        assertEquals(listOf("nominal", "fair", "serious", "critical"), ThermalState.entries.map { it.code })
+        assertEquals(listOf(ThermalState.SERIOUS, ThermalState.CRITICAL), ThermalState.entries.filter { it.isHot })
+    }
+
+    @Test
+    fun `the camera needs attention when draining or hot`() {
+        fun beat(battery: Int?, charging: Boolean?, thermal: String? = null) =
+            beat.copy(battery = battery, charging = charging, thermal = thermal)
+        // Unknown is never a warning.
+        assertFalse(beat(null, null).needsAttention)
+        assertFalse(beat(null, false, "thermal-from-the-future").needsAttention)
+        // Low battery: 20 % or less, not plugged in (unknown charging counts as not plugged in).
+        assertTrue(beat(20, false).batteryLow && !beat(20, false).batteryCritical)
+        assertFalse(beat(21, false).batteryLow)
+        assertTrue(beat(15, null).batteryLow)
+        assertFalse(beat(5, true).batteryLow || beat(5, true).needsAttention)
+        assertTrue(beat(10, false).batteryCritical && beat(10, false).needsAttention)
+        assertFalse(beat(11, false).batteryCritical)
+        // Too hot: serious or critical, plugged in or not.
+        assertFalse(beat(80, true, "fair").needsAttention)
+        assertTrue(beat(80, true, "serious").overheating && beat(80, true, "serious").needsAttention)
+        assertTrue(beat(null, null, "critical").needsAttention)
+    }
+
+    @Test
+    fun `battery out of range is malformed`() {
+        fun read(json: String) = Message.decode(json.toByteArray())
+        val base = "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false"
+        assertEquals(beat.copy(battery = 0), read("$base,\"battery\":0}"))
+        assertEquals(beat.copy(battery = 100), read("$base,\"battery\":100.0}"))
+        for (bad in listOf("\"battery\":101", "\"battery\":-1", "\"battery\":true", "\"charging\":0", "\"thermal\":1")) {
+            kotlin.test.assertFailsWith<MalformedMessageException> { read("$base,$bad}") }
+        }
+    }
 }

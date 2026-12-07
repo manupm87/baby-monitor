@@ -74,7 +74,7 @@ isn't an attack: it's a bug, or a newer version). Unknown fields are ignored.
 | `offer` | camera | `sdp` | WebRTC offer, after receiving the viewer's `hello`. |
 | `answer` | viewer | `sdp` | WebRTC answer. |
 | `candidate` | both | `sdp` (`candidate:…` line), `mid` (string, optional), `line` (integer) | ICE candidate. |
-| `heartbeat` | camera, every 2 s | `streaming` (bool: sound is coming through), `video` (bool, optional, `true` if missing: video is coming through), `viewers` (integer), `night` (bool, as applied), `reason` (string, optional: human text in the camera's language), `cause` (string, optional: why there's no sound or no picture, as a code; see below), `lullaby` (string, optional: what's playing) | Camera status. No video but streaming (app in the background, camera busy): the viewer hears and says so, without an alarm. |
+| `heartbeat` | camera, every 2 s | `streaming` (bool: sound is coming through), `video` (bool, optional, `true` if missing: video is coming through), `viewers` (integer), `night` (bool, as applied), `reason` (string, optional: human text in the camera's language), `cause` (string, optional: why there's no sound or no picture, as a code; see below), `lullaby` (string, optional: what's playing), `battery` (integer 0–100, optional), `charging` (bool, optional), `thermal` (string, optional; see "Camera telemetry") | Camera status. No video but streaming (app in the background, camera busy): the viewer hears and says so, without an alarm. |
 | `night` | viewer | `on` (bool) | Request night mode; the latest request wins, including the camera's own. The camera replies with a `heartbeat`. If `night` doesn't match after 6 s, the viewer says the camera doesn't support it. |
 | `lullaby` | viewer | `id` (string, optional: `brahms`, `twinkle`, `moonlight`, `noise`; without `id`, stop) | Play it on the camera, on a loop, for up to 30 min. The latest request wins; the camera can also stop it. An unknown `id` is ignored. The camera replies with a `heartbeat`. |
 | `photo` | both | `jpg` (base64 string, camera only) | Without `jpg`, the viewer asks for a small photo (longest side ≤ 480 px); the camera replies with one if it has video. For the viewer's Live Activity, every 10 s: with the phone locked the viewer can't decode video. |
@@ -98,6 +98,29 @@ generic text. A camera sends `cause` and `reason` together.
 | `camera-unavailable` | The camera couldn't be opened. |
 | `camera-failed` | The camera failed while running; it's being reopened. |
 | `microphone-interrupted` | A call or another app has the microphone. |
+
+### Camera telemetry
+
+The camera phone runs all night, so the heartbeat also says how it's holding
+up, for the viewer to warn the parent in time. All three fields are optional:
+a missing (or `null`) field means unknown, and older peers ignore them.
+
+- `battery`: the camera's battery level, an integer from 0 to 100. Any other
+  number is malformed. Missing when the camera can't read it.
+- `charging`: `true` while plugged in, charging or full.
+- `thermal`: how hot the phone is, as a code. A viewer must tolerate an unknown
+  code and treat it as unknown.
+
+| `thermal` | Meaning |
+|---|---|
+| `nominal` | Normal. |
+| `fair` | Slightly warm. Nothing to do. |
+| `serious` | Hot: the phone is slowing down. The viewer warns. |
+| `critical` | Very hot: the camera may stop any moment. The viewer warns. |
+
+Viewers warn when the battery is at 20 % or less and not charging, and when
+`thermal` is `serious` or `critical`. Notifications go out once until the
+condition clears.
 
 ## WebRTC
 

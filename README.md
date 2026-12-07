@@ -113,7 +113,7 @@ The back button (the arrow) leads to the home screen. On the home screen, at the
 - All devices on the same Wi-Fi. Guest networks won't work. Neither will networks with "client isolation".
 - The camera iPhone plugged in, with the web app in the foreground.
   The web app keeps the screen on by itself. Only if the notice that it can't appears, turn off Auto-Lock in Settings.
-- On iPhone, viewers use Safari. Don't open it as an app from the Home Screen.
+- On iPhone, viewers use Safari. Don't open it as an app from the Home Screen: the web manifest (`public/manifest.webmanifest`) says `display: browser`, so an icon added to the Home Screen opens it in Safari anyway (iOS 26 would otherwise open it as a web app, which hasn't been tested).
 - iOS 16.4 or later. It is only tested on the devices in the test list below; on others, it is unverified.
 - Internet at the moment of connecting. Once connected, video and audio continue without internet.
   But reconnecting (reloading the camera, a viewer joining or coming back) needs internet again.

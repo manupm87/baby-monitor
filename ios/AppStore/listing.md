@@ -50,7 +50,11 @@ Don't repeat words that are already in the name or the subtitle: Apple indexes t
 > • Pair with a QR code: open the app on the other phone and point it at the code.
 > • Keep listening with the screen locked, with a Live Activity on the Lock Screen and in the
 >   Dynamic Island.
+> • Sound alerts: get a notification when there's sound in the baby's room, with the sensitivity
+>   you choose, even with your phone locked.
 > • "No signal" warning with an alarm if the connection is lost.
+> • Warns you when the camera phone is low on battery or getting too hot.
+> • A night log of what happened: sounds, signal losses and warnings.
 > • Night mode for dimly lit rooms.
 > • Talk to your baby, or play a lullaby or white noise, from the viewer.
 > • Take photos and videos, saved to your Photos app.
@@ -84,7 +88,11 @@ La marca es «Nana» en los dos idiomas; en español solo se traduce el descript
 > • Vincula con un QR: abre la app en el otro móvil y apunta al código.
 > • Sigue oyendo con la pantalla bloqueada, con una Live Activity en la pantalla de bloqueo y la
 >   Dynamic Island.
+> • Avisos de sonido: recibe una notificación cuando se oye algo en la habitación del bebé, con la
+>   sensibilidad que elijas, aunque tengas el móvil bloqueado.
 > • Aviso de "Sin señal" con alarma si se pierde la conexión.
+> • Te avisa si al móvil que hace de cámara le queda poca batería o se calienta demasiado.
+> • Un registro de la noche: sonidos, cortes de señal y avisos.
 > • Modo noche para habitaciones con poca luz.
 > • Habla al bebé, pon una nana o ruido blanco desde el espectador.
 > • Haz fotos y vídeos, que se guardan en tu app Fotos.

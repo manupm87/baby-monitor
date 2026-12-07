@@ -15,6 +15,9 @@ struct CameraView: View {
     @State private var lastTouch = Date()
     /// "Watch Another Camera…" with no working camera to scan with: how else to do it.
     @State private var explainingScan = false
+    /// "New QR Code…": asking first, and asking once the QR sheet has gone (one presentation at a time).
+    @State private var confirmingNewQR = false
+    @State private var newQRAfterSheet = false
 
     private static let dimAfter: TimeInterval = 10
 
@@ -45,11 +48,16 @@ struct CameraView: View {
                         if model.house != nil {
                             Button("Watch the Previous Camera Again", systemImage: "eye") { model.watchAgain() }
                         }
+                        Divider()
+                        Button("New QR Code…", systemImage: "arrow.triangle.2.circlepath") { askNewQR() }
                     }
                 }
                 NoticeBanner()
                 ForEach(problems, id: \.text) { problem in
                     ProblemView(problem: problem, background: Palette.alert)
+                }
+                ForEach(powerWarnings, id: \.text) { warning in
+                    ProblemView(problem: warning, background: Palette.accent, foreground: Palette.onAccent)
                 }
                 if controller.scanRequested, controller.viewers > 0 {
                     Button("Stop Scanning", systemImage: "xmark") { controller.scanRequested = false }
@@ -144,11 +152,23 @@ struct CameraView: View {
             if phase != .active { undim() }
             if phase == .active { lastTouch = Date() }
         }
-        .sheet(isPresented: $showingQR, onDismiss: { lastTouch = Date() }) {
+        .sheet(isPresented: $showingQR, onDismiss: {
+            lastTouch = Date()
+            if newQRAfterSheet {
+                newQRAfterSheet = false
+                confirmingNewQR = true
+            }
+        }) {
             QRSheet(link: link)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        }
+        .confirmationDialog("New QR code?", isPresented: $confirmingNewQR, titleVisibility: .visible) {
+            Button("New QR Code", role: .destructive) { model.renewCameraKey() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Everyone watching is disconnected and has to scan the new QR code. Use it if a link was shared with someone who shouldn’t have it.")
         }
         .alert("Watch Another Camera", isPresented: $explainingScan) {
             Button("Paste Link") { model.pasteLink() }
@@ -176,6 +196,17 @@ struct CameraView: View {
     private func showQR() {
         wake()
         showingQR = true
+    }
+
+    /// Asks before replacing the QR code; the QR sheet goes first, so the question can be shown.
+    private func askNewQR() {
+        wake()
+        if showingQR {
+            newQRAfterSheet = true
+            showingQR = false
+        } else {
+            confirmingNewQR = true
+        }
     }
 
     /// Scans with this camera if it works; otherwise explains the other ways.
@@ -226,6 +257,19 @@ struct CameraView: View {
         return problems
     }
 
+    /// Battery and heat. Unlike `problems` they don't wake the screen or keep it bright: that would
+    /// drain and heat the phone further. The viewers are warned too.
+    private var powerWarnings: [Problem] {
+        var warnings: [Problem] = []
+        if controller.overheating {
+            warnings.append(Problem(text: String(localized: "This phone is too hot and the camera may stop. Move it out of the sun and away from heat, and take it out of its case.")))
+        }
+        if controller.batteryLow {
+            warnings.append(Problem(text: String(localized: "Battery low: plug in this phone so it lasts the night.")))
+        }
+        return warnings
+    }
+
     private var stateText: String {
         if controller.microphoneInterrupted || controller.microphoneDenied { return String(localized: "No microphone") }
         switch controller.capture {
@@ -254,7 +298,8 @@ struct CameraView: View {
     }
 
     private var dimmedLine: String {
-        String(localized: "\(stateText) · Viewers: \(controller.viewers)")
+        let line = String(localized: "\(stateText) · Viewers: \(controller.viewers)")
+        return powerWarnings.isEmpty ? line : line + "\n" + powerWarnings.map(\.text).joined(separator: "\n")
     }
 }
 

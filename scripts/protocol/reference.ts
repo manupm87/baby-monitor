@@ -154,6 +154,7 @@ export function normalize(text: string): string | null {
   // Missing or null: absent. Anything other than a string: malformed.
   const optStr = (k: string) => (o[k] === undefined || o[k] === null ? undefined : str(k))
   const optBool = (k: string) => (o[k] === undefined || o[k] === null ? undefined : bool(k))
+  const optInt = (k: string) => (o[k] === undefined || o[k] === null ? undefined : int(k))
   const t = str('t')
   const out: Record<string, Json> = { t }
   const put = (k: string, v: Json | undefined) => {
@@ -188,6 +189,14 @@ export function normalize(text: string): string | null {
       put('reason', optStr('reason'))
       put('cause', optStr('cause'))
       put('lullaby', optStr('lullaby'))
+      {
+        const battery = optInt('battery')
+        if (battery !== undefined && (battery < 0 || battery > 100)) bad()
+        put('battery', battery)
+      }
+      put('charging', optBool('charging'))
+      // An unknown thermal code is kept as is: the reader treats it as unknown, not as broken.
+      put('thermal', optStr('thermal'))
       break
     case 'night':
       put('on', bool('on'))

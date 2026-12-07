@@ -1,0 +1,14 @@
+{
+  "name": "Nana Baby Monitor",
+  "short_name": "Nana",
+  "description": "The baby monitor that never leaves your Wi-Fi.",
+  "start_url": "app/",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#16131d",
+  "theme_color": "#16131d",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

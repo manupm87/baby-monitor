@@ -13,6 +13,7 @@ struct ViewerView: View {
     /// The lullaby picker, open above the row of buttons.
     @State private var showingLullabies = false
     @State private var confirmingForget = false
+    @State private var showingLog = false
 
     var body: some View {
         ZStack {
@@ -58,6 +59,12 @@ struct ViewerView: View {
                     PillRow {
                         statusPill
                         if case .live = controller.status {
+                            SoundMeter(controller: controller)
+                        }
+                        if let camera = controller.camera, let level = camera.battery {
+                            CameraBattery(level: level, charging: camera.charging == true, low: camera.batteryLow)
+                        }
+                        if case .live = controller.status {
                             Text("Local network only")
                                 .font(.footnote)
                                 .foregroundStyle(Palette.foreground.opacity(0.85))
@@ -69,17 +76,39 @@ struct ViewerView: View {
                     }
                     Spacer(minLength: 0)
                     OptionsMenu {
+                        Picker(selection: sensitivity) {
+                            ForEach(SoundSensitivity.allCases) { Text($0.title).tag($0) }
+                        } label: {
+                            Label("Sound Alerts", systemImage: "waveform")
+                        }
+                        .pickerStyle(.menu)
+                        Button("Night Log", systemImage: "list.bullet.rectangle") { showingLog = true }
+                        Divider()
                         Button("Use This Phone as a Camera", systemImage: "video") { model.useAsCamera() }
                         Button("Paste Link to Another Camera", systemImage: "doc.on.clipboard") { model.pasteLink() }
                         Button("Forget This Camera", systemImage: "xmark.circle", role: .destructive) { confirmingForget = true }
                     }
                 }
                 NoticeBanner()
+                if controller.soundAlert != nil {
+                    SoundBanner()
+                        .transition(.opacity)
+                }
                 if let problem = controller.versionMismatch
                     ? Problem(text: String(localized: "The camera has a different version of the app. Update it on both devices."))
                     : controller.searchProblem
                 {
                     ProblemView(problem: problem)
+                }
+                if let camera = controller.camera {
+                    if camera.overheating {
+                        ProblemView(problem: Problem(text: ViewerController.heatWarning),
+                                    background: Palette.accent, foreground: Palette.onAccent)
+                    }
+                    if camera.batteryLow, let level = camera.battery {
+                        ProblemView(problem: Problem(text: ViewerController.batteryWarning(level)),
+                                    background: Palette.accent, foreground: Palette.onAccent)
+                    }
                 }
                 if controller.notificationsDenied {
                     ProblemView(problem: Problem(
@@ -103,7 +132,9 @@ struct ViewerView: View {
                 }
             }
             .padding()
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: controller.soundAlert)
         }
+        .sheet(isPresented: $showingLog) { NightLogView(controller: controller) }
         .onChange(of: controller.media.shots) {
             flash = true
             withAnimation(.easeOut(duration: reduceMotion ? 0.8 : 0.35)) { flash = false }
@@ -133,6 +164,10 @@ struct ViewerView: View {
             controller.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
+    }
+
+    private var sensitivity: Binding<SoundSensitivity> {
+        Binding { controller.soundSensitivity } set: { controller.soundSensitivity = $0 }
     }
 
     /// The controls, also as VoiceOver actions on the picture.
@@ -248,6 +283,43 @@ struct ViewerView: View {
                 Pill(text: String(localized: "Sound only"), color: Palette.accent)
             }
         case .lost: Pill(text: String(localized: "No signal"), color: Palette.alert)
+        }
+    }
+}
+
+/// The camera's battery, small, next to the status: a symbol with its level and the percentage. Amber
+/// when it's low and not charging (the banner below says so too).
+struct CameraBattery: View {
+    let level: Int
+    let charging: Bool
+    let low: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .accessibilityHidden(true)
+            Text(ViewerController.percent(level))
+                .monospacedDigit()
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(low ? Palette.accent : Palette.foreground.opacity(0.85))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .videoBacking(RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(charging
+            ? String(localized: "Camera battery \(ViewerController.percent(level)), charging")
+            : String(localized: "Camera battery \(ViewerController.percent(level))"))
+    }
+
+    private var symbol: String {
+        if charging { return "battery.100.bolt" }
+        return switch level {
+        case ..<13: "battery.0"
+        case ..<38: "battery.25"
+        case ..<63: "battery.50"
+        case ..<88: "battery.75"
+        default: "battery.100"
         }
     }
 }

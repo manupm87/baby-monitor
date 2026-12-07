@@ -11,6 +11,8 @@ struct Problem: Equatable {
 struct ProblemView: View {
     let problem: Problem
     var background = Palette.surface
+    /// The text's color: dark on a light background (the amber warnings).
+    var foreground = Palette.foreground
     /// Which Settings page "Open Settings" goes to: this app's, unless said otherwise.
     var settingsURL = UIApplication.openSettingsURLString
 
@@ -18,12 +20,12 @@ struct ProblemView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(problem.text)
                 .font(.subheadline)
-                .foregroundStyle(Palette.foreground)
+                .foregroundStyle(foreground)
                 .fixedSize(horizontal: false, vertical: true)
             if problem.opensSettings {
                 Button("Open Settings") { AppSettings.open(settingsURL) }
                     .buttonStyle(.bordered)
-                    .tint(Palette.foreground)
+                    .tint(foreground)
                     .frame(minHeight: 44)
             }
         }
@@ -80,6 +82,28 @@ extension View {
     /// A hint only when there is one.
     @ViewBuilder func accessibilityHint(ifAny hint: String?) -> some View {
         if let hint { accessibilityHint(Text(hint)) } else { self }
+    }
+}
+
+/// The app's mark: the Nana moon (the app icon). Decorative.
+struct AppMark: View {
+    var side: CGFloat = 88
+
+    var body: some View {
+        Group {
+            // The app icon can't be loaded by name: AppMark is the same picture as a plain image asset
+            // (Assets.xcassets/AppMark, exported from the 1024 icon).
+            if let icon = UIImage(named: "AppMark") {
+                Image(uiImage: icon).resizable()
+            } else {
+                Image(systemName: "moon.stars.fill").resizable().scaledToFit().padding(side * 0.2)
+                    .foregroundStyle(Palette.accent)
+                    .background(Palette.surface)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: side * 0.227, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 

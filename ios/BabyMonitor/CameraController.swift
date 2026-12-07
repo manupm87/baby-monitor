@@ -32,6 +32,18 @@ final class CameraController {
     /// Look for another camera's QR code even with viewers connected ("Watch Another Camera…").
     /// Switching then asks first.
     var scanRequested = false
+    /// This phone's battery level (0–100), nil if iOS doesn't know it; whether it's plugged in (charging
+    /// or full); and how hot it is. They go to the viewers in every heartbeat: the phone runs all night.
+    private(set) var battery: Int?
+    private(set) var charging: Bool?
+    private(set) var thermal: ThermalState = .nominal
+    /// Low battery and no charger: plug it in so it lasts the night.
+    var batteryLow: Bool {
+        guard let battery else { return false }
+        return battery <= Beat.lowBattery && charging != true
+    }
+    /// Too hot: the camera may stop.
+    var overheating: Bool { thermal.isHot }
     /// What's playing on this phone, requested by a viewer.
     let lullaby = LullabyPlayer()
     /// The camera saw another camera's QR code (with no viewers of its own): this phone switches to watching it.
@@ -48,6 +60,8 @@ final class CameraController {
     private var observers: [NSObjectProtocol] = []
     private var running = false
     private var device: AVCaptureDevice?
+    /// Battery monitoring as it was before camera mode turned it on, to give it back on stopping.
+    private var batteryMonitoringWas = false
     private let keepAlive = BackgroundKeepAlive()
     /// The latest frame, for the small snapshots viewers ask for.
     private let frames = FrameTap()
@@ -79,6 +93,9 @@ final class CameraController {
         guard !running else { return }
         running = true
         UIApplication.shared.isIdleTimerDisabled = true
+        batteryMonitoringWas = UIDevice.current.isBatteryMonitoringEnabled
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        readPower()
         checkPermissions()
         observeCaptureSession()
         startCapture()
@@ -127,6 +144,7 @@ final class CameraController {
         capturer.stopCapture()
         device = nil
         nightApplied = false
+        UIDevice.current.isBatteryMonitoringEnabled = batteryMonitoringWas
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -277,6 +295,32 @@ final class CameraController {
 
     private static let microphoneRetryAfter: TimeInterval = 4
 
+    // MARK: Power
+
+    /// Reads the battery and the temperature. Cheap: done on every heartbeat as well as on each change.
+    /// Only what changed is written, so the screen isn't redrawn every 2 s for nothing.
+    private func readPower() {
+        let device = UIDevice.current
+        // -1 while unknown (battery monitoring just turned on, the Simulator).
+        let battery = device.batteryLevel < 0 ? nil : min(100, max(0, Int((device.batteryLevel * 100).rounded())))
+        let charging: Bool? = switch device.batteryState {
+        case .charging, .full: true
+        case .unplugged: false
+        case .unknown: nil
+        @unknown default: nil
+        }
+        let thermal: ThermalState = switch ProcessInfo.processInfo.thermalState {
+        case .nominal: .nominal
+        case .fair: .fair
+        case .serious: .serious
+        case .critical: .critical
+        @unknown default: .nominal
+        }
+        if battery != self.battery { self.battery = battery }
+        if charging != self.charging { self.charging = charging }
+        if thermal != self.thermal { self.thermal = thermal }
+    }
+
     /// There's a camera and permission to use it: otherwise retrying is pointless.
     private static var cameraUsable: Bool {
         AVCaptureDevice.authorizationStatus(for: .video) == .authorized && !RTCCameraVideoCapturer.captureDevices().isEmpty
@@ -339,6 +383,16 @@ final class CameraController {
                     self.sendBeats()
                 }
             },
+            // Battery and heat: the viewers hear about a change straight away, not on the next heartbeat.
+            center.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.powerChanged() }
+            },
+            center.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.powerChanged() }
+            },
+            center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.powerChanged() }
+            },
             center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.keepAlive.start() }
             },
@@ -361,6 +415,15 @@ final class CameraController {
                 }
             },
         ]
+    }
+
+    private func powerChanged() {
+        let before = (battery, charging, thermal)
+        readPower()
+        if before != (battery, charging, thermal) {
+            Self.log.info("Power: battery \(self.battery ?? -1, privacy: .public), charging \(self.charging.map(String.init) ?? "?", privacy: .public), thermal \(self.thermal.rawValue, privacy: .public)")
+            sendBeats()
+        }
     }
 
     private static func issue(_ reason: AVCaptureSession.InterruptionReason?) -> CameraIssue {
@@ -455,6 +518,7 @@ final class CameraController {
         // viewer raises the alarm.
         // The cause is a code each viewer shows in its own language; the text, in this phone's language,
         // is only for viewers that don't know the code.
+        readPower()
         let issue: CameraIssue? = if microphoneInterrupted {
             .microphoneInterrupted
         } else if case let .stopped(why) = capture {
@@ -469,7 +533,10 @@ final class CameraController {
             night: nightApplied,
             reason: issue?.localizedSentence,
             cause: issue?.rawValue,
-            lullaby: lullaby.playing?.rawValue
+            lullaby: lullaby.playing?.rawValue,
+            battery: battery,
+            charging: charging,
+            thermal: thermal.rawValue
         )
         for viewer in peers.values where viewer.link != nil {
             viewer.channel.send(.beat(beat))
