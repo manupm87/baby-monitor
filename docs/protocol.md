@@ -74,11 +74,30 @@ isn't an attack: it's a bug, or a newer version). Unknown fields are ignored.
 | `offer` | camera | `sdp` | WebRTC offer, after receiving the viewer's `hello`. |
 | `answer` | viewer | `sdp` | WebRTC answer. |
 | `candidate` | both | `sdp` (`candidate:…` line), `mid` (string, optional), `line` (integer) | ICE candidate. |
-| `heartbeat` | camera, every 2 s | `streaming` (bool: sound is coming through), `video` (bool, optional, `true` if missing: video is coming through), `viewers` (integer), `night` (bool, as applied), `reason` (string, optional), `lullaby` (string, optional: what's playing) | Camera status. No video but streaming (app in the background, camera busy): the viewer hears and says so, without an alarm. |
+| `heartbeat` | camera, every 2 s | `streaming` (bool: sound is coming through), `video` (bool, optional, `true` if missing: video is coming through), `viewers` (integer), `night` (bool, as applied), `reason` (string, optional: human text in the camera's language), `cause` (string, optional: why there's no sound or no picture, as a code; see below), `lullaby` (string, optional: what's playing) | Camera status. No video but streaming (app in the background, camera busy): the viewer hears and says so, without an alarm. |
 | `night` | viewer | `on` (bool) | Request night mode; the latest request wins, including the camera's own. The camera replies with a `heartbeat`. If `night` doesn't match after 6 s, the viewer says the camera doesn't support it. |
 | `lullaby` | viewer | `id` (string, optional: `brahms`, `twinkle`, `moonlight`, `noise`; without `id`, stop) | Play it on the camera, on a loop, for up to 30 min. The latest request wins; the camera can also stop it. An unknown `id` is ignored. The camera replies with a `heartbeat`. |
 | `photo` | both | `jpg` (base64 string, camera only) | Without `jpg`, the viewer asks for a small photo (longest side ≤ 480 px); the camera replies with one if it has video. For the viewer's Live Activity, every 10 s: with the phone locked the viewer can't decode video. |
 | `bye` | both | — | Leaving on purpose. |
+
+The heartbeat's `cause` is a stable code; viewers show it in their own
+language. `reason` is the same explanation as free text in the camera's
+language, kept as a fallback for viewers that don't know the code. A viewer
+must tolerate an unknown `cause`: it shows `reason`, and without `reason`, a
+generic text. A camera sends `cause` and `reason` together.
+
+| `cause` | Meaning |
+|---|---|
+| `background` | The camera app is in the background or the phone is locked. |
+| `camera-in-use` | Another app is using the camera. |
+| `split-view` | The camera app is sharing the screen with another app. |
+| `overheated` | The phone is too hot to use the camera. |
+| `camera-interrupted` | Another interruption stopped the camera. |
+| `camera-denied` | The app isn't allowed to use the camera. |
+| `no-camera` | The device has no camera. |
+| `camera-unavailable` | The camera couldn't be opened. |
+| `camera-failed` | The camera failed while running; it's being reopened. |
+| `microphone-interrupted` | A call or another app has the microphone. |
 
 ## WebRTC
 

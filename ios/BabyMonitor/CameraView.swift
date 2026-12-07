@@ -217,9 +217,11 @@ struct CameraView: View {
         if controller.microphoneInterrupted {
             problems.append(Problem(text: String(localized: "A call or another app has the microphone: viewers can’t hear anything.")))
         }
-        if !controller.cameraDenied, case let .stopped(reason) = controller.capture {
-            let reason = reason.hasSuffix(".") ? String(reason.dropLast()) : reason
-            problems.append(Problem(text: String(localized: "\(reason). The sound continues, without the picture.")))
+        if !controller.cameraDenied, case let .stopped(issue) = controller.capture {
+            let why = issue == .splitView
+                ? String(localized: "\(issue.localizedSentence) Use the app full screen.", comment: "Split View: the reason, then what to do")
+                : issue.localizedSentence
+            problems.append(Problem(text: String(localized: "\(why) The sound continues, without the picture.")))
         }
         return problems
     }

@@ -90,7 +90,7 @@ struct ViewerView: View {
                     ProblemView(problem: Problem(text: String(localized: "Volume is low: you may not hear the alarm.")))
                 }
                 if case let .live(beat) = controller.status, !beat.video {
-                    Text(beat.reason.map { String(localized: "Sound only, no picture. \(Self.sentence($0))") } ?? String(localized: "Sound only, no picture."))
+                    Text(CameraIssue.explanation(of: beat).map { String(localized: "Sound only, no picture. \($0)") } ?? String(localized: "Sound only, no picture."))
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(10)
@@ -227,12 +227,6 @@ struct ViewerView: View {
     private static func elapsed(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds))
         return String(format: "%d:%02d", total / 60, total % 60)
-    }
-
-    /// A reason from the camera as a sentence: with its final period.
-    private static func sentence(_ text: String) -> String {
-        let text = text.trimmingCharacters(in: .whitespaces)
-        return text.hasSuffix(".") ? text : text + "."
     }
 
     /// What VoiceOver says when the status changes.

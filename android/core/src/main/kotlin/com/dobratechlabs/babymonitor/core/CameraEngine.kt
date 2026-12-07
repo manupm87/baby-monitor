@@ -11,7 +11,9 @@ public data class CameraStatus(
     val video: Boolean = true,
     /** Night mode as actually applied. */
     val night: Boolean = false,
-    /** Why there's no sound or no video, for the viewers' screens. */
+    /** Why there's no sound or no video, as a code: each viewer shows it in its own language. */
+    val cause: CameraIssue? = null,
+    /** The same, as text in this phone's language: only for viewers that don't know [cause]. */
     val reason: String? = null,
     /** What's playing on this phone. */
     val lullaby: Lullaby? = null,
@@ -208,6 +210,7 @@ public class CameraEngine(
             viewers = watching.size,
             night = status.night,
             reason = status.reason,
+            cause = status.cause?.code,
             lullaby = status.lullaby?.id,
         )
         for (viewer in watching) viewer.channel.send(beat)

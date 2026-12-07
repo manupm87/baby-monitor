@@ -49,8 +49,9 @@ enum RTC {
         return config
     }
 
-    /// Video cap: clean 1080p, even with low-light noise.
-    static let maxVideoBitrate = 6_000_000
+    /// Video cap. A baby monitor is about now, not about a pretty picture: a lower cap keeps the
+    /// encoder and the Wi-Fi far from their limits, so nothing queues up and nothing arrives late.
+    static let maxVideoBitrate = 2_500_000
 
     static let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
@@ -75,9 +76,11 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "webrtc")
     let connection: RTCPeerConnection
     private let channel: ControlChannel
+    private let factory: RTCPeerConnectionFactory
     private var pendingCandidates: [RTCIceCandidate] = []
     private var hasRemoteDescription = false
     private var closed = false
+    private var statsTimer: Timer?
 
     var onIceState: ((RTCIceConnectionState) -> Void)?
     /// Negotiation failed: the owner closes the channel and starts over.
@@ -88,6 +91,7 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
 
     init?(channel: ControlChannel, factory: RTCPeerConnectionFactory) {
         self.channel = channel
+        self.factory = factory
         let placeholder = factory.peerConnection(with: RTC.configuration(), constraints: RTC.constraints, delegate: nil)
         guard let placeholder else { return nil }
         connection = placeholder
@@ -104,18 +108,33 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         for transceiver in connection.transceivers {
             var error: NSError?
             transceiver.setDirection(transceiver.mediaType == .audio ? .sendRecv : .sendOnly, error: &error)
+            if transceiver.mediaType == .video { preferHardwareCodec(transceiver) }
         }
     }
 
-    /// Home Wi-Fi has bandwidth to spare: a much higher bitrate than WebRTC assumes, and if it still
-    /// falls short, drop frames before resolution (a small, dark picture is pure noise).
+    /// H.264 first: iPhones encode and decode it in hardware (less delay, heat and battery than VP8
+    /// in software at 1080p). VP8 stays as a fallback for a viewer that can't decode H.264.
+    private func preferHardwareCodec(_ transceiver: RTCRtpTransceiver) {
+        let codecs = factory.rtpSenderCapabilities(forKind: kRTCMediaStreamTrackKindVideo).codecs
+        let h264 = codecs.filter { $0.name.caseInsensitiveCompare("H264") == .orderedSame }
+        guard !h264.isEmpty else { return }
+        let ordered = h264 + codecs.filter { $0.name.caseInsensitiveCompare("H264") != .orderedSame }
+        // Swift resolves this name to the old non-throwing variant (the throwing one has the same
+        // Swift name). It's equivalent: an invalid list is ignored and WebRTC keeps its default order.
+        transceiver.setCodecPreferences(ordered)
+    }
+
+    /// Real time over quality: if the Wi-Fi or the encoder fall short, WebRTC lowers resolution and
+    /// frame rate together ("balanced") instead of holding 1080p and letting frames back up.
     private func tuneVideoSender() {
         for sender in connection.senders where sender.track?.kind == kRTCMediaStreamTrackKindVideo {
             let parameters = sender.parameters
             for encoding in parameters.encodings {
                 encoding.maxBitrateBps = NSNumber(value: RTC.maxVideoBitrate)
+                encoding.maxFramerate = 30
+                encoding.networkPriority = .high
             }
-            parameters.degradationPreference = NSNumber(value: RTCDegradationPreference.maintainResolution.rawValue)
+            parameters.degradationPreference = NSNumber(value: RTCDegradationPreference.balanced.rawValue)
             sender.parameters = parameters
         }
     }
@@ -228,7 +247,63 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
         pendingCandidates = []
     }
 
+    /// Every few seconds, one log line with what matters for latency: how long media waits in the
+    /// receive buffers, decode and encode times, frame rates and drops, why the encoder is holding
+    /// back, and the round trip. `log stream --predicate 'category == "stats"'` shows it live.
+    private func startStats() {
+        guard statsTimer == nil, !closed else { return }
+        statsTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            self?.connection.statistics { report in Self.statsLog.info("\(Self.summary(report), privacy: .public)") }
+        }
+    }
+
+    private static let statsLog = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "stats")
+
+    static func summary(_ report: RTCStatisticsReport) -> String {
+        func num(_ v: NSObject?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
+        func ms(_ v: Double) -> String { String(format: "%.0fms", v * 1000) }
+        var parts: [String] = []
+        for stat in report.statistics.values {
+            let v = stat.values
+            switch stat.type {
+            case "inbound-rtp":
+                let kind = (v["kind"] as? String) ?? "?"
+                let emitted = num(v["jitterBufferEmittedCount"])
+                let buffer = emitted > 0 ? num(v["jitterBufferDelay"]) / emitted : 0
+                var line = "in \(kind): buffer \(ms(buffer)) target \(ms(emitted > 0 ? num(v["jitterBufferTargetDelay"]) / emitted : 0))"
+                line += " lost \(Int(num(v["packetsLost"])))"
+                if kind == "video" {
+                    let decoded = num(v["framesDecoded"])
+                    line += " \(Int(num(v["frameWidth"])))x\(Int(num(v["frameHeight"])))@\(Int(num(v["framesPerSecond"])))"
+                    line += " decode \(ms(decoded > 0 ? num(v["totalDecodeTime"]) / decoded : 0))"
+                    line += " dropped \(Int(num(v["framesDropped"])))/\(Int(decoded))"
+                    line += " decoder \((v["decoderImplementation"] as? String) ?? "?")"
+                }
+                parts.append(line)
+            case "outbound-rtp":
+                let kind = (v["kind"] as? String) ?? "?"
+                var line = "out \(kind)"
+                if kind == "video" {
+                    let encoded = num(v["framesEncoded"])
+                    line += " \(Int(num(v["frameWidth"])))x\(Int(num(v["frameHeight"])))@\(Int(num(v["framesPerSecond"])))"
+                    line += " encode \(ms(encoded > 0 ? num(v["totalEncodeTime"]) / encoded : 0))"
+                    line += " limited \((v["qualityLimitationReason"] as? String) ?? "?")"
+                    line += " \(Int(num(v["targetBitrate"]) / 1000))kbps"
+                    line += " encoder \((v["encoderImplementation"] as? String) ?? "?")"
+                }
+                parts.append(line)
+            case "candidate-pair" where (v["nominated"] as? NSNumber)?.boolValue == true:
+                parts.append("rtt \(ms(num(v["currentRoundTripTime"]))) out \(Int(num(v["availableOutgoingBitrate"]) / 1000))kbps")
+            default:
+                break
+            }
+        }
+        return parts.sorted().joined(separator: " | ")
+    }
+
     func close() {
+        statsTimer?.invalidate()
+        statsTimer = nil
         guard !closed else { return }
         closed = true
         onIceState = nil
@@ -252,6 +327,9 @@ final class PeerLink: NSObject, RTCPeerConnectionDelegate {
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {
         Self.log.info("ICE: \(newState.rawValue, privacy: .public)")
+        if newState == .connected || newState == .completed {
+            DispatchQueue.main.async { self.startStats() }
+        }
         DispatchQueue.main.async { [weak self] in self?.onIceState?(newState) }
     }
 

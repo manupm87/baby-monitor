@@ -159,8 +159,10 @@
     "{\"line\":0,\"mid\":\"0\",\"sdp\":\"candidate:842163049 1 udp 1677729535 192.168.1.20 54321 typ host generation 0\",\"t\":\"candidate\"}",
     "{\"line\":1,\"sdp\":\"candidate:1 1 udp 2122260223 fe80::1 50000 typ host\",\"t\":\"candidate\"}",
     "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":2}",
-    "{\"lullaby\":\"twinkle\",\"night\":true,\"reason\":\"The app is in the background\",\"streaming\":true,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}",
+    "{\"cause\":\"background\",\"lullaby\":\"twinkle\",\"night\":true,\"reason\":\"The app is in the background\",\"streaming\":true,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}",
     "{\"night\":false,\"reason\":\"A call has the microphone — try again… ✓\",\"streaming\":false,\"t\":\"heartbeat\",\"video\":false,\"viewers\":0}",
+    "{\"cause\":\"microphone-interrupted\",\"night\":false,\"reason\":\"Una llamada u otra app está usando el micrófono\",\"streaming\":false,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}",
+    "{\"cause\":\"camera-in-use\",\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}",
     "{\"night\":false,\"reason\":\"say \\\"hi\\\"\\\\ \\tnow\\n\",\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}",
     "{\"on\":true,\"t\":\"night\"}",
     "{\"on\":false,\"t\":\"night\"}",
@@ -236,6 +238,18 @@
     },
     {
       "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"reason\":5}",
+      "reads": "malformed"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"video\":false,\"viewers\":1,\"night\":false,\"reason\":\"Busy\",\"cause\":\"cause-from-the-future\"}",
+      "reads": "{\"cause\":\"cause-from-the-future\",\"night\":false,\"reason\":\"Busy\",\"streaming\":true,\"t\":\"heartbeat\",\"video\":false,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"cause\":null}",
+      "reads": "{\"night\":false,\"streaming\":true,\"t\":\"heartbeat\",\"video\":true,\"viewers\":1}"
+    },
+    {
+      "text": "{\"t\":\"heartbeat\",\"streaming\":true,\"viewers\":1,\"night\":false,\"cause\":3}",
       "reads": "malformed"
     },
     {

@@ -186,6 +186,7 @@ export function normalize(text: string): string | null {
       put('viewers', int('viewers'))
       put('night', bool('night'))
       put('reason', optStr('reason'))
+      put('cause', optStr('cause'))
       put('lullaby', optStr('lullaby'))
       break
     case 'night':
