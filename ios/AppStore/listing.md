@@ -155,16 +155,24 @@ Notes for the reviewer:
 >    viewers reads QR codes). iPhone B becomes the viewer and shows the live video from iPhone A.
 > 3. Lock iPhone B: the sound keeps playing and a Live Activity shows the status.
 > 4. Turn off Wi-Fi on iPhone A: iPhone B shows "No signal" and sounds an alarm.
->
-> A demo video is attached.
 
-Attach a short video filming both phones. It helps a lot, because the reviewer sometimes only has
-one device.
+Version 1.0 went to review without a demo video. If the reviewer asks for one, film both phones,
+attach it under "Attachment" and add "A demo video filming both phones is attached." to the notes.
 
 ## Screenshots
 
-6.9" iPhone screenshots are required (1320 × 2868 or 1290 × 2796). 3–5 are enough: the camera with
-its QR code, the viewer live, night mode, the Live Activity on the Lock Screen, and the lullaby
-picker. Since the app doesn't work in the simulator without a camera, they have to be taken on a
-real iPhone. Take them once in English and once in Spanish (switch the iPhone's language), one set
-per localization.
+App Store Connect requires the 6.3" iPhone size (1206 × 2622 portrait or 2622 × 1206 landscape) and
+scales it down for smaller iPhones. The iPhone 17 Pro simulator has exactly that size, a clean status
+bar (`xcrun simctl status_bar <device> override --time 9:41 …`) and no personal data. It has no
+camera, but it can be the viewer of a real iPhone's camera: open that camera's pairing link in it
+with `xcrun simctl openurl <device> '<link>'`. The camera's own screen (with its QR code) has to be
+captured on a real iPhone.
+
+The store screenshots have a caption over the brand background, with the capture below. They're
+rendered by `screenshots/render.py` from the captions in `screenshots/shots.json` and the captures
+in `screenshots/input/<lang>/<id>.png`; the results land in `screenshots/output/<lang>/`, with the
+product page header (`header.png`, 3840 × 1646). Neither folder is committed: the captures show the
+family's home. Don't let a baby's face be recognizable: blur it (the Live Activity's thumbnail too).
+
+Order: the camera with its QR code, the viewer live (night mode), the Live Activity on the Lock
+Screen, the lullaby picker, the sound alert and the welcome. One set per localization.
