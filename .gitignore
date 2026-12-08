@@ -11,3 +11,6 @@ android/.gradle/
 android/.kotlin/
 android/**/build/
 android/local.properties
+ios/AppStore/screenshots/input/
+ios/AppStore/screenshots/output/
+__pycache__/

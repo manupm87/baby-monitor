@@ -1,0 +1,40 @@
+{
+  "size": [1206, 2622],
+  "header": {
+    "size": [3840, 1646],
+    "en": { "title": "Two iPhones, one home Wi-Fi.", "subtitle": "No cloud · No account · No subscription" },
+    "es": { "title": "Dos iPhone, la wifi de casa.", "subtitle": "Sin nube · Sin cuentas · Sin suscripciones" }
+  },
+  "shots": [
+    {
+      "id": "qr",
+      "en": { "title": "Turn a spare iPhone into a baby monitor", "subtitle": "Point the other phone at the code. That’s it." },
+      "es": { "title": "Convierte un iPhone que no usas en vigilabebés", "subtitle": "Apunta con el otro móvil al código. Y listo." }
+    },
+    {
+      "id": "live",
+      "en": { "title": "See and hear your baby from the next room", "subtitle": "Night mode for dimly lit rooms." },
+      "es": { "title": "Ve y oye al bebé desde la habitación de al lado", "subtitle": "Modo noche para habitaciones con poca luz." }
+    },
+    {
+      "id": "lock",
+      "en": { "title": "Keeps listening with your phone locked", "subtitle": "On the Lock Screen and in the Dynamic Island." },
+      "es": { "title": "Sigue oyendo con el móvil bloqueado", "subtitle": "En la pantalla de bloqueo y en la Dynamic Island." }
+    },
+    {
+      "id": "lullaby",
+      "en": { "title": "Play a lullaby or white noise", "subtitle": "Or talk to your baby, from your phone." },
+      "es": { "title": "Pon una nana o ruido blanco", "subtitle": "O háblale al bebé, desde tu móvil." }
+    },
+    {
+      "id": "sound",
+      "en": { "title": "Know when your baby stirs", "subtitle": "Sound alerts, even with your phone locked." },
+      "es": { "title": "Entérate cuando el bebé se mueve", "subtitle": "Avisos de sonido, aunque tengas el móvil bloqueado." }
+    },
+    {
+      "id": "welcome",
+      "en": { "title": "Never leaves your home Wi-Fi", "subtitle": "No cloud, no account, no ads, no subscription." },
+      "es": { "title": "No sale de la wifi de casa", "subtitle": "Sin nube, sin cuentas, sin anuncios, sin suscripciones." }
+    }
+  ]
+}
