@@ -8,6 +8,9 @@ import WebRTC
 /// Both are the same AVSampleBufferDisplayLayer, which iOS keeps drawing with the app in the
 /// background. The camera sends the picture already rotated (`PeerLink.withoutRotationFlag`): the
 /// layer doesn't rotate.
+/// The view takes the picture's own shape (`SampleView.videoSize`), however the two phones are held:
+/// on screen it's shown whole, and the floating window, which copies the layer's shape, is upright
+/// or sideways like the camera.
 @MainActor
 final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
     private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
@@ -21,6 +24,9 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
     override init() {
         super.init()
         feeder.layer = view.sampleLayer
+        feeder.onSize = { [weak self] size in
+            Task { @MainActor in self?.view.videoSize = size }
+        }
         guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
         let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: view.sampleLayer,
                                                                 playbackDelegate: self)
@@ -98,15 +104,28 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
     }
 }
 
-/// A view whose layer is an AVSampleBufferDisplayLayer that fills the view.
+/// A view whose layer is an AVSampleBufferDisplayLayer that fills the view. Whoever holds it
+/// (`VideoStage`) gives it the picture's shape.
 final class SampleView: UIView {
     override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
     var sampleLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
 
+    /// The size of the picture that's arriving, already rotated: wide if the camera is sideways,
+    /// tall if it's upright. It changes when the camera is turned.
+    var videoSize: CGSize? {
+        didSet {
+            guard videoSize != oldValue else { return }
+            // Right away, also in the background: the floating window follows the layer's shape.
+            superview?.setNeedsLayout()
+            superview?.layoutIfNeeded()
+        }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .black
-        sampleLayer.videoGravity = .resizeAspectFill  // full screen, no bars
+        // The view already has the picture's shape; until it does (a turn), bars rather than a crop.
+        sampleLayer.videoGravity = .resizeAspect
         clipsToBounds = true
     }
 
@@ -121,7 +140,11 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
                                            comment: "Picture in Picture while paused: the baby's sound keeps playing")
     private let lock = OSAllocatedUnfairLock<State>(initialState: (false, nil))
     var layer: AVSampleBufferDisplayLayer?
+    /// Told the picture's size with the first frame and whenever it changes (the camera was turned).
+    /// Set before any track is attached; called on the WebRTC thread.
+    var onSize: (@Sendable (CGSize) -> Void)?
     private var lastSize = CGSize(width: 640, height: 480)
+    private var reportedSize: CGSize?
 
     /// Paused from the floating window: the sound keeps going, the picture says so.
     var paused: Bool {
@@ -165,6 +188,10 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
         guard let frame, !state.paused, state.notice == nil,
               let buffer = FrameImage.pixelBuffer(frame.buffer) else { return }
         lastSize = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+        if lastSize != reportedSize {
+            reportedSize = lastSize
+            onSize?(lastSize)
+        }
         enqueue(buffer)
     }
 

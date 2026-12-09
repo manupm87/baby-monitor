@@ -386,15 +386,33 @@ struct LostOverlay: View {
 struct RemoteVideo: UIViewRepresentable {
     let view: SampleView
 
-    func makeUIView(context: Context) -> UIView {
-        let container = UIView()
-        container.clipsToBounds = true
-        view.removeFromSuperview()
-        view.frame = container.bounds
-        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.addSubview(view)
-        return container
+    func makeUIView(context: Context) -> VideoStage {
+        VideoStage(video: view)
     }
 
-    func updateUIView(_ container: UIView, context: Context) {}
+    func updateUIView(_ stage: VideoStage, context: Context) {}
+}
+
+/// The whole screen, black, with the picture in the middle: whole and as large as it fits
+/// (`VideoFit`), whichever way each phone is held. Turning this phone to match the camera fills it.
+final class VideoStage: UIView {
+    private let video: SampleView
+
+    init(video: SampleView) {
+        self.video = video
+        super.init(frame: .zero)
+        backgroundColor = .black
+        clipsToBounds = true
+        video.removeFromSuperview()
+        addSubview(video)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // Only while it's ours: the view moves to the next stage when the screen is rebuilt.
+        guard video.superview === self else { return }
+        video.frame = VideoFit.frame(video: video.videoSize, in: bounds)
+    }
 }

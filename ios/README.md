@@ -28,9 +28,13 @@ someone else's QR code.
 The viewer has a row at the bottom: Night, Lullaby (it plays on the camera: three music-box
 lullabies or white noise, for up to 30 min; you pick by swiping, like the modes in the Camera app),
 Talk (press and hold, like a walkie-talkie: it vibrates on press and on release, and meanwhile
-mutes the baby on your phone), Photo and Video (of what comes in, to the Photos app). When you
+mutes the baby on your phone), Photo and Video (of what comes in, to the Photos app). The picture
+is always shown whole, however the two phones are held: with the camera sideways and the viewer
+upright (or the other way round) there are black bars, and turning the viewer's phone makes it
+bigger. When you
 leave the app, the picture carries on in a floating window (Picture in Picture, like a Safari
-video: with an X to close it and pause), with "No signal" in red if the signal is lost. While
+video: with an X to close it and pause), upright or sideways like the camera, with "No signal" in
+red if the signal is lost. While
 watching, there's a Live Activity on the Lock Screen and in the Dynamic Island: the status, a
 snapshot from the camera that refreshes every 10 s, and Night and Lullaby buttons (play/stop and
 next) that work without opening the app. The extension (`BabyMonitorWidget/`) shares `Shared/`
