@@ -4,35 +4,48 @@ import UIKit
 import WebRTC
 
 /// The camera's picture: on the viewer screen and, when leaving the app, in a floating window
-/// (Picture in Picture) like a Safari video, with its X to close it and its pause button.
-/// Both are the same AVSampleBufferDisplayLayer, which iOS keeps drawing with the app in the
-/// background. The camera sends the picture already rotated (`PeerLink.withoutRotationFlag`): the
-/// layer doesn't rotate.
-/// The view takes the picture's own shape (`SampleView.videoSize`), however the two phones are held:
-/// on screen it's shown whole, and the floating window, which copies the layer's shape, is upright
-/// or sideways like the camera.
+/// (Picture in Picture). The window is the one for video calls: live picture, its X to close it and
+/// the button to come back, and none of a player's controls (pause, skip back and forward), which
+/// mean nothing here.
+/// Each has its own AVSampleBufferDisplayLayer, which iOS keeps drawing with the app in the
+/// background, and both get every frame. The camera sends the picture already rotated
+/// (`PeerLink.withoutRotationFlag`): the layers don't rotate.
+/// On screen `VideoStage` places the picture: covering the screen when both phones are held the
+/// same way, whole when they aren't. The floating window takes the picture's own shape: upright or
+/// sideways like the camera.
 @MainActor
-final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
-    private static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
+final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate {
+    private nonisolated static let log = Logger(subsystem: "com.dobratechlabs.babymonitor", category: "video")
 
     /// The view that draws the video; the viewer screen puts it where it belongs.
     let view = SampleView()
+    /// The floating window's contents: the same picture, filling it.
+    private let floating = SampleView()
+    private let window = AVPictureInPictureVideoCallViewController()
     private let feeder = SampleFeeder()
     private var controller: AVPictureInPictureController?
     private var track: RTCVideoTrack?
 
     override init() {
         super.init()
-        feeder.layer = view.sampleLayer
+        feeder.layers = [view.sampleLayer, floating.sampleLayer]
         feeder.onSize = { [weak self] size in
-            Task { @MainActor in self?.view.videoSize = size }
+            Task { @MainActor in
+                self?.view.videoSize = size
+                // The floating window takes this shape, also while it's showing.
+                self?.window.preferredContentSize = size
+            }
         }
+        window.preferredContentSize = CGSize(width: 1080, height: 1920)
+        window.view.backgroundColor = .black
+        floating.frame = window.view.bounds
+        floating.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        window.view.addSubview(floating)
         guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
-        let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: view.sampleLayer,
-                                                                playbackDelegate: self)
+        let source = AVPictureInPictureController.ContentSource(activeVideoCallSourceView: view,
+                                                                contentViewController: window)
         let controller = AVPictureInPictureController(contentSource: source)
         controller.canStartPictureInPictureAutomaticallyFromInline = true
-        controller.requiresLinearPlayback = true  // live: no skipping forward or back
         controller.delegate = self
         self.controller = controller
     }
@@ -45,7 +58,7 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
         self.track = track
     }
 
-    /// "No signal" (or nothing) in place of the picture in the floating window.
+    /// "No signal" (or nothing) in place of the picture, on screen and in the floating window.
     func setNotice(_ text: String?) {
         feeder.notice = text
     }
@@ -59,32 +72,6 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
     func stop() {
         controller?.stopPictureInPicture()
         attach(nil)
-        feeder.paused = false
-    }
-
-    // MARK: AVPictureInPictureSampleBufferPlaybackDelegate
-
-    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {
-        feeder.paused = !playing
-        DispatchQueue.main.async { controller.invalidatePlaybackState() }
-    }
-
-    nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
-        // Live: no beginning and no end.
-        CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
-    }
-
-    nonisolated func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool {
-        feeder.paused
-    }
-
-    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController,
-                                                didTransitionToRenderSize newRenderSize: CMVideoDimensions) {}
-
-    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController,
-                                                skipByInterval skipInterval: CMTime,
-                                                completion completionHandler: @escaping () -> Void) {
-        completionHandler()
     }
 
     // MARK: AVPictureInPictureControllerDelegate
@@ -97,15 +84,10 @@ final class ViewerPiP: NSObject, AVPictureInPictureControllerDelegate, AVPicture
     nonisolated func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
         Self.log.info("PiP started")
     }
-
-    nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
-        // Closed with the X while paused: on return, the picture is live again.
-        feeder.paused = false
-    }
 }
 
-/// A view whose layer is an AVSampleBufferDisplayLayer that fills the view. Whoever holds it
-/// (`VideoStage`) gives it the picture's shape.
+/// A view whose layer is an AVSampleBufferDisplayLayer that fills the view. On the viewer screen,
+/// whoever holds it (`VideoStage`) gives it the picture's shape.
 final class SampleView: UIView {
     override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
     var sampleLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
@@ -114,17 +96,16 @@ final class SampleView: UIView {
     /// tall if it's upright. It changes when the camera is turned.
     var videoSize: CGSize? {
         didSet {
-            guard videoSize != oldValue else { return }
-            // Right away, also in the background: the floating window follows the layer's shape.
-            superview?.setNeedsLayout()
-            superview?.layoutIfNeeded()
+            if videoSize != oldValue { onVideoSize?() }
         }
     }
+    /// The picture's size changed: whoever holds the view places it again.
+    var onVideoSize: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .black
-        // The view already has the picture's shape; until it does (a turn), bars rather than a crop.
+        // The view already has the picture's shape; until it does (the camera was turned), bars rather than a stretch.
         sampleLayer.videoGravity = .resizeAspect
         clipsToBounds = true
     }
@@ -132,61 +113,38 @@ final class SampleView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
 
-/// Passes each WebRTC frame to the layer to show it right away. Called on the WebRTC thread.
-/// With a notice it passes the notice instead; while paused, a "Paused" frame (the notice comes first).
+/// Passes each WebRTC frame to the layers to show it right away. Called on the WebRTC thread.
+/// With a notice it passes the notice instead.
 final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
-    private typealias State = (paused: Bool, notice: String?)
-    private static let pausedText = String(localized: "Paused · sound continues",
-                                           comment: "Picture in Picture while paused: the baby's sound keeps playing")
-    private let lock = OSAllocatedUnfairLock<State>(initialState: (false, nil))
-    var layer: AVSampleBufferDisplayLayer?
+    private static let noticeBackground = UIColor(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255, alpha: 1)
+    private let lock = OSAllocatedUnfairLock<String?>(initialState: nil)
+    /// Where the picture is drawn: the viewer screen and the floating window. Set before any track is attached.
+    var layers: [AVSampleBufferDisplayLayer] = []
     /// Told the picture's size with the first frame and whenever it changes (the camera was turned).
     /// Set before any track is attached; called on the WebRTC thread.
     var onSize: (@Sendable (CGSize) -> Void)?
     private var lastSize = CGSize(width: 640, height: 480)
     private var reportedSize: CGSize?
 
-    /// Paused from the floating window: the sound keeps going, the picture says so.
-    var paused: Bool {
-        get { lock.withLock { $0.paused } }
-        set { change { $0.paused = newValue } }
-    }
-
     /// Text in place of the picture ("No signal"). It's drawn when set, without waiting for frames.
     var notice: String? {
-        get { lock.withLock { $0.notice } }
-        set { change { $0.notice = newValue } }
-    }
-
-    /// Applies a change and, if what's drawn in place of the picture changes, draws it right away.
-    private func change(_ apply: (inout State) -> Void) {
-        let (before, after) = lock.withLock { state in
-            let before = state
-            apply(&state)
-            return (before, state)
+        get { lock.withLock { $0 } }
+        set {
+            let before = lock.withLock { notice in
+                let before = notice
+                notice = newValue
+                return before
+            }
+            guard let newValue, newValue != before,
+                  let buffer = Self.noticeBuffer(newValue, background: Self.noticeBackground, size: lastSize) else { return }
+            enqueue(buffer)
         }
-        guard let card = Self.card(after), Self.card(before)?.text != card.text,
-              let buffer = Self.noticeBuffer(card.text, background: card.background, size: lastSize) else { return }
-        enqueue(buffer)
-    }
-
-    /// What's drawn instead of the picture, if anything: "No signal" first, then "Paused".
-    private static func card(_ state: State) -> (text: String, background: UIColor)? {
-        if let notice = state.notice {
-            return (notice, UIColor(red: 0xd9 / 255, green: 0x3a / 255, blue: 0x40 / 255, alpha: 1))
-        }
-        if state.paused {
-            return (pausedText, UIColor(red: 0x1c / 255, green: 0x17 / 255, blue: 0x24 / 255, alpha: 1))
-        }
-        return nil
     }
 
     func setSize(_ size: CGSize) {}
 
     func renderFrame(_ frame: RTCVideoFrame?) {
-        let state = lock.withLock { $0 }
-        guard let frame, !state.paused, state.notice == nil,
-              let buffer = FrameImage.pixelBuffer(frame.buffer) else { return }
+        guard let frame, notice == nil, let buffer = FrameImage.pixelBuffer(frame.buffer) else { return }
         lastSize = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
         if lastSize != reportedSize {
             reportedSize = lastSize
@@ -196,27 +154,29 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
     }
 
     private func enqueue(_ buffer: CVPixelBuffer) {
-        guard let layer else { return }
         var format: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: buffer, formatDescriptionOut: &format)
         guard let format else { return }
-        var timing = CMSampleTimingInfo(duration: .invalid,
-                                        presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
-                                        decodeTimeStamp: .invalid)
-        var sample: CMSampleBuffer?
-        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: buffer, formatDescription: format,
-                                                 sampleTiming: &timing, sampleBufferOut: &sample)
-        guard let sample else { return }
-        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
-           CFArrayGetCount(attachments) > 0 {
-            let first = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
-            CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
-                                 Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+        // One sample per layer, of the same picture.
+        for layer in layers {
+            var timing = CMSampleTimingInfo(duration: .invalid,
+                                            presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+                                            decodeTimeStamp: .invalid)
+            var sample: CMSampleBuffer?
+            CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: buffer, formatDescription: format,
+                                                     sampleTiming: &timing, sampleBufferOut: &sample)
+            guard let sample else { continue }
+            if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
+               CFArrayGetCount(attachments) > 0 {
+                let first = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
+                CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
+                                     Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+            }
+            let renderer = layer.sampleBufferRenderer
+            // A layer that isn't being shown (the screen's one in the background) fails: flush it and carry on.
+            if renderer.status == .failed { renderer.flush() }
+            if renderer.isReadyForMoreMediaData { renderer.enqueue(sample) }
         }
-        let renderer = layer.sampleBufferRenderer
-        // After going to the background without the floating window the layer fails: flush it and carry on.
-        if renderer.status == .failed { renderer.flush() }
-        if renderer.isReadyForMoreMediaData { renderer.enqueue(sample) }
     }
 
     /// White text on a solid background, the size of the video.
@@ -233,7 +193,7 @@ final class SampleFeeder: NSObject, RTCVideoRenderer, @unchecked Sendable {
                 .foregroundColor: UIColor.white,
                 .paragraphStyle: style,
             ]
-            // It may take two lines ("Paused · sound continues" in a narrow picture).
+            // It may take two lines in a narrow picture.
             let box = CGSize(width: size.width * 0.9, height: size.height)
             let height = ceil((text as NSString).boundingRect(with: box, options: .usesLineFragmentOrigin,
                                                               attributes: attributes, context: nil).height)

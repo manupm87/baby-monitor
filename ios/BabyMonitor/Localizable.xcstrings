@@ -1005,17 +1005,6 @@
         }
       }
     },
-    "Paused · sound continues" : {
-      "comment" : "Picture in Picture while paused: the baby's sound keeps playing",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa · el sonido sigue"
-          }
-        }
-      }
-    },
     "Photo" : {
       "localizations" : {
         "es" : {

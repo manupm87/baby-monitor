@@ -393,8 +393,8 @@ struct RemoteVideo: UIViewRepresentable {
     func updateUIView(_ stage: VideoStage, context: Context) {}
 }
 
-/// The whole screen, black, with the picture in the middle: whole and as large as it fits
-/// (`VideoFit`), whichever way each phone is held. Turning this phone to match the camera fills it.
+/// The whole screen, black, with the picture where `VideoFit` puts it: covering the screen when
+/// both phones are held the same way, and whole, with bars, when one is upright and the other sideways.
 final class VideoStage: UIView {
     private let video: SampleView
 
@@ -405,6 +405,7 @@ final class VideoStage: UIView {
         clipsToBounds = true
         video.removeFromSuperview()
         addSubview(video)
+        video.onVideoSize = { [weak self] in self?.setNeedsLayout() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
